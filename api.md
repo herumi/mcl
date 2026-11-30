@@ -446,6 +446,12 @@ void T::setStr(const char *str, int iMode = 0)
   - You can disable this check with `mclBn_verifyOrderG1(0)` / `mclBn_verifyOrderG2(0)`.
 - return 0 if success else -1
   - *pb = result of setStr or throw exception if error (C++)
+- `setStr` is lenient. Use `deserialize` if a strict check is necessary.
+  - If `ioMode` is 0, then the base is determined by the prefix: `0x` (hexadecimal), `0b` (binary), otherwise decimal.
+  - The prefix is also accepted if it matches `ioMode` (`0x` for 16, `0b` for 2). `setStr` fails if `0x` is used with `ioMode` = 2 or 10, or `0b` with `ioMode` = 10.
+    - `0b...` with `ioMode` = 16 is read as a hexadecimal number.
+  - A negative value `-x` is set as `r - x` (or `p - x`).
+  - `mclBn*_setStr` returns 0 even if extra data follows the value after a space (e.g., `"123 456"` is read as 123). `T::setStr` of C++ fails for such a string.
   - mclBnG1_setStr and mclBnG2_setStr check whether the point has the correct order of G1/G2.
   - mclBnGT_setStr does not check it. Call mclBnGT_isValid if necessary.
 
