@@ -314,11 +314,11 @@ MCL_DLL_API mclSize mclBnFr_getLittleEndian(void *buf, mclSize maxBufSize, const
 MCL_DLL_API mclSize mclBnFp_getLittleEndian(void *buf, mclSize maxBufSize, const mclBnFp *x);
 
 // set (buf mod r) to x
-// return 0 if bufSize <= (byte size of Fr * 2) else -1
+// return 0 if bufSize <= MCL_MAX_BUF_BYTE_SIZE (64) else -1
 MCL_DLL_API int mclBnFr_setLittleEndianMod(mclBnFr *x, const void *buf, mclSize bufSize);
 MCL_DLL_API int mclBnFr_setBigEndianMod(mclBnFr *x, const void *buf, mclSize bufSize);
 // set (buf mod p) to x
-// return 0 if bufSize <= (byte size of Fp * 2) else -1
+// return 0 if bufSize <= MCL_MAX_BUF_BYTE_SIZE (64) else -1
 MCL_DLL_API int mclBnFp_setLittleEndianMod(mclBnFp *x, const void *buf, mclSize bufSize);
 MCL_DLL_API int mclBnFp_setBigEndianMod(mclBnFp *x, const void *buf, mclSize bufSize);
 
