@@ -280,6 +280,7 @@ MCL_DLL_API int mclBnFp_setStr(mclBnFp *x, const char *buf, mclSize bufSize, int
 /*
 	buf is terminated by '\0'
 	return strlen(buf) if sucess else 0
+	@note maxBufSize contains the terminator, then strlen(buf) < maxBufSize is necessary
 */
 MCL_DLL_API mclSize mclBnFr_getStr(char *buf, mclSize maxBufSize, const mclBnFr *x, int ioMode);
 MCL_DLL_API mclSize mclBnG1_getStr(char *buf, mclSize maxBufSize, const mclBnG1 *x, int ioMode);

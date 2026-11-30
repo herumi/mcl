@@ -413,6 +413,8 @@ size_t T::getStr(char *buf, size_t maxBufSize, int iMode = 0) const
   - 16 ; hexadecimal number
   - `MCLBN_IO_EC_PROJ` ; output in Jacobian coordinates
 - return `strlen(buf)` on success, otherwise 0.
+- `buf` is terminated by `'\0'`. `maxBufSize` contains the terminator, so `strlen(buf) < maxBufSize` is necessary.
+  - e.g., `maxBufSize` >= 65 is necessary for a hex string of 64 characters.
 
 The meaning of the output of `G1`:
 - `0` ; infinity

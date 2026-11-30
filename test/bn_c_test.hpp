@@ -755,6 +755,8 @@ void serializeToHexStrTest()
 	CYBOZU_TEST_ASSERT(mclBnFr_isEqual(&x1, &x2));
 
 	n = mclBnFr_getStr(buf, expectSize, &x1, MCLBN_IO_SERIALIZE_HEX_STR);
+	CYBOZU_TEST_EQUAL(n, 0);
+	n = mclBnFr_getStr(buf, expectSize + 1, &x1, MCLBN_IO_SERIALIZE_HEX_STR);
 	CYBOZU_TEST_EQUAL(n, expectSize);
 
 	// G1
@@ -776,6 +778,8 @@ void serializeToHexStrTest()
 	CYBOZU_TEST_ASSERT(mclBnG1_isEqual(&P1, &P2));
 
 	n = mclBnG1_getStr(buf, expectSize, &P1, MCLBN_IO_SERIALIZE_HEX_STR);
+	CYBOZU_TEST_EQUAL(n, 0);
+	n = mclBnG1_getStr(buf, expectSize + 1, &P1, MCLBN_IO_SERIALIZE_HEX_STR);
 	CYBOZU_TEST_EQUAL(n, expectSize);
 
 	// G2
@@ -797,7 +801,64 @@ void serializeToHexStrTest()
 	CYBOZU_TEST_ASSERT(mclBnG2_isEqual(&Q1, &Q2));
 
 	n = mclBnG2_getStr(buf, expectSize, &Q1, MCLBN_IO_SERIALIZE_HEX_STR);
+	CYBOZU_TEST_EQUAL(n, 0);
+	n = mclBnG2_getStr(buf, expectSize + 1, &Q1, MCLBN_IO_SERIALIZE_HEX_STR);
 	CYBOZU_TEST_EQUAL(n, expectSize);
+}
+
+/*
+	maxBufSize of getStr contains the terminator.
+*/
+template<class T>
+void getStrBoundaryTestOne(mclSize (*getStr)(char *, mclSize, const T *, int), const T& x, int ioMode)
+{
+	char ref[2048];
+	const size_t n = getStr(ref, sizeof(ref), &x, ioMode);
+	CYBOZU_TEST_ASSERT(n > 0);
+	CYBOZU_TEST_EQUAL(n, strlen(ref));
+	const char sentinel = (char)0x11;
+	for (size_t size = 0; size <= n + 2; size++) {
+		std::string buf(size + 1, sentinel);
+		const size_t ret = getStr(&buf[0], size, &x, ioMode);
+		CYBOZU_TEST_EQUAL(buf[size], sentinel);
+		if (size <= n) {
+			CYBOZU_TEST_EQUAL(ret, 0);
+		} else {
+			CYBOZU_TEST_EQUAL(ret, n);
+			CYBOZU_TEST_EQUAL(buf[n], '\0');
+			CYBOZU_TEST_EQUAL_ARRAY(buf, ref, n);
+		}
+	}
+}
+
+void getStrBoundaryTest()
+{
+	const int ioModeTbl[] = { 10, 16, MCLBN_IO_SERIALIZE_HEX_STR };
+	mclBnFr x;
+	mclBnFp y;
+	mclBnG1 P;
+	mclBnG2 Q;
+	mclBnGT e;
+	mclBnFr_setInt(&x, -1);
+	mclBnFp_setInt(&y, -1);
+	mclBnG1_hashAndMapTo(&P, "1", 1);
+	mclBnG2_hashAndMapTo(&Q, "1", 1);
+	mclBn_pairing(&e, &P, &Q);
+	for (size_t i = 0; i < CYBOZU_NUM_OF_ARRAY(ioModeTbl); i++) {
+		const int ioMode = ioModeTbl[i];
+		getStrBoundaryTestOne(mclBnFr_getStr, x, ioMode);
+		getStrBoundaryTestOne(mclBnFp_getStr, y, ioMode);
+		getStrBoundaryTestOne(mclBnG1_getStr, P, ioMode);
+		getStrBoundaryTestOne(mclBnG2_getStr, Q, ioMode);
+		getStrBoundaryTestOne(mclBnGT_getStr, e, ioMode);
+	}
+	// "1" + '\0'
+	char buf[2];
+	mclBnFr_setInt(&x, 1);
+	CYBOZU_TEST_EQUAL(mclBnFr_getStr(buf, 2, &x, 10), 1);
+	CYBOZU_TEST_EQUAL(buf[0], '1');
+	CYBOZU_TEST_EQUAL(buf[1], '\0');
+	CYBOZU_TEST_EQUAL(mclBnFr_getStr(buf, 1, &x, 10), 0);
 }
 
 void ETHserializationTest()
@@ -1321,6 +1382,7 @@ void testAll(int curveType)
 	millerLoopVecMTTest();
 	serializeTest();
 	serializeToHexStrTest();
+	getStrBoundaryTest();
 	ETHserializationTest();
 	setRandFuncTest();
 	Fp_1Test();
