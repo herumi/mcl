@@ -20,11 +20,19 @@ endif
 
 CFLAGS+=-DMCL_FP_BIT=$(MCL_FP_BIT)
 CFLAGS+=-DMCL_FR_BIT=$(MCL_FR_BIT)
-# GG (Grumpkin) requires MCL_USE_GRUMPKIN=1 (and MCL_FP_BIT=256)
+# GG requires MCL_USE_GRUMPKIN=1 (Grumpkin, MCL_FP_BIT=MCL_FR_BIT=256) or 2 (Grumpkin382, MCL_FP_BIT=MCL_FR_BIT=384)
 MCL_USE_GRUMPKIN?=0
+ifeq ($(filter 0 1 2,$(MCL_USE_GRUMPKIN)),)
+  $(error MCL_USE_GRUMPKIN must be 0, 1 or 2)
+endif
 ifeq ($(MCL_USE_GRUMPKIN),1)
-  ifneq ($(MCL_FP_BIT),256)
-    $(error MCL_USE_GRUMPKIN=1 requires MCL_FP_BIT=256)
+  ifneq ($(MCL_FP_BIT)_$(MCL_FR_BIT),256_256)
+    $(error MCL_USE_GRUMPKIN=1 requires MCL_FP_BIT=256 and MCL_FR_BIT=256)
+  endif
+endif
+ifeq ($(MCL_USE_GRUMPKIN),2)
+  ifneq ($(MCL_FP_BIT)_$(MCL_FR_BIT),384_384)
+    $(error MCL_USE_GRUMPKIN=2 requires MCL_FP_BIT=384 and MCL_FR_BIT=384)
   endif
 endif
 CFLAGS+=-DMCL_USE_GRUMPKIN=$(MCL_USE_GRUMPKIN)
@@ -35,7 +43,7 @@ TEST_SRC=fp_test.cpp ec_test.cpp msm_par_test.cpp fp_util_test.cpp window_method
 TEST_SRC+=aggregate_sig_test.cpp array_test.cpp sigma_protocol_test.cpp
 TEST_SRC+=modp_test.cpp
 TEST_SRC+=ecdsa_test.cpp
-ifeq ($(MCL_USE_GRUMPKIN),1)
+ifneq ($(MCL_USE_GRUMPKIN),0)
   TEST_SRC+=grumpkin_test.cpp
 endif
 TEST_SRC+=mul_test.cpp
@@ -76,6 +84,9 @@ ifeq ($(CPU),x86-64)
   ifeq ($(MCL_USE_XBYAK),1)
     TEST_SRC+=fp_generator_test.cpp
   endif
+endif
+ifneq ($(MCL_USE_GRUMPKIN),0)
+  TEST_SRC:=$(filter fp_test.cpp grumpkin_test.cpp bn_test.cpp glv_test.cpp msm_par_test.cpp fp_util_test.cpp gmp_test.cpp paillier_test.cpp vint_test.cpp conversion_test.cpp array_test.cpp bint_test.cpp invmod_test.cpp static_init_test.cpp,$(TEST_SRC))
 endif
 SAMPLE_SRC=bench.cpp ecdh.cpp random.cpp rawbench.cpp vote.cpp pairing.cpp tri-dh.cpp bls_sig.cpp pairing_c.c she_smpl.cpp mt_test.cpp
 #SAMPLE_SRC+=large.cpp # rebuild of bint is necessary
@@ -210,7 +221,7 @@ ifeq ($(ARCH),x86_64)
     MCL_MSM?=1
   endif
 endif
-# msm_avx.cpp supports MCL_FP_BIT=256 (BN254, BN_SNARK1, secp256k1, Grumpkin and GG if MCL_USE_GRUMPKIN=1) and 384 (BLS12-381, BLS12-377, BN254, ...)
+# msm_avx.cpp supports MCL_FP_BIT=256 (BN254, BN_SNARK1, secp256k1, Grumpkin and GG if MCL_USE_GRUMPKIN=1) and 384 (BLS12-381, BLS12-377, BN254, ..., BN382 and GG (Grumpkin382) if MCL_USE_GRUMPKIN=2)
 ifeq ($(filter 256 384,$(MCL_FP_BIT)),)
   override MCL_MSM=0
 endif
@@ -472,8 +483,8 @@ test_static:
 	$(CXX) -O2 -DNDEBUG -g -o bin/pairing_static.exe sample/pairing.cpp -I ./include lib/libmcl.a -DMCL_FP_BIT=384 -DMCL_STATIC_CODE
 	bin/pairing_static.exe
 
-$(OBJ_DIR)/$(MSM)_test.o: src/$(MSM).cpp
-	$(PRE)$(CXX) -c $< -o $@ $(CFLAGS) $(MSM_CFLAGS) $(CFLAGS_USER) -DMCL_MSM_TEST
+$(OBJ_DIR)/$(MSM)_test.o: src/$(MSM).cpp src/$(MSM)_impl.hpp src/$(MSM)_para.h src/avx512.hpp
+	$(PRE)$(CXX) -c $< -o $@ $(CFLAGS) $(MSM_CFLAGS) $(CFLAGS_USER) -DMCL_MSM_TEST -MMD -MP -MF $(OBJ_DIR)/msm_test.d
 MSM_TEST_OBJ=$(OBJ_DIR)/$(MSM)_test.o $(filter-out $(OBJ_DIR)/msm_avx.o,$(LIB_OBJ))
 $(EXE_DIR)/msm_test.exe: $(MSM_TEST_OBJ) $(MCL_LIB)
 	$(PRE)$(CXX) -o $@ $(MSM_TEST_OBJ) $(LDFLAGS)

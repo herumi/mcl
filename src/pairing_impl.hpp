@@ -97,6 +97,14 @@ struct Param {
 
 	void init(bool *pb, const mcl::CurveParam& cp)
 	{
+#if MCL_USE_GRUMPKIN != 0
+		// return before changing the parameters
+		// compare with the constant because mcl::BN_SNARK1 of this file may not be initialized yet if this is called from a constructor of a static variable
+		if (cp.curveType != MCL_FIXED_BN_TYPE) {
+			*pb = false;
+			return;
+		}
+#endif
 		this->cp = cp;
 		isBLS12 = (cp.curveType == MCL_BLS12_381 || cp.curveType == MCL_BLS12_377 || cp.curveType == MCL_BLS12_461);
 #ifdef MCL_STATIC_CODE
@@ -174,7 +182,15 @@ struct Param {
 		}
 		GLV1::init(z, isBLS12, cp.curveType);
 		GLV2::init(z, isBLS12);
+#if MCL_USE_GRUMPKIN == 1
+		basePoint.set(pb, Fp(1), Fp(2)); // the generator of alt_bn128
+		if (!*pb) return;
+#elif MCL_USE_GRUMPKIN == 2
+		basePoint.set(pb, Fp(-1), Fp(1));
+		if (!*pb) return;
+#else
 		basePoint.clear();
+#endif
 		G1::setOrder(r);
 		G2::setOrder(r);
 		*pb = true;
@@ -1260,6 +1276,7 @@ MCL_CXX_API void init(bool *pb, const mcl::CurveParam& cp)
 	if (!*pb) return;
 	G1::setMulVecGLV(mcl::ec::mulVecGLVT<GLV1, G1>);
 	G2::setMulVecGLV(mcl::ec::mulVecGLVT<GLV2, G2>);
+	G1::setFoldVecOpti(mcl::ec::foldVecGLV1T<G1>);
 #if MCL_MSM == 1
 	if (bint::getCpuType() & bint::tAVX512_IFMA) {
 		mcl::msm::initMsm(cp.curveType, GLV1::splitRaw);
@@ -1286,8 +1303,16 @@ MCL_CXX_API void initPairing(bool *pb, const mcl::CurveParam& cp)
 
 MCL_CXX_API void initG1only(bool *pb, const mcl::EcParam& para)
 {
+#if MCL_USE_GRUMPKIN != 0
+	// return before changing the settings of G1
+	if (para.curveType != MCL_FIXED_GG_TYPE) {
+		*pb = false;
+		return;
+	}
+#endif
 	G1::setMulVecGLV(0);
 	G2::setMulVecGLV(0);
+	G1::setFoldVecOpti(0);
 	Fp12::setPowVecGLV(0);
 	s_nonConstParam.initG1only(pb, para);
 	if (!*pb) return;

@@ -15,7 +15,7 @@
 
 namespace mcl {
 
-static const int version = 0x4440; /* 0xABCD = A.BC.D */
+static const int version = 0x4450; /* 0xABCD = A.BC.D */
 
 /*
 	specifies available string format mode for X::setIoMode()
@@ -264,7 +264,7 @@ struct Op {
 	int u;
 	int xi_a; // xi = xi_a + i
 	void2uA fp2_mul_xiA_;
-	uint32_t (*hash)(void *out, uint32_t maxOutSize, const void *msg, uint32_t msgSize);
+	uint32_t (*hash)(void *out, uint32_t maxOutSize, const void *msg, size_t msgSize);
 
 	PrimeMode primeMode;
 	int ioMode_;

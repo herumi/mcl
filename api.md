@@ -140,7 +140,25 @@ MCL_FP_BIT|MCL_FR_BIT|sizeof Fr|sizeof Fp|supported curves
 -|-|-|-|-
 256|256|32|32|MCL_BN254, MCL_BN_SNARK1
 384|256|48|32|+MCL_BLS12_381, MCL_BLS12_377
-384|384|48|48|+MCL_BN381_1
+384|384|48|48|+MCL_BN382 (= MCL_BN381_1)
+
+`MCL_BN382` is the BN curve with z = -(2^94 + 2^76 + 2^72 + 1); `p` and `r` are 382 bits. `MCL_BN381_1` is the old name of the same value.
+
+`MCL_USE_GRUMPKIN` defines the class `GG` (the 2-cycle partner of a BN curve : the base field is `Fr` and the scalar field is `Fp`) and fixes the curve.
+
+MCL_USE_GRUMPKIN|MCL_FP_BIT|MCL_FR_BIT|pairing curve|GG
+-|-|-|-|-
+1|256|256|BN\_SNARK1|Grumpkin (`MCL_GRUMPKIN`) : y^2 = x^3 - 17, the generator is (1, sqrt(-16))
+2|384|384|BN382|Grumpkin382 (`MCL_GRUMPKIN382`) : y^2 = x^3 + 2, the generator is (-1, 1)
+
+- `initGrumpkin()` initializes both the pairing and `GG` (it calls `initPairing` of the fixed curve). `getGGbasePoint()` returns the generator.
+- `getG1basePoint()` returns the generator of G1 after `initPairing` / `initGrumpkin` : (1, 2) for BN\_SNARK1 and (-1, 1) for BN382 (it is zero after `initPairing` if `MCL_USE_GRUMPKIN=0`).
+- `initGrumpkin` passes the `MCL_USE_GRUMPKIN` of the caller as the default argument `mode`. It fails without changing anything if `mode` is not equal to the `MCL_USE_GRUMPKIN` of the library, so don't specify `mode` explicitly.
+- Only the `p` and the `r` of the fixed curve are accepted as the modulus of `Fp` / `Fr` (and the other `FpT`).
+- The initialization of another curve or modulus fails (`*pb = false`, a nonzero return value or an exception) and does not change the current state: `initPairing(BN254)`, `initCurve<G1>(MCL_SECP256K1)`, `Fp::init(p)`, `mclBn_init(MCL_BN254, ...)`, ...
+- The default argument of `initPairing` is still `BN254`, so `initPairing()` fails. Use `initGrumpkin()`.
+- `GG` has only the group operations (add / mul / mulVec / foldVec / serialization).
+- The AVX-512 IFMA kernels of MSM (`mulVec`, `mulEach`) are available for `G1` and `GG` of both settings. BN382 without `MCL_USE_GRUMPKIN=2` (`MCL_FP_BIT=MCL_FR_BIT=384`) does not use the kernel.
 
 ## Thread safety
 All functions except initialization and global setting changes are thread-safe.
@@ -173,7 +191,7 @@ The curve parameters are defined in `mcl/curve_type.hpp`.
 - mcl::BN_SNARK1
 - mcl::BLS12_381
 - mcl::BLS12_377
-- mcl::BN381_1
+- mcl::BN382 (= mcl::BN381_1)
 
 ## Global setting
 
@@ -395,6 +413,8 @@ size_t T::getStr(char *buf, size_t maxBufSize, int iMode = 0) const
   - 16 ; hexadecimal number
   - `MCLBN_IO_EC_PROJ` ; output in Jacobian coordinates
 - return `strlen(buf)` on success, otherwise 0.
+- `buf` is terminated by `'\0'`. `maxBufSize` contains the terminator, so `strlen(buf) < maxBufSize` is necessary.
+  - e.g., `maxBufSize` >= 65 is necessary for a hex string of 64 characters.
 
 The meaning of the output of `G1`:
 - `0` ; infinity
@@ -426,6 +446,12 @@ void T::setStr(const char *str, int iMode = 0)
   - You can disable this check with `mclBn_verifyOrderG1(0)` / `mclBn_verifyOrderG2(0)`.
 - return 0 if success else -1
   - *pb = result of setStr or throw exception if error (C++)
+- `setStr` is lenient. Use `deserialize` if a strict check is necessary.
+  - If `ioMode` is 0, then the base is determined by the prefix: `0x` (hexadecimal), `0b` (binary), otherwise decimal.
+  - The prefix is also accepted if it matches `ioMode` (`0x` for 16, `0b` for 2). `setStr` fails if `0x` is used with `ioMode` = 2 or 10, or `0b` with `ioMode` = 10.
+    - `0b...` with `ioMode` = 16 is read as a hexadecimal number.
+  - A negative value `-x` is set as `r - x` (or `p - x`).
+  - `mclBn*_setStr` returns 0 even if extra data follows the value after a space (e.g., `"123 456"` is read as 123). `T::setStr` of C++ fails for such a string.
   - mclBnG1_setStr and mclBnG2_setStr check whether the point has the correct order of G1/G2.
   - mclBnGT_setStr does not check it. Call mclBnGT_isValid if necessary.
 
@@ -505,6 +531,7 @@ void mclBnGT_sqr(mclBnGT *y, const mclBnGT *x);
 void mclBnGT_mul(mclBnGT *z, const mclBnGT *x, const mclBnGT *y);
 void mclBnGT_div(mclBnGT *z, const mclBnGT *x, const mclBnGT *y);
 ```
+- `x` of `inv` and `y` of `div` must not be zero.
 - use `mclBnGT_invGeneric` for an element in Fp12 - GT.
 
 - NOTE: The result of the following functions is not an element of GT because GT is a multiplicative group.
@@ -609,6 +636,22 @@ T::mul(T& z, const T& x, const Fr& y);
 - z = pow(x, y) for GT
 
 - use `mclBnGT_powGeneric` for an element in Fp12 - GT.
+
+### scalar multiplication by a fixed window method
+```c
+void mclBnG1_mulCT(mclBnG1 *z, const mclBnG1 *x, const mclBnFr *y);
+void mclBnG2_mulCT(mclBnG2 *z, const mclBnG2 *x, const mclBnFr *y);
+```
+C++
+```cpp
+T::mulCT(T& z, const T& x, const Fr& y);
+```
+
+- z = x * y by a fixed window method, which adds an entry of the table for every window even if the digit of `y` is zero.
+- NOTE: These functions are NOT strictly constant-time though they are named CT. Do not rely on them as a countermeasure against side-channel attacks.
+  - The table is accessed by an index depending on `y`.
+  - The number of the iterations depends on the bit length of the scalars split by GLV.
+  - The addition of points has branches for the point at infinity.
 
 ### multi-scalar multiplication
 ```c

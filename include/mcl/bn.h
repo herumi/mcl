@@ -280,6 +280,7 @@ MCL_DLL_API int mclBnFp_setStr(mclBnFp *x, const char *buf, mclSize bufSize, int
 /*
 	buf is terminated by '\0'
 	return strlen(buf) if sucess else 0
+	@note maxBufSize contains the terminator, then strlen(buf) < maxBufSize is necessary
 */
 MCL_DLL_API mclSize mclBnFr_getStr(char *buf, mclSize maxBufSize, const mclBnFr *x, int ioMode);
 MCL_DLL_API mclSize mclBnG1_getStr(char *buf, mclSize maxBufSize, const mclBnG1 *x, int ioMode);
@@ -313,11 +314,11 @@ MCL_DLL_API mclSize mclBnFr_getLittleEndian(void *buf, mclSize maxBufSize, const
 MCL_DLL_API mclSize mclBnFp_getLittleEndian(void *buf, mclSize maxBufSize, const mclBnFp *x);
 
 // set (buf mod r) to x
-// return 0 if bufSize <= (byte size of Fr * 2) else -1
+// return 0 if bufSize <= MCL_MAX_BUF_BYTE_SIZE (64) else -1
 MCL_DLL_API int mclBnFr_setLittleEndianMod(mclBnFr *x, const void *buf, mclSize bufSize);
 MCL_DLL_API int mclBnFr_setBigEndianMod(mclBnFr *x, const void *buf, mclSize bufSize);
 // set (buf mod p) to x
-// return 0 if bufSize <= (byte size of Fp * 2) else -1
+// return 0 if bufSize <= MCL_MAX_BUF_BYTE_SIZE (64) else -1
 MCL_DLL_API int mclBnFp_setLittleEndianMod(mclBnFp *x, const void *buf, mclSize bufSize);
 MCL_DLL_API int mclBnFp_setBigEndianMod(mclBnFp *x, const void *buf, mclSize bufSize);
 
@@ -353,6 +354,7 @@ MCL_DLL_API int mclBnFp2_isOne(const mclBnFp2 *x);
 
 #ifndef MCL_DONT_USE_CSRPNG
 // return 0 if success
+// x is not changed if the random function fails
 MCL_DLL_API int mclBnFr_setByCSPRNG(mclBnFr *x);
 MCL_DLL_API int mclBnFp_setByCSPRNG(mclBnFp *x);
 
@@ -450,7 +452,8 @@ MCL_DLL_API void mclBnG1_sub(mclBnG1 *z, const mclBnG1 *x, const mclBnG1 *y);
 MCL_DLL_API void mclBnG1_mul(mclBnG1 *z, const mclBnG1 *x, const mclBnFr *y);
 
 /*
-	constant time mul
+	mul by a fixed window method
+	@note not strictly constant time: see api.md
 */
 MCL_DLL_API void mclBnG1_mulCT(mclBnG1 *z, const mclBnG1 *x, const mclBnFr *y);
 
@@ -480,7 +483,8 @@ MCL_DLL_API void mclBnG2_add(mclBnG2 *z, const mclBnG2 *x, const mclBnG2 *y);
 MCL_DLL_API void mclBnG2_sub(mclBnG2 *z, const mclBnG2 *x, const mclBnG2 *y);
 MCL_DLL_API void mclBnG2_mul(mclBnG2 *z, const mclBnG2 *x, const mclBnFr *y);
 /*
-	constant time mul
+	mul by a fixed window method
+	@note not strictly constant time: see api.md
 */
 MCL_DLL_API void mclBnG2_mulCT(mclBnG2 *z, const mclBnG2 *x, const mclBnFr *y);
 

@@ -755,6 +755,8 @@ void serializeToHexStrTest()
 	CYBOZU_TEST_ASSERT(mclBnFr_isEqual(&x1, &x2));
 
 	n = mclBnFr_getStr(buf, expectSize, &x1, MCLBN_IO_SERIALIZE_HEX_STR);
+	CYBOZU_TEST_EQUAL(n, 0);
+	n = mclBnFr_getStr(buf, expectSize + 1, &x1, MCLBN_IO_SERIALIZE_HEX_STR);
 	CYBOZU_TEST_EQUAL(n, expectSize);
 
 	// G1
@@ -776,6 +778,8 @@ void serializeToHexStrTest()
 	CYBOZU_TEST_ASSERT(mclBnG1_isEqual(&P1, &P2));
 
 	n = mclBnG1_getStr(buf, expectSize, &P1, MCLBN_IO_SERIALIZE_HEX_STR);
+	CYBOZU_TEST_EQUAL(n, 0);
+	n = mclBnG1_getStr(buf, expectSize + 1, &P1, MCLBN_IO_SERIALIZE_HEX_STR);
 	CYBOZU_TEST_EQUAL(n, expectSize);
 
 	// G2
@@ -797,7 +801,141 @@ void serializeToHexStrTest()
 	CYBOZU_TEST_ASSERT(mclBnG2_isEqual(&Q1, &Q2));
 
 	n = mclBnG2_getStr(buf, expectSize, &Q1, MCLBN_IO_SERIALIZE_HEX_STR);
+	CYBOZU_TEST_EQUAL(n, 0);
+	n = mclBnG2_getStr(buf, expectSize + 1, &Q1, MCLBN_IO_SERIALIZE_HEX_STR);
 	CYBOZU_TEST_EQUAL(n, expectSize);
+}
+
+/*
+	maxBufSize of getStr contains the terminator.
+*/
+template<class T>
+void getStrBoundaryTestOne(mclSize (*getStr)(char *, mclSize, const T *, int), const T& x, int ioMode)
+{
+	char ref[2048];
+	const size_t n = getStr(ref, sizeof(ref), &x, ioMode);
+	CYBOZU_TEST_ASSERT(n > 0);
+	CYBOZU_TEST_EQUAL(n, strlen(ref));
+	const char sentinel = (char)0x11;
+	for (size_t size = 0; size <= n + 2; size++) {
+		std::string buf(size + 1, sentinel);
+		const size_t ret = getStr(&buf[0], size, &x, ioMode);
+		CYBOZU_TEST_EQUAL(buf[size], sentinel);
+		if (size <= n) {
+			CYBOZU_TEST_EQUAL(ret, 0);
+		} else {
+			CYBOZU_TEST_EQUAL(ret, n);
+			CYBOZU_TEST_EQUAL(buf[n], '\0');
+			CYBOZU_TEST_EQUAL_ARRAY(buf, ref, n);
+		}
+	}
+}
+
+void getStrBoundaryTest()
+{
+	const int ioModeTbl[] = { 10, 16, MCLBN_IO_SERIALIZE_HEX_STR };
+	mclBnFr x;
+	mclBnFp y;
+	mclBnG1 P;
+	mclBnG2 Q;
+	mclBnGT e;
+	mclBnFr_setInt(&x, -1);
+	mclBnFp_setInt(&y, -1);
+	mclBnG1_hashAndMapTo(&P, "1", 1);
+	mclBnG2_hashAndMapTo(&Q, "1", 1);
+	mclBn_pairing(&e, &P, &Q);
+	for (size_t i = 0; i < CYBOZU_NUM_OF_ARRAY(ioModeTbl); i++) {
+		const int ioMode = ioModeTbl[i];
+		getStrBoundaryTestOne(mclBnFr_getStr, x, ioMode);
+		getStrBoundaryTestOne(mclBnFp_getStr, y, ioMode);
+		getStrBoundaryTestOne(mclBnG1_getStr, P, ioMode);
+		getStrBoundaryTestOne(mclBnG2_getStr, Q, ioMode);
+		getStrBoundaryTestOne(mclBnGT_getStr, e, ioMode);
+	}
+	// "1" + '\0'
+	char buf[2];
+	mclBnFr_setInt(&x, 1);
+	CYBOZU_TEST_EQUAL(mclBnFr_getStr(buf, 2, &x, 10), 1);
+	CYBOZU_TEST_EQUAL(buf[0], '1');
+	CYBOZU_TEST_EQUAL(buf[1], '\0');
+	CYBOZU_TEST_EQUAL(mclBnFr_getStr(buf, 1, &x, 10), 0);
+}
+
+void setBigEndianModTest()
+{
+	// the maximum size is MCL_MAX_BUF_BYTE_SIZE (64)
+	const uint8_t buf[65] = {};
+	const size_t hugeSize = size_t(1) << 30;
+	mclBnFr x;
+	CYBOZU_TEST_EQUAL(mclBnFr_setBigEndianMod(&x, buf, 64), 0);
+	CYBOZU_TEST_EQUAL(mclBnFr_setBigEndianMod(&x, buf, 65), -1);
+	CYBOZU_TEST_EQUAL(mclBnFr_setBigEndianMod(&x, buf, hugeSize), -1);
+	mclBnFp y;
+	CYBOZU_TEST_EQUAL(mclBnFp_setBigEndianMod(&y, buf, 64), 0);
+	CYBOZU_TEST_EQUAL(mclBnFp_setBigEndianMod(&y, buf, 65), -1);
+	CYBOZU_TEST_EQUAL(mclBnFp_setBigEndianMod(&y, buf, hugeSize), -1);
+}
+
+void LagrangeLargeTest()
+{
+	// k is larger than the size of the buffer on the stack
+	const size_t k = 300;
+	std::vector<mclBnFr> xVec(k), yVec(k);
+	// f(x) = c0 + c1 x + c2 x^2
+	mclBnFr c[3];
+	for (int i = 0; i < 3; i++) {
+		mclBnFr_setInt(&c[i], 12345 + i * 678);
+	}
+	for (size_t i = 0; i < k; i++) {
+		mclBnFr_setInt(&xVec[i], int(i * 3 + 1));
+		CYBOZU_TEST_EQUAL(mclBn_FrEvaluatePolynomial(&yVec[i], c, 3, &xVec[i]), 0);
+	}
+	mclBnFr out;
+	CYBOZU_TEST_EQUAL(mclBn_FrLagrangeInterpolation(&out, xVec.data(), yVec.data(), k), 0);
+	CYBOZU_TEST_ASSERT(mclBnFr_isEqual(&out, &c[0]));
+	// duplicated x
+	xVec[k - 1] = xVec[0];
+	CYBOZU_TEST_EQUAL(mclBn_FrLagrangeInterpolation(&out, xVec.data(), yVec.data(), k), -1);
+}
+
+void ETHinfinityTest()
+{
+	// the encoding of the point at infinity is unique
+	uint8_t buf[96];
+	mclBnG1 P;
+	mclBnG2 Q;
+	for (size_t i = 0; i < 48; i++) {
+		memset(buf, 0, sizeof(buf));
+		buf[0] = 0xc0;
+		if (i > 0) buf[i] = 1;
+		mclBnG1_hashAndMapTo(&P, "1", 1);
+		size_t n = mclBnG1_deserialize(&P, buf, 48);
+		if (i == 0) {
+			CYBOZU_TEST_EQUAL(n, 48);
+			CYBOZU_TEST_ASSERT(mclBnG1_isZero(&P));
+		} else {
+			CYBOZU_TEST_EQUAL(n, 0);
+		}
+	}
+	for (size_t i = 0; i < 96; i++) {
+		memset(buf, 0, sizeof(buf));
+		buf[0] = 0xc0;
+		if (i > 0) buf[i] = 1;
+		mclBnG2_hashAndMapTo(&Q, "1", 1);
+		size_t n = mclBnG2_deserialize(&Q, buf, 96);
+		if (i == 0) {
+			CYBOZU_TEST_EQUAL(n, 96);
+			CYBOZU_TEST_ASSERT(mclBnG2_isZero(&Q));
+		} else {
+			CYBOZU_TEST_EQUAL(n, 0);
+		}
+	}
+	buf[0] = 0xc0;
+	buf[47] = 0xff;
+	CYBOZU_TEST_EQUAL(mclBnG1_deserialize(&P, buf, 48), 0);
+	buf[47] = 0;
+	buf[95] = 0xff;
+	CYBOZU_TEST_EQUAL(mclBnG2_deserialize(&Q, buf, 96), 0);
 }
 
 void ETHserializationTest()
@@ -839,6 +977,8 @@ void ETHserializationTest()
 	n = mclBnFp_getStr(str, sizeof(str), &y, 16);
 	CYBOZU_TEST_ASSERT(n > 0);
 	CYBOZU_TEST_EQUAL(strcmp(str, "123400000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000"), 0);
+
+	ETHinfinityTest();
 
 	mclBn_setETHserialization(keepETH);
 }
@@ -903,6 +1043,31 @@ void setRandFuncTest()
 			mclBn_setRandFunc(0, 0);
 		}
 	}
+}
+
+static uint32_t failRead(void *, void *buf, uint32_t bufSize)
+{
+	memset(buf, 0x11, bufSize);
+	return 0;
+}
+
+// x is not changed if the random function fails
+void setRandFuncFailTest()
+{
+	mclBnFr x1, x2;
+	mclBnFp y1, y2;
+	mclBnFr_setInt(&x1, 123);
+	mclBnFp_setInt(&y1, 456);
+	x2 = x1;
+	y2 = y1;
+	mclBn_setRandFunc(0, failRead);
+	CYBOZU_TEST_ASSERT(mclBnFr_setByCSPRNG(&x1) != 0);
+	CYBOZU_TEST_ASSERT(mclBnFp_setByCSPRNG(&y1) != 0);
+	mclBn_setRandFunc(0, 0);
+	CYBOZU_TEST_ASSERT(mclBnFr_isEqual(&x1, &x2));
+	CYBOZU_TEST_ASSERT(mclBnFp_isEqual(&y1, &y2));
+	CYBOZU_TEST_EQUAL(mclBnFr_setByCSPRNG(&x1), 0);
+	CYBOZU_TEST_EQUAL(mclBnFp_setByCSPRNG(&y1), 0);
 }
 
 void Fp_1Test()
@@ -1321,8 +1486,12 @@ void testAll(int curveType)
 	millerLoopVecMTTest();
 	serializeTest();
 	serializeToHexStrTest();
+	getStrBoundaryTest();
+	setBigEndianModTest();
+	LagrangeLargeTest();
 	ETHserializationTest();
 	setRandFuncTest();
+	setRandFuncFailTest();
 	Fp_1Test();
 	FpTest();
 	Fp2Test();

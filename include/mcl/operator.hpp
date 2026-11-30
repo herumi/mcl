@@ -329,10 +329,11 @@ struct Serializable : public E {
 		*pb = n > 0 && n == len;
 	}
 	// return strlen(buf) if success else 0
+	// maxBufSize contains the terminator
 	size_t getStr(char *buf, size_t maxBufSize, int ioMode = 0) const
 	{
 		size_t n = serialize(buf, maxBufSize, ioMode);
-		if (n == 0 || n == maxBufSize - 1) return 0;
+		if (n == 0 || n >= maxBufSize) return 0;
 		buf[n] = '\0';
 		return n;
 	}

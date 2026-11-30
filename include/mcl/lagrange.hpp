@@ -6,6 +6,8 @@
 	@license modified new BSD license
 	http://opensource.org/licenses/BSD-3-Clause
 */
+#include <mcl/array.hpp>
+
 namespace mcl {
 
 /*
@@ -42,7 +44,27 @@ void LagrangeInterpolation(bool *pb, G& out, const F *S, const G *vec, size_t k)
 #if 1
 	// reduce # of inv
 	// d[i] = S[i] prod_{j!=i}(S[j] - S[i])
-	F *d = (F*)CYBOZU_ALLOCA(sizeof(F) * k);
+	// use the stack if k <= maxAllocaN else the heap
+	const size_t maxAllocaN = 256;
+	F *d = 0;
+#ifdef MCL_DONT_USE_MALLOC
+	if (k > maxAllocaN) {
+		*pb = false;
+		return;
+	}
+#else
+	mcl::Array<F> dHeap;
+	if (k > maxAllocaN) {
+		if (!dHeap.resize(k)) {
+			*pb = false;
+			return;
+		}
+		d = dHeap.data();
+	}
+#endif
+	if (d == 0) {
+		d = (F*)CYBOZU_ALLOCA(sizeof(F) * k);
+	}
 	for (size_t i = 0; i < k; i++) {
 		d[i] = S[i];
 	}
