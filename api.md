@@ -525,6 +525,7 @@ void mclBnGT_sqr(mclBnGT *y, const mclBnGT *x);
 void mclBnGT_mul(mclBnGT *z, const mclBnGT *x, const mclBnGT *y);
 void mclBnGT_div(mclBnGT *z, const mclBnGT *x, const mclBnGT *y);
 ```
+- `x` of `inv` and `y` of `div` must not be zero.
 - use `mclBnGT_invGeneric` for an element in Fp12 - GT.
 
 - NOTE: The result of the following functions is not an element of GT because GT is a multiplicative group.
