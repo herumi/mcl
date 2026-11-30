@@ -637,6 +637,22 @@ T::mul(T& z, const T& x, const Fr& y);
 
 - use `mclBnGT_powGeneric` for an element in Fp12 - GT.
 
+### scalar multiplication by a fixed window method
+```c
+void mclBnG1_mulCT(mclBnG1 *z, const mclBnG1 *x, const mclBnFr *y);
+void mclBnG2_mulCT(mclBnG2 *z, const mclBnG2 *x, const mclBnFr *y);
+```
+C++
+```cpp
+T::mulCT(T& z, const T& x, const Fr& y);
+```
+
+- z = x * y by a fixed window method, which adds an entry of the table for every window even if the digit of `y` is zero.
+- NOTE: These functions are NOT strictly constant-time though they are named CT. Do not rely on them as a countermeasure against side-channel attacks.
+  - The table is accessed by an index depending on `y`.
+  - The number of the iterations depends on the bit length of the scalars split by GLV.
+  - The addition of points has branches for the point at infinity.
+
 ### multi-scalar multiplication
 ```c
 void mclBnG1_mulVec(mclBnG1 *z, mclBnG1 *x, const mclBnFr *y, mclSize n);
