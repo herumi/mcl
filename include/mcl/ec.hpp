@@ -1582,7 +1582,7 @@ public:
 				}
 				if (buf[0] & b_flag) { // infinity
 					if (buf[0] != (c_flag | b_flag)) return;
-					for (size_t i = 1; i < n - 1; i++) {
+					for (size_t i = 1; i < n; i++) {
 						if (buf[i]) return;
 					}
 					clear();

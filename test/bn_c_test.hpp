@@ -876,6 +876,46 @@ void setBigEndianModTest()
 	CYBOZU_TEST_EQUAL(mclBnFp_setBigEndianMod(&y, buf, hugeSize), -1);
 }
 
+void ETHinfinityTest()
+{
+	// the encoding of the point at infinity is unique
+	uint8_t buf[96];
+	mclBnG1 P;
+	mclBnG2 Q;
+	for (size_t i = 0; i < 48; i++) {
+		memset(buf, 0, sizeof(buf));
+		buf[0] = 0xc0;
+		if (i > 0) buf[i] = 1;
+		mclBnG1_hashAndMapTo(&P, "1", 1);
+		size_t n = mclBnG1_deserialize(&P, buf, 48);
+		if (i == 0) {
+			CYBOZU_TEST_EQUAL(n, 48);
+			CYBOZU_TEST_ASSERT(mclBnG1_isZero(&P));
+		} else {
+			CYBOZU_TEST_EQUAL(n, 0);
+		}
+	}
+	for (size_t i = 0; i < 96; i++) {
+		memset(buf, 0, sizeof(buf));
+		buf[0] = 0xc0;
+		if (i > 0) buf[i] = 1;
+		mclBnG2_hashAndMapTo(&Q, "1", 1);
+		size_t n = mclBnG2_deserialize(&Q, buf, 96);
+		if (i == 0) {
+			CYBOZU_TEST_EQUAL(n, 96);
+			CYBOZU_TEST_ASSERT(mclBnG2_isZero(&Q));
+		} else {
+			CYBOZU_TEST_EQUAL(n, 0);
+		}
+	}
+	buf[0] = 0xc0;
+	buf[47] = 0xff;
+	CYBOZU_TEST_EQUAL(mclBnG1_deserialize(&P, buf, 48), 0);
+	buf[47] = 0;
+	buf[95] = 0xff;
+	CYBOZU_TEST_EQUAL(mclBnG2_deserialize(&Q, buf, 96), 0);
+}
+
 void ETHserializationTest()
 {
 	int curveType = mclBn_getCurveType();
@@ -915,6 +955,8 @@ void ETHserializationTest()
 	n = mclBnFp_getStr(str, sizeof(str), &y, 16);
 	CYBOZU_TEST_ASSERT(n > 0);
 	CYBOZU_TEST_EQUAL(strcmp(str, "123400000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000"), 0);
+
+	ETHinfinityTest();
 
 	mclBn_setETHserialization(keepETH);
 }
