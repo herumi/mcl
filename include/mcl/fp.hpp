@@ -485,7 +485,7 @@ public:
 		uint8_t x[sizeof(*this)];
 		const size_t n = op_.N * sizeof(Unit);
 		rg.read(pb, x, n); // byte size
-		if (!pb) return;
+		if (!*pb) return;
 		fp::convertArrayAsLE(v_, op_.N, x, n);
 		setArrayMask(v_, op_.N);
 	}

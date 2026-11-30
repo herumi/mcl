@@ -981,6 +981,31 @@ void setRandFuncTest()
 	}
 }
 
+static uint32_t failRead(void *, void *buf, uint32_t bufSize)
+{
+	memset(buf, 0x11, bufSize);
+	return 0;
+}
+
+// x is not changed if the random function fails
+void setRandFuncFailTest()
+{
+	mclBnFr x1, x2;
+	mclBnFp y1, y2;
+	mclBnFr_setInt(&x1, 123);
+	mclBnFp_setInt(&y1, 456);
+	x2 = x1;
+	y2 = y1;
+	mclBn_setRandFunc(0, failRead);
+	CYBOZU_TEST_ASSERT(mclBnFr_setByCSPRNG(&x1) != 0);
+	CYBOZU_TEST_ASSERT(mclBnFp_setByCSPRNG(&y1) != 0);
+	mclBn_setRandFunc(0, 0);
+	CYBOZU_TEST_ASSERT(mclBnFr_isEqual(&x1, &x2));
+	CYBOZU_TEST_ASSERT(mclBnFp_isEqual(&y1, &y2));
+	CYBOZU_TEST_EQUAL(mclBnFr_setByCSPRNG(&x1), 0);
+	CYBOZU_TEST_EQUAL(mclBnFp_setByCSPRNG(&y1), 0);
+}
+
 void Fp_1Test()
 {
 	mclBnFp x, y;
@@ -1401,6 +1426,7 @@ void testAll(int curveType)
 	setBigEndianModTest();
 	ETHserializationTest();
 	setRandFuncTest();
+	setRandFuncFailTest();
 	Fp_1Test();
 	FpTest();
 	Fp2Test();

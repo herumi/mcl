@@ -354,6 +354,7 @@ MCL_DLL_API int mclBnFp2_isOne(const mclBnFp2 *x);
 
 #ifndef MCL_DONT_USE_CSRPNG
 // return 0 if success
+// x is not changed if the random function fails
 MCL_DLL_API int mclBnFr_setByCSPRNG(mclBnFr *x);
 MCL_DLL_API int mclBnFp_setByCSPRNG(mclBnFp *x);
 
