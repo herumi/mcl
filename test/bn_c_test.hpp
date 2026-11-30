@@ -876,6 +876,28 @@ void setBigEndianModTest()
 	CYBOZU_TEST_EQUAL(mclBnFp_setBigEndianMod(&y, buf, hugeSize), -1);
 }
 
+void LagrangeLargeTest()
+{
+	// k is larger than the size of the buffer on the stack
+	const size_t k = 300;
+	std::vector<mclBnFr> xVec(k), yVec(k);
+	// f(x) = c0 + c1 x + c2 x^2
+	mclBnFr c[3];
+	for (int i = 0; i < 3; i++) {
+		mclBnFr_setInt(&c[i], 12345 + i * 678);
+	}
+	for (size_t i = 0; i < k; i++) {
+		mclBnFr_setInt(&xVec[i], int(i * 3 + 1));
+		CYBOZU_TEST_EQUAL(mclBn_FrEvaluatePolynomial(&yVec[i], c, 3, &xVec[i]), 0);
+	}
+	mclBnFr out;
+	CYBOZU_TEST_EQUAL(mclBn_FrLagrangeInterpolation(&out, xVec.data(), yVec.data(), k), 0);
+	CYBOZU_TEST_ASSERT(mclBnFr_isEqual(&out, &c[0]));
+	// duplicated x
+	xVec[k - 1] = xVec[0];
+	CYBOZU_TEST_EQUAL(mclBn_FrLagrangeInterpolation(&out, xVec.data(), yVec.data(), k), -1);
+}
+
 void ETHinfinityTest()
 {
 	// the encoding of the point at infinity is unique
@@ -1466,6 +1488,7 @@ void testAll(int curveType)
 	serializeToHexStrTest();
 	getStrBoundaryTest();
 	setBigEndianModTest();
+	LagrangeLargeTest();
 	ETHserializationTest();
 	setRandFuncTest();
 	setRandFuncFailTest();
