@@ -269,12 +269,12 @@ bool isEnableJIT()
 #endif
 }
 
-uint32_t sha256(void *out, uint32_t maxOutSize, const void *msg, uint32_t msgSize)
+uint32_t sha256(void *out, uint32_t maxOutSize, const void *msg, size_t msgSize)
 {
 	return (uint32_t)cybozu::Sha256().digest(out, maxOutSize, msg, msgSize);
 }
 
-uint32_t sha512(void *out, uint32_t maxOutSize, const void *msg, uint32_t msgSize)
+uint32_t sha512(void *out, uint32_t maxOutSize, const void *msg, size_t msgSize)
 {
 	return (uint32_t)cybozu::Sha512().digest(out, maxOutSize, msg, msgSize);
 }

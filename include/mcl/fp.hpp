@@ -51,8 +51,8 @@ inline Mode StrToMode(const std::string& s)
 
 MCL_CXX_API bool isEnableJIT(); // 1st call is not threadsafe
 
-MCL_CXX_API uint32_t sha256(void *out, uint32_t maxOutSize, const void *msg, uint32_t msgSize);
-MCL_CXX_API uint32_t sha512(void *out, uint32_t maxOutSize, const void *msg, uint32_t msgSize);
+MCL_CXX_API uint32_t sha256(void *out, uint32_t maxOutSize, const void *msg, size_t msgSize);
+MCL_CXX_API uint32_t sha512(void *out, uint32_t maxOutSize, const void *msg, size_t msgSize);
 
 // draft-07 outSize = 128 or 256
 MCL_CXX_API void expand_message_xmd(uint8_t out[], size_t outSize, const void *msg, size_t msgSize, const void *dst, size_t dstSize);
@@ -523,7 +523,7 @@ public:
 	void setHashOf(const void *msg, size_t msgSize)
 	{
 		uint8_t buf[MCL_MAX_HASH_BIT_SIZE / 8];
-		uint32_t size = op_.hash(buf, static_cast<uint32_t>(sizeof(buf)), msg, static_cast<uint32_t>(msgSize));
+		uint32_t size = op_.hash(buf, static_cast<uint32_t>(sizeof(buf)), msg, msgSize);
 		setArrayMask(buf, size);
 	}
 	void getMpz(bool *pb, mpz_class& x) const
@@ -703,7 +703,7 @@ public:
 	}
 	static inline int getIoMode() { return op_.ioMode_; }
 	static inline size_t getModBitLen() { return getBitSize(); }
-	static inline void setHashFunc(uint32_t hash(void *out, uint32_t maxOutSize, const void *msg, uint32_t msgSize))
+	static inline void setHashFunc(uint32_t hash(void *out, uint32_t maxOutSize, const void *msg, size_t msgSize))
 	{
 		op_.hash = hash;
 	}
