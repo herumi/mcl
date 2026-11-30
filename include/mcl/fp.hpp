@@ -469,7 +469,11 @@ public:
 	*/
 	void setBigEndianMod(bool *pb, const uint8_t *x, size_t xn)
 	{
-		uint8_t *swapX = (uint8_t*)CYBOZU_ALLOCA(xn);
+		if (xn > MCL_MAX_BUF_BYTE_SIZE) {
+			*pb = false;
+			return;
+		}
+		uint8_t swapX[MCL_MAX_BUF_BYTE_SIZE];
 		for (size_t i = 0; i < xn; i++) {
 			swapX[xn - 1 - i] = x[i];
 		}

@@ -861,6 +861,21 @@ void getStrBoundaryTest()
 	CYBOZU_TEST_EQUAL(mclBnFr_getStr(buf, 1, &x, 10), 0);
 }
 
+void setBigEndianModTest()
+{
+	// the maximum size is MCL_MAX_BUF_BYTE_SIZE (64)
+	const uint8_t buf[65] = {};
+	const size_t hugeSize = size_t(1) << 30;
+	mclBnFr x;
+	CYBOZU_TEST_EQUAL(mclBnFr_setBigEndianMod(&x, buf, 64), 0);
+	CYBOZU_TEST_EQUAL(mclBnFr_setBigEndianMod(&x, buf, 65), -1);
+	CYBOZU_TEST_EQUAL(mclBnFr_setBigEndianMod(&x, buf, hugeSize), -1);
+	mclBnFp y;
+	CYBOZU_TEST_EQUAL(mclBnFp_setBigEndianMod(&y, buf, 64), 0);
+	CYBOZU_TEST_EQUAL(mclBnFp_setBigEndianMod(&y, buf, 65), -1);
+	CYBOZU_TEST_EQUAL(mclBnFp_setBigEndianMod(&y, buf, hugeSize), -1);
+}
+
 void ETHserializationTest()
 {
 	int curveType = mclBn_getCurveType();
@@ -1383,6 +1398,7 @@ void testAll(int curveType)
 	serializeTest();
 	serializeToHexStrTest();
 	getStrBoundaryTest();
+	setBigEndianModTest();
 	ETHserializationTest();
 	setRandFuncTest();
 	Fp_1Test();
