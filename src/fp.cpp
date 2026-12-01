@@ -904,12 +904,9 @@ void* parallelForThreadEntry(void *p)
 	return 0;
 }
 
-} // anonymous namespace
-
-void parallelForThreadN(ParallelForTask task, void *arg, size_t n, size_t nt)
+// nt - 1 threads are created and joined (2 <= nt <= n)
+static void parallelForThreadSpawn(ParallelForTask task, void *arg, size_t n, size_t nt)
 {
-	if (n == 0) return;
-	if (nt > n) nt = n;
 	mcl::Array<ParallelForThreadArg> args;
 	if (nt > 1 && !args.resize(nt)) nt = 1;
 	if (nt <= 1) {
@@ -931,6 +928,165 @@ void parallelForThreadN(ParallelForTask task, void *arg, size_t n, size_t nt)
 	for (size_t t = 0; t + 1 < nt; t++) {
 		if (args[t].created) cybozu::thread::Join(args[t].hdl, cybozu::thread::Infinite);
 	}
+}
+
+#if !defined(_WIN32) && !defined(MCL_DONT_USE_THREAD_POOL)
+#define MCL_USE_THREAD_POOL
+/*
+	the thread pool of parallelForThreadN (pthread) :
+	the workers are created at the first parallel call (and added if a later call requires more), wait for the jobs and are joined at exit.
+	one job runs at a time : a call during another job (from another thread) creates its own threads (parallelForThreadSpawn).
+	the workers do not exist in the child of fork, so the pool is cleared in the child (pthread_atfork) and created again by the next call.
+*/
+namespace pool {
+
+const size_t maxWorkerN = 1024;
+pthread_mutex_t s_jobMutex = PTHREAD_MUTEX_INITIALIZER; // held by the caller of the running job
+pthread_mutex_t s_mutex = PTHREAD_MUTEX_INITIALIZER; // for the variables below
+pthread_cond_t s_cvWork = PTHREAD_COND_INITIALIZER; // a worker waits for pending > 0 or quit
+pthread_cond_t s_cvDone = PTHREAD_COND_INITIALIZER; // the caller waits for active == 0
+pthread_t s_worker[maxWorkerN];
+size_t s_workerN = 0;
+size_t s_pending = 0; // the number of the workers which the job still waits for (a worker takes --pending as its tid)
+size_t s_active = 0; // pending + the number of the workers running the job
+bool s_quit = false;
+bool s_registered = false; // pthread_atfork and atexit
+// the job
+ParallelForTask s_task = 0;
+void *s_arg = 0;
+size_t s_n = 0;
+size_t s_next = 0; // the shared counter of the next task
+
+void takeTasks(ParallelForTask task, void *arg, size_t n, size_t tid)
+{
+	for (;;) {
+		const size_t i = cybozu::AtomicAdd(&s_next, size_t(1));
+		if (i >= n) break;
+		task(i, i + 1, tid, arg);
+	}
+}
+
+void* workerEntry(void *)
+{
+	pthread_mutex_lock(&s_mutex);
+	for (;;) {
+		while (s_pending == 0 && !s_quit) pthread_cond_wait(&s_cvWork, &s_mutex);
+		if (s_quit) break;
+		const size_t tid = --s_pending;
+		const ParallelForTask task = s_task;
+		void *const arg = s_arg;
+		const size_t n = s_n;
+		pthread_mutex_unlock(&s_mutex);
+		takeTasks(task, arg, n, tid);
+		pthread_mutex_lock(&s_mutex);
+		if (--s_active == 0) pthread_cond_signal(&s_cvDone);
+	}
+	pthread_mutex_unlock(&s_mutex);
+	return 0;
+}
+
+void atforkPrepare()
+{
+	// wait for the running job
+	pthread_mutex_lock(&s_jobMutex);
+	pthread_mutex_lock(&s_mutex);
+}
+void atforkParent()
+{
+	pthread_mutex_unlock(&s_mutex);
+	pthread_mutex_unlock(&s_jobMutex);
+}
+void atforkChild()
+{
+	// no worker in the child
+	pthread_mutex_init(&s_jobMutex, 0);
+	pthread_mutex_init(&s_mutex, 0);
+	pthread_cond_init(&s_cvWork, 0);
+	pthread_cond_init(&s_cvDone, 0);
+	s_workerN = 0;
+	s_pending = 0;
+	s_active = 0;
+}
+// join the workers
+void stop()
+{
+	pthread_mutex_lock(&s_jobMutex);
+	pthread_mutex_lock(&s_mutex);
+	s_quit = true;
+	const size_t workerN = s_workerN;
+	s_workerN = 0;
+	pthread_cond_broadcast(&s_cvWork);
+	pthread_mutex_unlock(&s_mutex);
+	for (size_t i = 0; i < workerN; i++) pthread_join(s_worker[i], 0);
+	pthread_mutex_lock(&s_mutex);
+	s_quit = false;
+	pthread_mutex_unlock(&s_mutex);
+	pthread_mutex_unlock(&s_jobMutex);
+}
+
+// return false if another job is running or no worker is available (2 <= nt <= n)
+bool run(ParallelForTask task, void *arg, size_t n, size_t nt)
+{
+	if (pthread_mutex_trylock(&s_jobMutex) != 0) return false;
+	pthread_mutex_lock(&s_mutex);
+	if (!s_registered) {
+		s_registered = true;
+		pthread_atfork(atforkPrepare, atforkParent, atforkChild);
+		atexit(stop);
+	}
+	size_t k = nt - 1; // the number of the workers of this job
+	if (k > maxWorkerN) k = maxWorkerN;
+	while (s_workerN < k) {
+		if (pthread_create(&s_worker[s_workerN], 0, workerEntry, 0) != 0) break;
+		s_workerN++;
+	}
+	if (k > s_workerN) k = s_workerN;
+	if (k == 0) {
+		pthread_mutex_unlock(&s_mutex);
+		pthread_mutex_unlock(&s_jobMutex);
+		return false;
+	}
+	s_task = task;
+	s_arg = arg;
+	s_n = n;
+	s_next = 0;
+	s_pending = k;
+	s_active = k;
+	if (k == s_workerN) {
+		pthread_cond_broadcast(&s_cvWork);
+	} else {
+		for (size_t i = 0; i < k; i++) pthread_cond_signal(&s_cvWork);
+	}
+	pthread_mutex_unlock(&s_mutex);
+	// the caller is the thread k (the workers are 0, ..., k - 1)
+	takeTasks(task, arg, n, k);
+	pthread_mutex_lock(&s_mutex);
+	// all the tasks are taken, so the workers which have not started yet are not needed
+	s_active -= s_pending;
+	s_pending = 0;
+	while (s_active > 0) pthread_cond_wait(&s_cvDone, &s_mutex);
+	pthread_mutex_unlock(&s_mutex);
+	pthread_mutex_unlock(&s_jobMutex);
+	return true;
+}
+
+} // pool
+#endif
+
+} // anonymous namespace
+
+void parallelForThreadN(ParallelForTask task, void *arg, size_t n, size_t nt)
+{
+	if (n == 0) return;
+	if (nt > n) nt = n;
+	if (nt <= 1) {
+		task(0, n, 0, arg);
+		return;
+	}
+#ifdef MCL_USE_THREAD_POOL
+	if (pool::run(task, arg, n, nt)) return;
+#endif
+	parallelForThreadSpawn(task, arg, n, nt);
 }
 
 void parallelForThread(ParallelForTask task, void *arg, size_t n)

@@ -12,6 +12,8 @@
 #include <stdio.h>
 #ifndef _WIN32
 #include <pthread.h>
+#include <unistd.h>
+#include <sys/wait.h>
 #endif
 
 using namespace mcl::bn;
@@ -323,7 +325,7 @@ CYBOZU_TEST_AUTO(GT)
 	hashAndMapToG2(Q, "abc", 3);
 	GT e;
 	pairing(e, P, Q);
-	const size_t n = 1100; // n * splitN (4) >= 2 * MCL_MSM_PAR_MIN_CHUNK
+	const size_t n = 1100; // n * splitN (4) >= MCL_MSM_PAR_MIN_N
 	std::vector<GT> xVec(n);
 	std::vector<Fr> yVec(n);
 	cybozu::XorShift rg;
@@ -441,6 +443,95 @@ CYBOZU_TEST_AUTO(parallelForThread)
 	mcl::ec::setParallelFor(0, 0);
 }
 
+#ifndef _WIN32
+struct ConcurrentArg {
+	const std::vector<G1> *xVec;
+	const std::vector<Fr> *yVec;
+	const G1 *expected;
+	size_t cpuN;
+	int ng;
+};
+static void* concurrentEntry(void *p)
+{
+	ConcurrentArg& a = *(ConcurrentArg*)p;
+	for (int i = 0; i < 20; i++) {
+		std::vector<G1> xVec = *a.xVec;
+		G1 Q;
+		G1::mulVecMT(Q, xVec.data(), a.yVec->data(), xVec.size(), a.cpuN);
+		if (Q != *a.expected) a.ng++;
+	}
+	return 0;
+}
+// mulVecMT from several threads at the same time : one call uses the thread pool of parallelForThread and the others create their own threads
+CYBOZU_TEST_AUTO(mulVecMTconcurrent)
+{
+	G1 P;
+	hashAndMapToG1(P, "abc", 3);
+	const size_t n = 3000;
+	cybozu::XorShift rg;
+	std::vector<G1> xVec;
+	std::vector<Fr> yVec;
+	setVec(xVec, yVec, P, n, rg);
+	mcl::ec::setParallelFor(0, 0);
+	G1 Q0;
+	G1::mulVecConstRef(Q0, xVec.data(), yVec.data(), n);
+	const size_t threadN = 4;
+	ConcurrentArg args[threadN];
+	pthread_t th[threadN];
+	for (size_t i = 0; i < threadN; i++) {
+		args[i].xVec = &xVec;
+		args[i].yVec = &yVec;
+		args[i].expected = &Q0;
+		args[i].cpuN = 2 + i;
+		args[i].ng = 0;
+		CYBOZU_TEST_EQUAL(pthread_create(&th[i], 0, concurrentEntry, &args[i]), 0);
+	}
+	for (size_t i = 0; i < threadN; i++) {
+		pthread_join(th[i], 0);
+		CYBOZU_TEST_EQUAL(args[i].ng, 0);
+	}
+}
+
+// the thread pool of parallelForThread is created again in the child of fork
+CYBOZU_TEST_AUTO(mulVecMTfork)
+{
+	G1 P;
+	hashAndMapToG1(P, "abc", 3);
+	const size_t n = 3000;
+	cybozu::XorShift rg;
+	std::vector<G1> xVec, xVec2;
+	std::vector<Fr> yVec;
+	setVec(xVec, yVec, P, n, rg);
+	mcl::ec::setParallelFor(0, 0);
+	G1 Q0, Q1;
+	G1::mulVecConstRef(Q0, xVec.data(), yVec.data(), n);
+	// the pool has workers before fork
+	xVec2 = xVec;
+	G1::mulVecMT(Q1, xVec2.data(), yVec.data(), n, 4);
+	CYBOZU_TEST_EQUAL(Q0, Q1);
+	fflush(stdout);
+	const pid_t pid = fork();
+	CYBOZU_TEST_ASSERT(pid >= 0);
+	if (pid == 0) {
+		int ret = 0;
+		for (size_t cpuN = 2; cpuN <= 8; cpuN += 3) {
+			xVec2 = xVec;
+			G1::mulVecMT(Q1, xVec2.data(), yVec.data(), n, cpuN);
+			if (Q0 != Q1) ret = 1;
+		}
+		_exit(ret);
+	}
+	int status = -1;
+	CYBOZU_TEST_EQUAL(waitpid(pid, &status, 0), pid);
+	CYBOZU_TEST_ASSERT(WIFEXITED(status));
+	CYBOZU_TEST_EQUAL(WEXITSTATUS(status), 0);
+	// the pool of the parent is alive
+	xVec2 = xVec;
+	G1::mulVecMT(Q1, xVec2.data(), yVec.data(), n, 8);
+	CYBOZU_TEST_EQUAL(Q0, Q1);
+}
+#endif
+
 // millerLoopVecMT with the registered parallel-for and with the automatic registration of the library one
 CYBOZU_TEST_AUTO(millerLoopVecMT)
 {
@@ -518,7 +609,7 @@ CYBOZU_TEST_AUTO(mulVecMT)
 {
 	G1 P;
 	hashAndMapToG1(P, "abc", 3);
-	const size_t n = 5000; // >= 2 * MCL_MSM_PAR_MIN_CHUNK (the parallel path)
+	const size_t n = 5000; // >= MCL_MSM_PAR_MIN_N (the parallel path)
 	cybozu::XorShift rg;
 	std::vector<G1> xVec, xVec2;
 	std::vector<Fr> yVec;

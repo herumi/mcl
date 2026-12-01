@@ -273,19 +273,42 @@ void mulVecUpdateTable(G& win, G *tbl, size_t tblN, size_t b, const G *xVec, con
 #ifndef MCL_MSM_NO_SPLIT_PAR_MIN_THREAD
 	/*
 		the GLV class with splitN > 2 (GLV2 : G2) does not split the scalars if n >= GLV::getNoSplitMinN() (sequential)
-		or if n >= 2 * MCL_MSM_PAR_MIN_CHUNK and the parallel-for has at least MCL_MSM_NO_SPLIT_PAR_MIN_THREAD threads.
+		or if n >= max(MCL_MSM_PAR_MIN_N, MCL_MSM_NO_SPLIT_PAR_WORK / maxThreads) and the parallel-for has maxThreads >= MCL_MSM_NO_SPLIT_PAR_MIN_THREAD threads
+		(the split is faster for small n with a few threads : the break-even n is about 1024, 512, 256 and 128 for 4, 8, 16 and 56 threads on x64).
 		The split does not reduce the number of the additions for large n (4 n points * 64 bits = n points * 256 bits with the same window size),
 		so its preprocess (mulLambda and split, which are sequential) is a loss
 	*/
 	#define MCL_MSM_NO_SPLIT_PAR_MIN_THREAD 4
+#endif
+#ifndef MCL_MSM_NO_SPLIT_PAR_WORK
+	#define MCL_MSM_NO_SPLIT_PAR_WORK 4096
 #endif
 #ifndef MCL_MSM_BATCH_CHUNK
 	// the number of entries folded at once (the work array S has this number of points)
 	#define MCL_MSM_BATCH_CHUNK 8192
 #endif
 #ifndef MCL_MSM_PAR_MIN_CHUNK
-	// the min number of the (split) scalars of a point chunk of the parallel mulVec (mulVecCorePar ; the parallel-for of ec::setParallelFor)
-	#define MCL_MSM_PAR_MIN_CHUNK 2048
+	/*
+		the min number of the (split) scalars of a point chunk of the parallel mulVec (mulVecCorePar ; the parallel-for of ec::setParallelFor)
+		256 with the thread pool of parallelForThread (a run of the parallel-for costs tens of usec),
+		2048 if the threads are created at each run (about 26 usec per thread on x64 Linux, Windows is not measured)
+	*/
+	#if defined(_WIN32) || defined(MCL_DONT_USE_THREAD_POOL)
+		#define MCL_MSM_PAR_MIN_CHUNK 2048
+	#else
+		#define MCL_MSM_PAR_MIN_CHUNK 256
+	#endif
+#endif
+#ifndef MCL_MSM_PAR_MIN_N
+	/*
+		the min number of the (split) scalars of the parallel mulVec (the windows are the tasks if the points are not split into chunks)
+		128 with the thread pool of parallelForThread, otherwise two chunks
+	*/
+	#if defined(_WIN32) || defined(MCL_DONT_USE_THREAD_POOL)
+		#define MCL_MSM_PAR_MIN_N (2 * MCL_MSM_PAR_MIN_CHUNK)
+	#else
+		#define MCL_MSM_PAR_MIN_N 128
+	#endif
 #endif
 #ifndef MCL_MSM_BATCH_SUB
 	// the number of pairs sharing one inversion
@@ -1630,7 +1653,7 @@ size_t mulVecCore(G& z, G *xVec, const Unit *yVec, size_t yUnitSize, size_t next
 	local::MsmSlotHolder slot(slotArg);
 
 	// the parallel version if par is parallel and n is large enough
-	if (par.isParallel() && n >= 2 * MCL_MSM_PAR_MIN_CHUNK) {
+	if (par.isParallel() && n >= MCL_MSM_PAR_MIN_N) {
 		const size_t done = local::mulVecCorePar<G>(z, xVec, yVec, yUnitSize, next, n, bArg, doNormalize, maxBitSize, baseArg, kernel, tryBatch, batchMinN, par, slot);
 		if (done) return done;
 	}
@@ -1971,8 +1994,9 @@ struct MsmNoSplit<GLV, true> {
 	{
 		size_t minN = GLV::getNoSplitMinN();
 		if (par.isParallel() && par.maxThreads >= MCL_MSM_NO_SPLIT_PAR_MIN_THREAD) {
-			// mulVecCorePar requires n >= 2 * MCL_MSM_PAR_MIN_CHUNK
-			const size_t parMinN = 2 * MCL_MSM_PAR_MIN_CHUNK;
+			// mulVecCorePar requires n >= MCL_MSM_PAR_MIN_N
+			size_t parMinN = (MCL_MSM_NO_SPLIT_PAR_WORK + par.maxThreads - 1) / par.maxThreads;
+			if (parMinN < MCL_MSM_PAR_MIN_N) parMinN = MCL_MSM_PAR_MIN_N;
 			if (minN == 0 || parMinN < minN) minN = parMinN;
 		}
 		return minN;
