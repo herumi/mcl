@@ -443,7 +443,6 @@ CYBOZU_TEST_AUTO(parallelForThread)
 	mcl::ec::setParallelFor(0, 0);
 }
 
-#ifndef _WIN32
 struct ConcurrentArg {
 	const std::vector<G1> *xVec;
 	const std::vector<Fr> *yVec;
@@ -451,7 +450,11 @@ struct ConcurrentArg {
 	size_t cpuN;
 	int ng;
 };
+#ifdef _WIN32
+static unsigned __stdcall concurrentEntry(void *p)
+#else
 static void* concurrentEntry(void *p)
+#endif
 {
 	ConcurrentArg& a = *(ConcurrentArg*)p;
 	for (int i = 0; i < 20; i++) {
@@ -462,7 +465,9 @@ static void* concurrentEntry(void *p)
 	}
 	return 0;
 }
-// mulVecMT from several threads at the same time : one call uses the thread pool of parallelForThread and the others create their own threads
+// mulVecMT from several threads at the same time
+// pthread : one call uses the thread pool of parallelForThread and the others create their own threads
+// Windows : all the calls use the thread pool of the OS
 CYBOZU_TEST_AUTO(mulVecMTconcurrent)
 {
 	G1 P;
@@ -477,21 +482,22 @@ CYBOZU_TEST_AUTO(mulVecMTconcurrent)
 	G1::mulVecConstRef(Q0, xVec.data(), yVec.data(), n);
 	const size_t threadN = 4;
 	ConcurrentArg args[threadN];
-	pthread_t th[threadN];
+	cybozu::thread::ThreadHandle th[threadN];
 	for (size_t i = 0; i < threadN; i++) {
 		args[i].xVec = &xVec;
 		args[i].yVec = &yVec;
 		args[i].expected = &Q0;
 		args[i].cpuN = 2 + i;
 		args[i].ng = 0;
-		CYBOZU_TEST_EQUAL(pthread_create(&th[i], 0, concurrentEntry, &args[i]), 0);
+		CYBOZU_TEST_ASSERT(cybozu::thread::Begin(th[i], concurrentEntry, &args[i], 0));
 	}
 	for (size_t i = 0; i < threadN; i++) {
-		pthread_join(th[i], 0);
+		cybozu::thread::Join(th[i], cybozu::thread::Infinite);
 		CYBOZU_TEST_EQUAL(args[i].ng, 0);
 	}
 }
 
+#ifndef _WIN32
 // the thread pool of parallelForThread is created again in the child of fork
 CYBOZU_TEST_AUTO(mulVecMTfork)
 {

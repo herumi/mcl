@@ -1073,6 +1073,63 @@ bool run(ParallelForTask task, void *arg, size_t n, size_t nt)
 } // pool
 #endif
 
+#if defined(_WIN32) && !defined(MCL_DONT_USE_THREAD_POOL)
+#define MCL_USE_THREAD_POOL
+/*
+	the thread pool of parallelForThreadN (Windows) :
+	the job is submitted nt - 1 times to the default thread pool of the process (CreateThreadpoolWork, Vista or later).
+	the library owns no thread (the idle threads belong to the OS), so nothing remains when the DLL is unloaded and nothing is done at exit.
+	the job is on the stack of the caller, so the calls from several threads run at the same time.
+*/
+namespace pool {
+
+struct Job {
+	ParallelForTask task;
+	void *arg;
+	size_t n;
+	size_t next; // the shared counter of the next task
+	size_t tid; // the shared counter of the thread id of the callbacks
+};
+
+void takeTasks(Job& job, size_t tid)
+{
+	for (;;) {
+		const size_t i = cybozu::AtomicAdd(&job.next, size_t(1));
+		if (i >= job.n) break;
+		job.task(i, i + 1, tid, job.arg);
+	}
+}
+
+VOID CALLBACK callback(PTP_CALLBACK_INSTANCE, PVOID p, PTP_WORK)
+{
+	Job& job = *(Job*)p;
+	takeTasks(job, cybozu::AtomicAdd(&job.tid, size_t(1)));
+}
+
+// return false if the work object is not created (2 <= nt <= n)
+bool run(ParallelForTask task, void *arg, size_t n, size_t nt)
+{
+	Job job;
+	job.task = task;
+	job.arg = arg;
+	job.n = n;
+	job.next = 0;
+	job.tid = 0;
+	PTP_WORK work = CreateThreadpoolWork(callback, &job, 0);
+	if (work == 0) return false;
+	const size_t k = nt - 1; // the number of the callbacks (tid = 0, ..., k - 1)
+	for (size_t i = 0; i < k; i++) SubmitThreadpoolWork(work);
+	// the caller is the thread k
+	takeTasks(job, k);
+	// all the tasks are taken, so the callbacks which have not started yet are canceled
+	WaitForThreadpoolWorkCallbacks(work, TRUE);
+	CloseThreadpoolWork(work);
+	return true;
+}
+
+} // pool
+#endif
+
 } // anonymous namespace
 
 void parallelForThreadN(ParallelForTask task, void *arg, size_t n, size_t nt)

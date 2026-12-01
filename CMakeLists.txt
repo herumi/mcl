@@ -238,7 +238,7 @@ if (${MCL_USE_GMP})
 	mcl_link_libraries(PRIVATE GMP::GMP)
 endif()
 
-# mcl::ec::parallelForThread uses pthread (Windows uses its own threads)
+# mcl::ec::parallelForThread uses pthread (Windows uses the thread pool of the OS)
 if(NOT WIN32)
 	set(THREADS_PREFER_PTHREAD_FLAG ON)
 	find_package(Threads REQUIRED)
