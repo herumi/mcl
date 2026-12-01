@@ -270,6 +270,15 @@ void mulVecUpdateTable(G& win, G *tbl, size_t tblN, size_t b, const G *xVec, con
 	// and from about 64 on wasm (the inversion is cheap)
 	#define MCL_MSM_BATCH_MIN_N 128
 #endif
+#ifndef MCL_MSM_NO_SPLIT_PAR_MIN_THREAD
+	/*
+		the GLV class with splitN > 2 (GLV2 : G2) does not split the scalars if n >= GLV::getNoSplitMinN() (sequential)
+		or if n >= 2 * MCL_MSM_PAR_MIN_CHUNK and the parallel-for has at least MCL_MSM_NO_SPLIT_PAR_MIN_THREAD threads.
+		The split does not reduce the number of the additions for large n (4 n points * 64 bits = n points * 256 bits with the same window size),
+		so its preprocess (mulLambda and split, which are sequential) is a loss
+	*/
+	#define MCL_MSM_NO_SPLIT_PAR_MIN_THREAD 4
+#endif
 #ifndef MCL_MSM_BATCH_CHUNK
 	// the number of entries folded at once (the work array S has this number of points)
 	#define MCL_MSM_BATCH_CHUNK 8192
@@ -1948,6 +1957,90 @@ struct MsmNormalizedCtx {
 	}
 };
 
+/*
+	the min n not to split the scalars (0 : always split) : see MCL_MSM_NO_SPLIT_PAR_MIN_THREAD
+	GLV::getNoSplitMinN() is required only if GLV::splitN > 2
+*/
+template<class GLV, bool = (GLV::splitN > 2)>
+struct MsmNoSplit {
+	static size_t getMinN(const ec::ParallelFor&) { return 0; }
+};
+template<class GLV>
+struct MsmNoSplit<GLV, true> {
+	static size_t getMinN(const ec::ParallelFor& par)
+	{
+		size_t minN = GLV::getNoSplitMinN();
+		if (par.isParallel() && par.maxThreads >= MCL_MSM_NO_SPLIT_PAR_MIN_THREAD) {
+			// mulVecCorePar requires n >= 2 * MCL_MSM_PAR_MIN_CHUNK
+			const size_t parMinN = 2 * MCL_MSM_PAR_MIN_CHUNK;
+			if (minN == 0 || parMinN < minN) minN = parMinN;
+		}
+		return minN;
+	}
+};
+
+/*
+	the preprocess of mulVecGLVlarge without the split (the task of the parallel-for) :
+	tbl[i] = normalized xVec[i] and yp[i] = y for the scalar y of yVec[i], or tbl[i] = -xVec[i] and yp[i] = r - y if r - y < y
+*/
+template<class G>
+struct MsmNoSplitCtx {
+	typedef typename G::Fr F;
+	fp::getUnitAtType getUnitAt;
+	const G *xVec;
+	const void *yVec;
+	size_t n;
+	size_t next;
+	size_t C;
+	Unit *yp;
+	G *tbl;
+	size_t *maxBit; // [C] the max bit size of the scalars of each chunk
+	uint8_t *done; // [C]
+	const Unit *r; // the order of the group (next units)
+	size_t chunkBegin(size_t c) const { return n * c / C; }
+	static void task(size_t begin, size_t end, size_t, void *arg)
+	{
+		MsmNoSplitCtx& ctx = *(MsmNoSplitCtx*)arg;
+		if (!msmChunkRangeOk(begin, end, ctx.C)) return;
+		for (size_t c = begin; c < end; c++) {
+			ctx.done[c]++;
+			const size_t off = ctx.chunkBegin(c);
+			const size_t nc = ctx.chunkBegin(c + 1) - off;
+			G::normalizeVec(ctx.tbl + off, ctx.xVec + off, nc);
+			size_t maxBitSize = 0;
+			for (size_t i = off; i < off + nc; i++) {
+				Unit *y = ctx.yp + i * ctx.next;
+				if (((const F*)ctx.yVec)[i].isZero()) {
+					for (size_t k = 0; k < ctx.next; k++) y[k] = 0;
+					continue;
+				}
+				ctx.getUnitAt(y, ctx.yVec, i);
+				if (msmFoldSign(y, ctx.r, ctx.next)) G::neg(ctx.tbl[i], ctx.tbl[i]);
+				const size_t bitSize = fp::getBitSize(y, ctx.next);
+				if (bitSize > maxBitSize) maxBitSize = bitSize;
+			}
+			ctx.maxBit[c] = maxBitSize;
+		}
+	}
+	// run the preprocess (by par if C > 1) and set the max bit size. return false if the parallel-for violates the contract
+	bool run(const ec::ParallelFor& par, size_t *pMaxBitSize)
+	{
+		memset(done, 0, C);
+		if (C > 1) {
+			par.run(task, this, C);
+		} else {
+			task(0, 1, 0, this);
+		}
+		if (!msmChunksDoneOnce(done, C)) return false;
+		size_t maxBitSize = 0;
+		for (size_t c = 0; c < C; c++) {
+			if (maxBit[c] > maxBitSize) maxBitSize = maxBit[c];
+		}
+		*pMaxBitSize = maxBitSize;
+		return true;
+	}
+};
+
 // the chunked cvtBaseGLV (the task of the parallel-for of the fused path of mulVecGLVlarge)
 template<class G>
 struct MsmCvtGLVCtx {
@@ -2052,6 +2145,27 @@ int mulVecGLVlargeCore(G& z, const G *xVec, const void *yVec, size_t n, size_t b
 		if (!ctx.run(par)) return -1;
 		const size_t yUnitSize = (maxBitSize + UnitBitSize - 1) / UnitBitSize;
 		return mulVecCore(z, (G*)0, yp, yUnitSize, next, n * splitN, bucket, false, par, maxBitSize, base, slot.s) == n * splitN ? 1 : 0;
+	}
+
+	// without the split for large n (G2) : n points and the scalars of the full size
+	const size_t noSplitMinN = local::MsmBatch<G>::enabled ? local::MsmNoSplit<GLV>::getMinN(par) : 0;
+	if (noSplitMinN && n >= noSplitMinN) {
+		const size_t C2 = local::msmSplitChunks(n, par);
+		const size_t yByteSize = sizeof(Unit) * next * n;
+		void *bp = slot.get(local::MsmSlot::OUTER, sizeof(G) * n + yByteSize + sizeof(size_t) * C2);
+		if (bp == 0) return 0;
+		G *tbl = (G*)bp;
+		Unit *yp = (Unit*)(tbl + n);
+		size_t *maxBit = (size_t*)((char*)yp + yByteSize);
+		local::MsmNoSplitCtx<G> ctx = { getUnitAt, xVec, yVec, n, next, C2, yp, tbl, maxBit, done, F::getOp().p };
+		if (!ctx.run(par, &maxBitSize)) return -1;
+		if (maxBitSize == 0) {
+			z.clear();
+		} else {
+			const size_t yUnitSize = (maxBitSize + UnitBitSize - 1) / UnitBitSize;
+			mulVecLong(z, tbl, yp, yUnitSize, next, n, bucket, false, par, maxBitSize, slot.s);
+		}
+		return 1;
 	}
 
 	const size_t tblByteSize = sizeof(G) * splitN * n;
@@ -2813,6 +2927,15 @@ struct GLV2 {
 	static mpz_class z;
 	static mpz_class abs_z;
 	static bool isBLS12;
+	/*
+		the min n of G2::mulVec without the split (sequential) : see MCL_MSM_NO_SPLIT_PAR_MIN_THREAD
+		the split is slower from n = 2^16 (BN_SNARK1) and 2^18 (BLS12-381) on x64
+		(the split scalars of BN are 65 bits, which requires one more window)
+	*/
+	static size_t getNoSplitMinN()
+	{
+		return size_t(1) << (isBLS12 ? 18 : 16);
+	}
 	static void init(const mpz_class& z, bool isBLS12 = false)
 	{
 		const mpz_class& r = Fr::getOp().mp;
