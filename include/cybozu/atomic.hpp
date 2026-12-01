@@ -146,10 +146,8 @@ inline void mfence()
 	__dsb(0xf);
 #elif CYBOZU_HOST == CYBOZU_HOST_INTEL
 	_mm_mfence();
-#elif CYBOZU_HOST == CYBOZU_HOST_ARM
-	__sync_synchronize();
 #else
-	#error "not supported"
+	__sync_synchronize();
 #endif
 }
 
