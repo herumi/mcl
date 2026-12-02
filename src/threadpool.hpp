@@ -12,7 +12,7 @@
 	It does not depend on the other parts of mcl.
 	MCL_DONT_USE_THREAD_POOL : the threads are created and joined by each call
 	MCL_USE_OWN_THREAD_POOL : (Windows only, off by default) the pool has its own workers instead of using the thread pool of the OS.
-		do not define it for a DLL which is unloaded while the process is running (the workers are not joined).
+		the module (exe or DLL) which contains the pool is pinned at the first parallel call, so a DLL is not unloaded by FreeLibrary after that.
 */
 #include <stdlib.h>
 #include <cybozu/atomic.hpp>
@@ -242,8 +242,10 @@ bool run(Task task, void *arg, size_t n, size_t nt)
 	each worker has its own condition variable and a job of k workers wakes the workers 0, ..., k - 1, so all of them start soon.
 	(the pool of the OS starts the callbacks one after another, which is slow for a job of many threads ; see the pool below.)
 	a call wakes the workers even for a very small job, so it costs tens of microseconds (about 1 microsecond for the pool of the OS).
-	the workers are not joined (they are terminated by the OS at exit),
-	so this pool is not for a DLL which is unloaded while the process is running (the workers would run the unloaded code).
+	the workers are not joined (they are terminated by the OS at exit).
+	the module of this code is pinned before the first worker is created (GetModuleHandleEx with GET_MODULE_HANDLE_EX_FLAG_PIN),
+	so a DLL which contains the pool remains loaded after FreeLibrary until the process exits and the workers never run unloaded code.
+	if the module can not be pinned, then no worker is created (the threads are created and joined by each call).
 */
 namespace pool {
 
@@ -256,6 +258,7 @@ size_t s_workerN = 0;
 size_t s_jobId = 0; // changed by each job (never 0 while a job is running)
 size_t s_jobWorkerN = 0; // the workers 0, ..., jobWorkerN - 1 may join the job (0 if no job is running or all the tasks are taken)
 size_t s_active = 0; // the number of the workers running the job
+bool s_pinned = false; // the module of this code is pinned
 // the job
 Task s_task = 0;
 void *s_arg = 0;
@@ -298,6 +301,15 @@ bool run(Task task, void *arg, size_t n, size_t nt)
 	AcquireSRWLockExclusive(&s_lock);
 	size_t k = nt - 1; // the number of the workers of this job
 	if (k > maxWorkerN) k = maxWorkerN;
+	if (!s_pinned && s_workerN < k) {
+		// pin the module (exe or DLL) of this code before the first worker is created ; no worker if it fails
+		HMODULE mod;
+		if (GetModuleHandleExW(GET_MODULE_HANDLE_EX_FLAG_PIN | GET_MODULE_HANDLE_EX_FLAG_FROM_ADDRESS, (LPCWSTR)(void*)workerEntry, &mod)) {
+			s_pinned = true;
+		} else {
+			k = 0;
+		}
+	}
 	while (s_workerN < k) {
 		InitializeConditionVariable(&s_cvWork[s_workerN]);
 		HANDLE h = CreateThread(0, 0, workerEntry, (LPVOID)s_workerN, 0, 0);
