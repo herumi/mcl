@@ -82,9 +82,9 @@
 	#define MCL_FR_BIT 256
 #endif
 /*
-	MCL_USE_GRUMPKIN : define the class GG (the 2-cycle partner of a BN curve) and fix the curve
-	1 : BN_SNARK1 and Grumpkin (MCL_FP_BIT = MCL_FR_BIT = 256)
-	2 : BN382 and Grumpkin382 (MCL_FP_BIT = MCL_FR_BIT = 384)
+	MCL_USE_GRUMPKIN: define the class GG (the 2-cycle partner of a BN curve) and fix the curve
+	1: BN_SNARK1 and Grumpkin (MCL_FP_BIT = MCL_FR_BIT = 256)
+	2: BN382 and Grumpkin382 (MCL_FP_BIT = MCL_FR_BIT = 384)
 */
 #ifndef MCL_USE_GRUMPKIN
 	#define MCL_USE_GRUMPKIN 0
@@ -131,8 +131,8 @@
 /*
 	the max unit size N of the generated fixed-size bint functions
 	(src/bint{32,64}.ll, src/asm/bint-x64-*, src/bint_switch.hpp)
-	mclb_mul{N}, mclb_sqr{N} : N <= MCL_BINT_MUL_N (MCL_BINT_MAX_BIT bit)
-	mclb_mulUnit{N}, mclb_mulUnitAdd{N}, mclb_add{N}, mclb_sub{N}, mclb_addNF{N}, mclb_subNF{N} : N <= MCL_BINT_MUL_N2 (2 MCL_BINT_MAX_BIT bit)
+	mclb_mul{N}, mclb_sqr{N}: N <= MCL_BINT_MUL_N (MCL_BINT_MAX_BIT bit)
+	mclb_mulUnit{N}, mclb_mulUnitAdd{N}, mclb_add{N}, mclb_sub{N}, mclb_addNF{N}, mclb_subNF{N}: N <= MCL_BINT_MUL_N2 (2 MCL_BINT_MAX_BIT bit)
 	Vint (include/mcl/vint.hpp) uses them with N <= MCL_MAX_UNIT_SIZE * 2 <= MCL_BINT_MUL_N2.
 	BINT_MUL_N in Makefile (= MCL_BINT_MUL_N for 64-bit unit) must be the same value.
 */
@@ -149,7 +149,7 @@
 	#define MCL_X64_ASM
 #endif
 /*
-	MCL_DIRECT_CALL : Fp/FpDbl/Fp2 call the p-fixed function pointers op_.fp_addA_ etc.
+	MCL_DIRECT_CALL: Fp/FpDbl/Fp2 call the p-fixed function pointers op_.fp_addA_ etc.
 	target: Xbyak, the static code (MCL_X64_ASM), the p-fixed LLVM functions (mcl_c?_* in src/llvm_proto.hpp).
 	Without it (Wasm, plain C++) the pointers would only hold trampolines to op_.fp_add(..., p) etc.,
 	so the operations call those directly; one more indirect call per operation made G1/G2/pairing about 10% slower on Wasm.

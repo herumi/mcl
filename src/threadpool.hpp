@@ -306,7 +306,7 @@ bool run(Task task, void *arg, size_t n, size_t nt)
 	size_t k = nt - 1; // the number of the workers of this job
 	if (k > maxWorkerN) k = maxWorkerN;
 	if (!s_pinned && s_workerN < k) {
-		// pin the module (exe or DLL) of this code before the first worker is created ; no worker if it fails
+		// pin the module (exe or DLL) of this code before the first worker is created; no worker if it fails
 		HMODULE mod;
 		if (GetModuleHandleExW(GET_MODULE_HANDLE_EX_FLAG_PIN | GET_MODULE_HANDLE_EX_FLAG_FROM_ADDRESS, (LPCWSTR)(void*)workerEntry, &mod)) {
 			s_pinned = true;
