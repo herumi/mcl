@@ -11,6 +11,8 @@
 	so include it from only one translation unit of a module (src/fp.cpp).
 	It does not depend on the other parts of mcl.
 	MCL_DONT_USE_THREAD_POOL : the threads are created and joined by each call
+	MCL_USE_OWN_THREAD_POOL : (Windows only, off by default) the pool has its own workers instead of using the thread pool of the OS.
+		do not define it for a DLL which is unloaded while the process is running (the workers are not joined).
 */
 #include <stdlib.h>
 #include <cybozu/atomic.hpp>
@@ -230,7 +232,109 @@ bool run(Task task, void *arg, size_t n, size_t nt)
 } // pool
 #endif
 
-#if defined(_WIN32) && !defined(MCL_DONT_USE_THREAD_POOL)
+#if defined(_WIN32) && !defined(MCL_DONT_USE_THREAD_POOL) && defined(MCL_USE_OWN_THREAD_POOL)
+#define MCL_USE_THREAD_POOL
+/*
+	the thread pool of parallelFor (Windows, own workers) :
+	the same as the pool of pthread (SRWLOCK and CONDITION_VARIABLE, Windows 7 or later).
+	the workers are created at the first parallel call (and added if a later call requires more) and wait for the jobs.
+	one job runs at a time : a call during another job (from another thread) creates its own threads (parallelForThreadSpawn).
+	each worker has its own condition variable and a job of k workers wakes the workers 0, ..., k - 1, so all of them start soon.
+	(the pool of the OS starts the callbacks one after another, which is slow for a job of many threads ; see the pool below.)
+	a call wakes the workers even for a very small job, so it costs tens of microseconds (about 1 microsecond for the pool of the OS).
+	the workers are not joined (they are terminated by the OS at exit),
+	so this pool is not for a DLL which is unloaded while the process is running (the workers would run the unloaded code).
+*/
+namespace pool {
+
+const size_t maxWorkerN = 1024;
+SRWLOCK s_jobLock = SRWLOCK_INIT; // held by the caller of the running job
+SRWLOCK s_lock = SRWLOCK_INIT; // for the variables below
+CONDITION_VARIABLE s_cvDone = CONDITION_VARIABLE_INIT; // the caller waits for active == 0
+CONDITION_VARIABLE s_cvWork[maxWorkerN]; // the worker i waits on cvWork[i] for a new job with i < jobWorkerN (initialized when the worker is created)
+size_t s_workerN = 0;
+size_t s_jobId = 0; // changed by each job (never 0 while a job is running)
+size_t s_jobWorkerN = 0; // the workers 0, ..., jobWorkerN - 1 may join the job (0 if no job is running or all the tasks are taken)
+size_t s_active = 0; // the number of the workers running the job
+// the job
+Task s_task = 0;
+void *s_arg = 0;
+size_t s_n = 0;
+size_t s_next = 0; // the shared counter of the next task
+
+void takeTasks(Task task, void *arg, size_t n, size_t tid)
+{
+	for (;;) {
+		const size_t i = cybozu::AtomicAdd(&s_next, size_t(1));
+		if (i >= n) break;
+		task(i, i + 1, tid, arg);
+	}
+}
+
+DWORD WINAPI workerEntry(LPVOID p)
+{
+	const size_t tid = size_t(p); // the index of the worker
+	size_t jobId = 0; // the last job which the worker joined
+	AcquireSRWLockExclusive(&s_lock);
+	for (;;) {
+		// a worker joins a job at most once
+		while (s_jobId == jobId || tid >= s_jobWorkerN) SleepConditionVariableSRW(&s_cvWork[tid], &s_lock, INFINITE, 0);
+		jobId = s_jobId;
+		s_active++;
+		const Task task = s_task;
+		void *const arg = s_arg;
+		const size_t n = s_n;
+		ReleaseSRWLockExclusive(&s_lock);
+		takeTasks(task, arg, n, tid);
+		AcquireSRWLockExclusive(&s_lock);
+		if (--s_active == 0) WakeConditionVariable(&s_cvDone);
+	}
+}
+
+// return false if another job is running or no worker is available (2 <= nt <= n)
+bool run(Task task, void *arg, size_t n, size_t nt)
+{
+	if (!TryAcquireSRWLockExclusive(&s_jobLock)) return false;
+	AcquireSRWLockExclusive(&s_lock);
+	size_t k = nt - 1; // the number of the workers of this job
+	if (k > maxWorkerN) k = maxWorkerN;
+	while (s_workerN < k) {
+		InitializeConditionVariable(&s_cvWork[s_workerN]);
+		HANDLE h = CreateThread(0, 0, workerEntry, (LPVOID)s_workerN, 0, 0);
+		if (h == 0) break;
+		CloseHandle(h);
+		s_workerN++;
+	}
+	if (k > s_workerN) k = s_workerN;
+	if (k == 0) {
+		ReleaseSRWLockExclusive(&s_lock);
+		ReleaseSRWLockExclusive(&s_jobLock);
+		return false;
+	}
+	s_task = task;
+	s_arg = arg;
+	s_n = n;
+	s_next = 0;
+	if (++s_jobId == 0) s_jobId = 1;
+	s_jobWorkerN = k;
+	s_active = 0;
+	ReleaseSRWLockExclusive(&s_lock);
+	for (size_t i = 0; i < k; i++) WakeConditionVariable(&s_cvWork[i]);
+	// the caller is the thread k (the workers are 0, ..., k - 1)
+	takeTasks(task, arg, n, k);
+	AcquireSRWLockExclusive(&s_lock);
+	// all the tasks are taken, so the workers which have not started yet are not needed
+	s_jobWorkerN = 0;
+	while (s_active > 0) SleepConditionVariableSRW(&s_cvDone, &s_lock, INFINITE, 0);
+	ReleaseSRWLockExclusive(&s_lock);
+	ReleaseSRWLockExclusive(&s_jobLock);
+	return true;
+}
+
+} // pool
+#endif
+
+#if defined(_WIN32) && !defined(MCL_DONT_USE_THREAD_POOL) && !defined(MCL_USE_OWN_THREAD_POOL)
 #define MCL_USE_THREAD_POOL
 /*
 	the thread pool of parallelFor (Windows) :
