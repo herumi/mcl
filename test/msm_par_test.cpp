@@ -403,6 +403,16 @@ struct CoverCtx {
 	std::vector<size_t> count; // [n] how many times i is done
 	std::vector<size_t> tidOfPart; // [maxThreads] the number of the tasks of tid
 };
+// parallelForThread calls task(0, n, 0, arg) once if it is sequential (always if MCL_DONT_USE_THREAD is defined)
+static bool isCoverSequential(const CoverCtx& ctx)
+{
+#ifdef MCL_DONT_USE_THREAD
+	(void)ctx;
+	return true;
+#else
+	return ctx.maxThreads <= 1 || ctx.n <= 1;
+#endif
+}
 static void coverTask(size_t begin, size_t end, size_t tid, void *arg)
 {
 	CoverCtx& ctx = *(CoverCtx*)arg;
@@ -410,10 +420,10 @@ static void coverTask(size_t begin, size_t end, size_t tid, void *arg)
 	CYBOZU_TEST_ASSERT(end <= ctx.n);
 	CYBOZU_TEST_ASSERT(tid < ctx.maxThreads);
 	CYBOZU_TEST_ASSERT(tid < ctx.n);
-	if (ctx.maxThreads > 1 && ctx.n > 1) {
-		CYBOZU_TEST_EQUAL(end - begin, 1u); // one task at a time
+	if (isCoverSequential(ctx)) {
+		CYBOZU_TEST_EQUAL(end - begin, ctx.n); // sequential: one call for all
 	} else {
-		CYBOZU_TEST_EQUAL(end - begin, ctx.n); // sequential : one call for all
+		CYBOZU_TEST_EQUAL(end - begin, 1u); // one task at a time
 	}
 	for (size_t i = begin; i < end; i++) ctx.count[i]++;
 	ctx.tidOfPart[tid]++; // tid is used by one thread at a time (the count is not racy)
@@ -436,7 +446,7 @@ CYBOZU_TEST_AUTO(parallelForThread)
 			// the tasks are taken dynamically, so a thread may get none ; the total is n (1 call if sequential)
 			size_t parts = 0;
 			for (size_t i = 0; i < maxThreads; i++) parts += ctx.tidOfPart[i];
-			const size_t expected = (maxThreads > 1 && ctx.n > 1) ? ctx.n : (ctx.n > 0 ? 1 : 0);
+			const size_t expected = isCoverSequential(ctx) ? (ctx.n > 0 ? 1 : 0) : ctx.n;
 			CYBOZU_TEST_EQUAL(parts, expected);
 		}
 	}
