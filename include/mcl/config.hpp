@@ -32,17 +32,39 @@
 #ifdef MCL_STANDALONE
 	#define MCL_DONT_USE_OPENSSL
 	#define CYBOZU_DONT_USE_STRING
-	// MCL_STANDALONE_WITH_EXCEPTION : use exception (with -fwasm-exceptions and src/wasm/eh.cpp) for she
+	// MCL_STANDALONE_WITH_EXCEPTION: use exception (with -fwasm-exceptions and src/wasm/eh.cpp) for she
 	#ifndef MCL_STANDALONE_WITH_EXCEPTION
 	#define CYBOZU_DONT_USE_EXCEPTION
 	#endif
-	// MCL_USE_WEB_CRYPTO_API : use env.cryptoGetRandomValues imported by glue.js
+	// MCL_USE_WEB_CRYPTO_API: use env.cryptoGetRandomValues imported by glue.js
 	#ifndef MCL_USE_WEB_CRYPTO_API
 	#define MCL_DONT_USE_CSPRNG
 	#endif
 	#define MCL_DONT_USE_MALLOC
-	// MCL_DONT_USE_THREAD : no thread (ec::parallelForThread is sequential and the MT functions register nothing)
+	// MCL_DONT_USE_THREAD: no thread (ec::parallelForThread is sequential and the MT functions register nothing)
 	#define MCL_DONT_USE_THREAD
+#endif
+
+/*
+	MCL_THREAD_POOL: the thread pool of ec::parallelForThread (src/threadpool.hpp)
+	0: no pool (the threads are created and joined by each call)
+	1: the pool has its own worker threads (pthread or the Windows threads); default
+	2: the thread pool of the OS (Windows only; the same as 1 on the other OSes)
+	always 0 if MCL_DONT_USE_THREAD is defined
+*/
+#ifdef MCL_DONT_USE_THREAD
+	#undef MCL_THREAD_POOL
+	#define MCL_THREAD_POOL 0
+#endif
+#ifndef MCL_THREAD_POOL
+	#define MCL_THREAD_POOL 1
+#endif
+#if MCL_THREAD_POOL == 2 && !defined(_WIN32)
+	#undef MCL_THREAD_POOL
+	#define MCL_THREAD_POOL 1
+#endif
+#if MCL_THREAD_POOL != 0 && MCL_THREAD_POOL != 1 && MCL_THREAD_POOL != 2
+	#error "MCL_THREAD_POOL must be 0, 1 or 2"
 #endif
 
 #include <stdint.h> // for uint64_t, uint8_t

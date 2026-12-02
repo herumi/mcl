@@ -293,7 +293,10 @@ void mulVecUpdateTable(G& win, G *tbl, size_t tblN, size_t b, const G *xVec, con
 		256 with the thread pool of parallelForThread (a run of the parallel-for costs tens of usec),
 		2048 if the threads are created at each run (about 26 usec per thread on x64 Linux, 21-25 usec on Windows)
 	*/
-	#ifdef MCL_DONT_USE_THREAD_POOL
+	#ifndef MCL_THREAD_POOL
+		#error "MCL_THREAD_POOL is not defined (include mcl/config.hpp)"
+	#endif
+	#if MCL_THREAD_POOL == 0
 		#define MCL_MSM_PAR_MIN_CHUNK 2048
 	#else
 		#define MCL_MSM_PAR_MIN_CHUNK 256
@@ -304,7 +307,10 @@ void mulVecUpdateTable(G& win, G *tbl, size_t tblN, size_t b, const G *xVec, con
 		the min number of the (split) scalars of the parallel mulVec (the windows are the tasks if the points are not split into chunks)
 		128 with the thread pool of parallelForThread, otherwise two chunks
 	*/
-	#ifdef MCL_DONT_USE_THREAD_POOL
+	#ifndef MCL_THREAD_POOL
+		#error "MCL_THREAD_POOL is not defined (include mcl/config.hpp)"
+	#endif
+	#if MCL_THREAD_POOL == 0
 		#define MCL_MSM_PAR_MIN_N (2 * MCL_MSM_PAR_MIN_CHUNK)
 	#else
 		#define MCL_MSM_PAR_MIN_N 128

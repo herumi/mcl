@@ -10,13 +10,19 @@
 	This header defines the static variables of the pool in an anonymous namespace,
 	so include it from only one translation unit of a module (src/fp.cpp).
 	It does not depend on the other parts of mcl.
-	MCL_DONT_USE_THREAD_POOL : the threads are created and joined by each call
-	MCL_USE_OWN_THREAD_POOL : (Windows only, off by default) the pool has its own workers instead of using the thread pool of the OS.
-		the module (exe or DLL) which contains the pool is pinned at the first parallel call, so a DLL is not unloaded by FreeLibrary after that.
+	MCL_THREAD_POOL (defined in mcl/config.hpp; 1 if it is not defined)
+	0: no pool (the threads are created and joined by each call)
+	1: the pool has its own workers (pthread or the Windows threads).
+		on Windows the module (exe or DLL) which contains the pool is pinned at the first parallel call, so a DLL is not unloaded by FreeLibrary after that.
+	2: the thread pool of the OS (Windows only; the same as 1 on the other OSes)
 */
 #include <stdlib.h>
 #include <cybozu/atomic.hpp>
 #include <cybozu/thread.hpp>
+
+#ifndef MCL_THREAD_POOL
+	#define MCL_THREAD_POOL 1
+#endif
 
 namespace mcl { namespace threadpool {
 
@@ -80,12 +86,11 @@ static void parallelForThreadSpawn(Task task, void *arg, size_t n, size_t nt)
 	free(args);
 }
 
-#if !defined(_WIN32) && !defined(MCL_DONT_USE_THREAD_POOL)
-#define MCL_USE_THREAD_POOL
+#if MCL_THREAD_POOL != 0 && !defined(_WIN32)
 /*
-	the thread pool of parallelFor (pthread) :
+	the thread pool of parallelFor (pthread):
 	the workers are created at the first parallel call (and added if a later call requires more), wait for the jobs and are joined at exit.
-	one job runs at a time : a call during another job (from another thread) creates its own threads (parallelForThreadSpawn).
+	one job runs at a time: a call during another job (from another thread) creates its own threads (parallelForThreadSpawn).
 	the workers do not exist in the child of fork, so the pool is cleared in the child (pthread_atfork) and created again by the next call.
 	each worker has its own condition variable and a job of k workers wakes the workers 0, ..., k - 1 (the worker i is the thread i of the job).
 	if the workers share one condition variable, then small jobs wake all the workers in turn, which is slow for many threads.
@@ -232,15 +237,14 @@ bool run(Task task, void *arg, size_t n, size_t nt)
 } // pool
 #endif
 
-#if defined(_WIN32) && !defined(MCL_DONT_USE_THREAD_POOL) && defined(MCL_USE_OWN_THREAD_POOL)
-#define MCL_USE_THREAD_POOL
+#if MCL_THREAD_POOL == 1 && defined(_WIN32)
 /*
-	the thread pool of parallelFor (Windows, own workers) :
+	the thread pool of parallelFor (Windows, MCL_THREAD_POOL == 1: own workers):
 	the same as the pool of pthread (SRWLOCK and CONDITION_VARIABLE, Windows 7 or later).
 	the workers are created at the first parallel call (and added if a later call requires more) and wait for the jobs.
-	one job runs at a time : a call during another job (from another thread) creates its own threads (parallelForThreadSpawn).
+	one job runs at a time: a call during another job (from another thread) creates its own threads (parallelForThreadSpawn).
 	each worker has its own condition variable and a job of k workers wakes the workers 0, ..., k - 1, so all of them start soon.
-	(the pool of the OS starts the callbacks one after another, which is slow for a job of many threads ; see the pool below.)
+	(the pool of the OS starts the callbacks one after another, which is slow for a job of many threads; see the pool below.)
 	a call wakes the workers even for a very small job, so it costs tens of microseconds (about 1 microsecond for the pool of the OS).
 	the workers are not joined (they are terminated by the OS at exit).
 	the module of this code is pinned before the first worker is created (GetModuleHandleEx with GET_MODULE_HANDLE_EX_FLAG_PIN),
@@ -346,10 +350,9 @@ bool run(Task task, void *arg, size_t n, size_t nt)
 } // pool
 #endif
 
-#if defined(_WIN32) && !defined(MCL_DONT_USE_THREAD_POOL) && !defined(MCL_USE_OWN_THREAD_POOL)
-#define MCL_USE_THREAD_POOL
+#if MCL_THREAD_POOL == 2 && defined(_WIN32)
 /*
-	the thread pool of parallelFor (Windows) :
+	the thread pool of parallelFor (Windows, MCL_THREAD_POOL == 2: the pool of the OS):
 	the job is submitted nt - 1 times to the default thread pool of the process (CreateThreadpoolWork, Vista or later).
 	the library owns no thread (the idle threads belong to the OS), so nothing remains when the DLL is unloaded and nothing is done at exit.
 	the job is on the stack of the caller, so the calls from several threads run at the same time.
@@ -417,7 +420,7 @@ static inline void parallelFor(Task task, void *arg, size_t n, size_t nt)
 		task(0, n, 0, arg);
 		return;
 	}
-#ifdef MCL_USE_THREAD_POOL
+#if MCL_THREAD_POOL != 0
 	if (pool::run(task, arg, n, nt)) return;
 #endif
 	parallelForThreadSpawn(task, arg, n, nt);
