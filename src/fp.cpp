@@ -937,18 +937,21 @@ static void parallelForThreadSpawn(ParallelForTask task, void *arg, size_t n, si
 	the workers are created at the first parallel call (and added if a later call requires more), wait for the jobs and are joined at exit.
 	one job runs at a time : a call during another job (from another thread) creates its own threads (parallelForThreadSpawn).
 	the workers do not exist in the child of fork, so the pool is cleared in the child (pthread_atfork) and created again by the next call.
+	each worker has its own condition variable and a job of k workers wakes the workers 0, ..., k - 1 (the worker i is the thread i of the job).
+	if the workers share one condition variable, then small jobs wake all the workers in turn, which is slow for many threads.
 */
 namespace pool {
 
 const size_t maxWorkerN = 1024;
 pthread_mutex_t s_jobMutex = PTHREAD_MUTEX_INITIALIZER; // held by the caller of the running job
 pthread_mutex_t s_mutex = PTHREAD_MUTEX_INITIALIZER; // for the variables below
-pthread_cond_t s_cvWork = PTHREAD_COND_INITIALIZER; // a worker waits for pending > 0 or quit
 pthread_cond_t s_cvDone = PTHREAD_COND_INITIALIZER; // the caller waits for active == 0
+pthread_cond_t s_cvWork[maxWorkerN]; // the worker i waits on cvWork[i] for a new job with i < jobWorkerN or quit (initialized when the worker is created)
 pthread_t s_worker[maxWorkerN];
 size_t s_workerN = 0;
-size_t s_pending = 0; // the number of the workers which the job still waits for (a worker takes --pending as its tid)
-size_t s_active = 0; // pending + the number of the workers running the job
+size_t s_jobId = 0; // changed by each job (never 0 while a job is running)
+size_t s_jobWorkerN = 0; // the workers 0, ..., jobWorkerN - 1 may join the job (0 if no job is running or all the tasks are taken)
+size_t s_active = 0; // the number of the workers running the job
 bool s_quit = false;
 bool s_registered = false; // pthread_atfork and atexit
 // the job
@@ -966,13 +969,17 @@ void takeTasks(ParallelForTask task, void *arg, size_t n, size_t tid)
 	}
 }
 
-void* workerEntry(void *)
+void* workerEntry(void *p)
 {
+	const size_t tid = size_t(p); // the index of the worker
+	size_t jobId = 0; // the last job which the worker joined
 	pthread_mutex_lock(&s_mutex);
 	for (;;) {
-		while (s_pending == 0 && !s_quit) pthread_cond_wait(&s_cvWork, &s_mutex);
+		// a worker joins a job at most once
+		while (!s_quit && (s_jobId == jobId || tid >= s_jobWorkerN)) pthread_cond_wait(&s_cvWork[tid], &s_mutex);
 		if (s_quit) break;
-		const size_t tid = --s_pending;
+		jobId = s_jobId;
+		s_active++;
 		const ParallelForTask task = s_task;
 		void *const arg = s_arg;
 		const size_t n = s_n;
@@ -1001,10 +1008,9 @@ void atforkChild()
 	// no worker in the child
 	pthread_mutex_init(&s_jobMutex, 0);
 	pthread_mutex_init(&s_mutex, 0);
-	pthread_cond_init(&s_cvWork, 0);
 	pthread_cond_init(&s_cvDone, 0);
 	s_workerN = 0;
-	s_pending = 0;
+	s_jobWorkerN = 0;
 	s_active = 0;
 }
 // join the workers
@@ -1015,9 +1021,12 @@ void stop()
 	s_quit = true;
 	const size_t workerN = s_workerN;
 	s_workerN = 0;
-	pthread_cond_broadcast(&s_cvWork);
+	for (size_t i = 0; i < workerN; i++) pthread_cond_signal(&s_cvWork[i]);
 	pthread_mutex_unlock(&s_mutex);
-	for (size_t i = 0; i < workerN; i++) pthread_join(s_worker[i], 0);
+	for (size_t i = 0; i < workerN; i++) {
+		pthread_join(s_worker[i], 0);
+		pthread_cond_destroy(&s_cvWork[i]);
+	}
 	pthread_mutex_lock(&s_mutex);
 	s_quit = false;
 	pthread_mutex_unlock(&s_mutex);
@@ -1037,7 +1046,11 @@ bool run(ParallelForTask task, void *arg, size_t n, size_t nt)
 	size_t k = nt - 1; // the number of the workers of this job
 	if (k > maxWorkerN) k = maxWorkerN;
 	while (s_workerN < k) {
-		if (pthread_create(&s_worker[s_workerN], 0, workerEntry, 0) != 0) break;
+		pthread_cond_init(&s_cvWork[s_workerN], 0);
+		if (pthread_create(&s_worker[s_workerN], 0, workerEntry, (void*)s_workerN) != 0) {
+			pthread_cond_destroy(&s_cvWork[s_workerN]);
+			break;
+		}
 		s_workerN++;
 	}
 	if (k > s_workerN) k = s_workerN;
@@ -1050,20 +1063,16 @@ bool run(ParallelForTask task, void *arg, size_t n, size_t nt)
 	s_arg = arg;
 	s_n = n;
 	s_next = 0;
-	s_pending = k;
-	s_active = k;
-	if (k == s_workerN) {
-		pthread_cond_broadcast(&s_cvWork);
-	} else {
-		for (size_t i = 0; i < k; i++) pthread_cond_signal(&s_cvWork);
-	}
+	if (++s_jobId == 0) s_jobId = 1;
+	s_jobWorkerN = k;
+	s_active = 0;
 	pthread_mutex_unlock(&s_mutex);
+	for (size_t i = 0; i < k; i++) pthread_cond_signal(&s_cvWork[i]);
 	// the caller is the thread k (the workers are 0, ..., k - 1)
 	takeTasks(task, arg, n, k);
 	pthread_mutex_lock(&s_mutex);
 	// all the tasks are taken, so the workers which have not started yet are not needed
-	s_active -= s_pending;
-	s_pending = 0;
+	s_jobWorkerN = 0;
 	while (s_active > 0) pthread_cond_wait(&s_cvDone, &s_mutex);
 	pthread_mutex_unlock(&s_mutex);
 	pthread_mutex_unlock(&s_jobMutex);
