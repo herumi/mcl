@@ -476,8 +476,9 @@ static void* concurrentEntry(void *p)
 	return 0;
 }
 // mulVecMT from several threads at the same time
-// pthread : one call uses the thread pool of parallelForThread and the others create their own threads
-// Windows : all the calls use the thread pool of the OS
+// MCL_THREAD_POOL=1 (pthread or the own workers of Windows): one call uses the thread pool of parallelForThread and the others create their own threads
+// MCL_THREAD_POOL=2 (Windows): all the calls use the thread pool of the OS
+// MCL_THREAD_POOL=0: all the calls create their own threads
 CYBOZU_TEST_AUTO(mulVecMTconcurrent)
 {
 	G1 P;
