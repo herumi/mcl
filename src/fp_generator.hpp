@@ -356,6 +356,12 @@ private:
 		if (gen_sqr(op.fp_sqrA_)) {
 			setFuncInfo(prof_, suf, "_sqr", op.fp_sqrA_, getCurr());
 		}
+		if ((pn_ == 4 || pn_ == 6) && !isFullBit_ && op.p[pn_ - 1] < uint64_t(-1) / 5) { // required by gen_sqrLoop
+			align(16);
+			op.fp_sqrLoop = getCurr<void2uLoop>();
+			gen_sqrLoop();
+			setFuncInfo(prof_, suf, "_sqrLoop", op.fp_sqrLoop, getCurr());
+		}
 		if (op.xi_a == 0) return; // Fp2 is not used
 
 		if (gen_fpDbl_add(op.fpDbl_addA_)) {
@@ -1643,39 +1649,33 @@ private:
 		  d = c + row_i < 2^(64(N+1)) (N+1 limbs),
 		  final c = (x^2 + Q p)/R < p^2/R + p < 1.5p (one conditional subtraction).
 	*/
-	void gen_montSqrWoAdx()
+	/*
+		S_x[j] = x[j], S_2x[j] = (2x)[j], S_x2[j] = (x[j] << 1) mod 2^64 for gen_montSqrWoAdx
+		x[j] is ptr [*px + j * 8] if px else *xr[j] (destroyed). use rax, t
+	*/
+	void setMontSqrInput(const RegExp& S_x, const RegExp& S_2x, const RegExp& S_x2, const Reg64 *px, const Reg64 *const xr[], const Reg64& t, int N)
 	{
-		const int N = pn_;
-		assert(N == 6);
-		assert(!isFullBit_);
-		assert(op_->p[N - 1] < (uint64_t(1) << 62));
-		StackFrame sf(this, 3, 10 | UseRDX, (3 * N + 1) * 8, false);
-		const Reg64& pz = sf.p[0];
-		const Reg64& px = sf.p[1];
-		const Reg64& py = sf.p[2];
-		const Xbyak::Address S_pz = ptr [rsp + 0];
-		const RegExp S_x = rsp + 8; // x[N-1..0]
-		const RegExp S_2x = rsp + 8 + N * 8; // 2x[N-1..0] (2x < 2^(64N)), limb j = (x[j] << 1) | (x[j-1] >> 63)
-		const RegExp S_x2 = rsp + 8 + 2 * N * 8; // (x[j] << 1) mod 2^64 (no carry from x[j-1])
+		for (int j = 0; j < N; j++) {
+			const Reg64& x = px ? rax : *xr[j];
+			if (px) mov(x, ptr [*px + j * 8]);
+			mov(ptr [S_x + j * 8], x);
+			lea(t, ptr [x + x]); // no CF change
+			mov(ptr [S_x2 + j * 8], t);
+			add_ex(x, x, j == 0);
+			mov(ptr [S_2x + j * 8], x);
+		}
+	}
+	/*
+		c[N-1..0] = montgomery(x, x) w/o the last conditional subtraction
+		x is given by setMontSqrInput. All registers except c are in pool on return.
+		destroy rdx
+	*/
+	void montSqrWoAdxCore(const Reg64 *c[], const RegExp& S_x, const RegExp& S_2x, const RegExp& S_x2, int N, RegPool& pool)
+	{
 		/*
 			2 sum_{j>i} x[j] 2^(64j) = ((x[i+1] << 1) mod 2^64) 2^(64(i+1)) + sum_{j>=i+2} (2x)[j] 2^(64j)
 			((2x)[i+1] would count the top bit of x[i] twice)
 		*/
-		mov(S_pz, pz);
-		for (int j = 0; j < N; j++) {
-			mov(rax, ptr [px + j * 8]);
-			mov(ptr [S_x + j * 8], rax);
-			lea(sf.t[0], ptr [rax + rax]); // no CF change
-			mov(ptr [S_x2 + j * 8], sf.t[0]);
-			add_ex(rax, rax, j == 0);
-			mov(ptr [S_2x + j * 8], rax);
-		}
-		RegPool pool;
-		for (int j = 0; j < 10; j++) pool.release(sf.t[j]);
-		pool.release(px);
-		pool.release(py);
-		pool.release(pz);
-		const Reg64 *c[8];
 		const Reg64 *d[8];
 		const Reg64 *r[8];
 		for (int i = 0; i < N; i++) {
@@ -1710,7 +1710,13 @@ private:
 			// C: q = d[0] * rp ; c' = (d + q*p)/2^64
 			montRedRowWoAdx(c, d, N, pool);
 		}
-		// c < 2p; output c - p if c >= p
+	}
+	/*
+		z[N-1..0] = c - p if c >= p else c, where the address of z is S_pz
+		c is destroyed. use rax
+	*/
+	void montSqrWoAdxLast(const Xbyak::Address& S_pz, const Reg64 *const c[], int N, RegPool& pool)
+	{
 		const Reg64 *keep[8];
 		for (int j = 0; j < N; j++) {
 			keep[j] = &pool.alloc();
@@ -1726,6 +1732,84 @@ private:
 		for (int j = 0; j < N; j++) {
 			mov(ptr [rax + j * 8], *c[j]);
 		}
+	}
+	void gen_montSqrWoAdx()
+	{
+		const int N = pn_;
+		assert(N == 6);
+		assert(!isFullBit_);
+		assert(op_->p[N - 1] < (uint64_t(1) << 62));
+		StackFrame sf(this, 3, 10 | UseRDX, (3 * N + 1) * 8, false);
+		const Reg64& pz = sf.p[0];
+		const Reg64& px = sf.p[1];
+		const Reg64& py = sf.p[2];
+		const Xbyak::Address S_pz = ptr [rsp + 0];
+		const RegExp S_x = rsp + 8; // x[N-1..0]
+		const RegExp S_2x = rsp + 8 + N * 8; // 2x[N-1..0] (2x < 2^(64N)), limb j = (x[j] << 1) | (x[j-1] >> 63)
+		const RegExp S_x2 = rsp + 8 + 2 * N * 8; // (x[j] << 1) mod 2^64 (no carry from x[j-1])
+		mov(S_pz, pz);
+		setMontSqrInput(S_x, S_2x, S_x2, &px, 0, sf.t[0], N);
+		RegPool pool;
+		for (int j = 0; j < 10; j++) pool.release(sf.t[j]);
+		pool.release(px);
+		pool.release(py);
+		pool.release(pz);
+		const Reg64 *c[8];
+		montSqrWoAdxCore(c, S_x, S_2x, S_x2, N, pool);
+		// c < 2p; output c - p if c >= p
+		montSqrWoAdxLast(S_pz, c, N, pool);
+		sf.close();
+	}
+	/*
+		input (z, x, n) = (p0, p1, p2) ; the 4th argument p is not used
+		z = x^(2^n) for n >= 1 (n is not checked), N = 4, 6
+		destroy t0, ..., t9, rax, rdx
+
+		The loop of gen_montSqrWoAdx w/o the conditional subtraction, which is
+		done only once at the end. The result of each iteration goes from
+		registers to the next input on the stack (not through z).
+		Bounds (x_k is the value after k iterations, p[N-1] < 2^64/5 required):
+		  x_k < 2p: x_{k+1} = (x_k^2 + Q p)/R < (4p/R) p + p < 1.75p,
+		  2x_k < 4p < 2^(64N),
+		  c < 5p + 2^(64(N-1)) <= 2^(64N) (N limbs) since row_i < 2^64 * 4p.
+	*/
+	void gen_sqrLoop()
+	{
+		const int N = pn_;
+		assert(N == 4 || N == 6);
+		assert(!isFullBit_);
+		assert(op_->p[N - 1] < uint64_t(-1) / 5);
+		StackFrame sf(this, 3, 10 | UseRDX, (3 * N + 2) * 8, false);
+		const Reg64& pz = sf.p[0];
+		const Reg64& px = sf.p[1];
+		const Reg64& pn = sf.p[2];
+		const Xbyak::Address S_pz = ptr [rsp + 0];
+		const Xbyak::Address S_n = ptr [rsp + 8];
+		const RegExp S_x = rsp + 16;
+		const RegExp S_2x = rsp + 16 + N * 8;
+		const RegExp S_x2 = rsp + 16 + 2 * N * 8;
+		mov(S_pz, pz);
+		mov(S_n, pn);
+		setMontSqrInput(S_x, S_2x, S_x2, &px, 0, sf.t[0], N);
+		RegPool pool;
+		for (int j = 0; j < 10; j++) pool.release(sf.t[j]);
+		pool.release(px);
+		pool.release(pn);
+		pool.release(pz);
+		const Reg64 *c[8];
+		Label lp, exit;
+	L(lp);
+		montSqrWoAdxCore(c, S_x, S_2x, S_x2, N, pool);
+		dec(qword [rsp + 8]);
+		jz(exit, T_NEAR);
+		{
+			const Reg64& t = pool.alloc();
+			setMontSqrInput(S_x, S_2x, S_x2, 0, c, t, N);
+			pool.release(t);
+		}
+		jmp(lp, T_NEAR);
+	L(exit);
+		montSqrWoAdxLast(S_pz, c, N, pool);
 		sf.close();
 	}
 	/*
