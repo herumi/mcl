@@ -930,6 +930,32 @@ void mul2Test()
 	}
 }
 
+void sqrLoopTest()
+{
+	const int nTbl[] = { 1, 2, 3, 5, 13, 64, 200 };
+	Fp x, y, z;
+	for (int i = 0; i < 100; i++) {
+		switch (i) {
+		case 0: x = 0; break;
+		case 1: x = 1; break;
+		case 2: x = -1; break;
+		default: x.setHashOf(&i, sizeof(i)); break;
+		}
+		for (size_t j = 0; j < CYBOZU_NUM_OF_ARRAY(nTbl); j++) {
+			const int n = nTbl[j];
+			y = x;
+			for (int k = 0; k < n; k++) {
+				Fp::sqr(y, y);
+			}
+			Fp::sqrLoop(z, x, n);
+			CYBOZU_TEST_EQUAL(z, y);
+			z = x;
+			Fp::sqrLoop(z, z, n);
+			CYBOZU_TEST_EQUAL(z, y);
+		}
+	}
+}
+
 void invVecTest()
 {
 	const size_t maxN = 10;
@@ -1050,6 +1076,7 @@ void mainTest()
 		getMontgomeryCoeffTest();
 		invVecTest();
 		mul2Test();
+	sqrLoopTest();
 		cstrTest();
 		setStrTest();
 		streamTest();

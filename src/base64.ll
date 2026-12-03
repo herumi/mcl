@@ -3169,6 +3169,74 @@ define void @mcl_fp_sqrNF4L(i64* noalias %r1, i64* noalias %r2, i64* noalias %r3
 call void @mcl_fp_montNF4L(i64* %r1, i64* %r2, i64* %r2, i64* %r3)
 ret void
 }
+define void @mcl_fp_sqrLoopNF4L(i64* %r1, i64* %r2, i64 %r3, i64* %r4)
+{
+%r5 = getelementptr i64, i64* %r4, i32 -1
+%r6 = load i64, i64* %r5
+%r7 = alloca i64, i32 4
+%r8 = alloca i64, i32 1
+%r9 = bitcast i64* %r2 to i256*
+%r10 = load i256, i256* %r9
+%r11 = bitcast i64* %r7 to i256*
+store i256 %r10, i256* %r11
+store i64 %r3, i64* %r8
+br label %L40
+L40:
+%r12 = load i64, i64* %r7
+%r13 = call i320 @mulPv256x64(i64* %r7, i64 %r12)
+%r14 = trunc i320 %r13 to i64
+%r15 = mul i64 %r14, %r6
+%r16 = call i320 @mulPv256x64(i64* %r4, i64 %r15)
+%r17 = add i320 %r13, %r16
+%r18 = lshr i320 %r17, 64
+%r19 = getelementptr i64, i64* %r7, i32 1
+%r20 = load i64, i64* %r19
+%r21 = call i320 @mulPv256x64(i64* %r7, i64 %r20)
+%r22 = add i320 %r18, %r21
+%r23 = trunc i320 %r22 to i64
+%r24 = mul i64 %r23, %r6
+%r25 = call i320 @mulPv256x64(i64* %r4, i64 %r24)
+%r26 = add i320 %r22, %r25
+%r27 = lshr i320 %r26, 64
+%r28 = getelementptr i64, i64* %r7, i32 2
+%r29 = load i64, i64* %r28
+%r30 = call i320 @mulPv256x64(i64* %r7, i64 %r29)
+%r31 = add i320 %r27, %r30
+%r32 = trunc i320 %r31 to i64
+%r33 = mul i64 %r32, %r6
+%r34 = call i320 @mulPv256x64(i64* %r4, i64 %r33)
+%r35 = add i320 %r31, %r34
+%r36 = lshr i320 %r35, 64
+%r37 = getelementptr i64, i64* %r7, i32 3
+%r38 = load i64, i64* %r37
+%r39 = call i320 @mulPv256x64(i64* %r7, i64 %r38)
+%r40 = add i320 %r36, %r39
+%r41 = trunc i320 %r40 to i64
+%r42 = mul i64 %r41, %r6
+%r43 = call i320 @mulPv256x64(i64* %r4, i64 %r42)
+%r44 = add i320 %r40, %r43
+%r45 = lshr i320 %r44, 64
+%r46 = trunc i320 %r45 to i256
+%r47 = bitcast i64* %r7 to i256*
+store i256 %r46, i256* %r47
+%r48 = load i64, i64* %r8
+%r49 = sub i64 %r48, 1
+store i64 %r49, i64* %r8
+%r50 = icmp ne i64 %r49, 0
+br i1 %r50, label %L40, label %L41
+L41:
+%r51 = bitcast i64* %r7 to i256*
+%r52 = load i256, i256* %r51
+%r53 = bitcast i64* %r4 to i256*
+%r54 = load i256, i256* %r53
+%r55 = sub i256 %r52, %r54
+%r56 = lshr i256 %r55, 255
+%r57 = trunc i256 %r56 to i1
+%r58 = select i1 %r57, i256 %r52, i256 %r55
+%r59 = bitcast i64* %r1 to i256*
+store i256 %r58, i256* %r59
+ret void
+}
 define private i320 @mcl_fp2_mulUnit4L(i64* noalias %r2, i64 %r3) alwaysinline
 {
 %r4 = call i128 @mulPos64x64(i64* %r2, i64 %r3, i64 0)
@@ -3314,38 +3382,38 @@ define void @mcl_fp2_neg4L(i64* noalias %r1, i64* noalias %r2, i64* noalias %r3)
 %r4 = bitcast i64* %r2 to i256*
 %r5 = load i256, i256* %r4
 %r6 = icmp eq i256 %r5, 0
-br i1 %r6, label %L41, label %L40
-L40:
+br i1 %r6, label %L43, label %L42
+L42:
 %r7 = bitcast i64* %r3 to i256*
 %r8 = load i256, i256* %r7
 %r9 = sub i256 %r8, %r5
 %r10 = bitcast i64* %r1 to i256*
 store i256 %r9, i256* %r10
-br label %L42
-L41:
+br label %L44
+L43:
 %r11 = bitcast i64* %r1 to i256*
 store i256 %r5, i256* %r11
-br label %L42
-L42:
+br label %L44
+L44:
 %r12 = getelementptr i64, i64* %r2, i32 6
 %r13 = bitcast i64* %r12 to i256*
 %r14 = load i256, i256* %r13
 %r15 = icmp eq i256 %r14, 0
-br i1 %r15, label %L44, label %L43
-L43:
+br i1 %r15, label %L46, label %L45
+L45:
 %r16 = bitcast i64* %r3 to i256*
 %r17 = load i256, i256* %r16
 %r18 = sub i256 %r17, %r14
 %r19 = getelementptr i64, i64* %r1, i32 6
 %r20 = bitcast i64* %r19 to i256*
 store i256 %r18, i256* %r20
-br label %L45
-L44:
+br label %L47
+L46:
 %r21 = getelementptr i64, i64* %r1, i32 6
 %r22 = bitcast i64* %r21 to i256*
 store i256 %r14, i256* %r22
-br label %L45
-L45:
+br label %L47
+L47:
 ret void
 }
 define void @mcl_fp2_mul2_4L(i64* noalias %r1, i64* noalias %r2, i64* noalias %r3)
@@ -4215,19 +4283,19 @@ define void @mcl_fp_neg6L(i64* noalias %r1, i64* noalias %r2, i64* noalias %r3)
 %r4 = bitcast i64* %r2 to i384*
 %r5 = load i384, i384* %r4
 %r6 = icmp eq i384 %r5, 0
-br i1 %r6, label %L47, label %L46
-L46:
+br i1 %r6, label %L49, label %L48
+L48:
 %r7 = bitcast i64* %r3 to i384*
 %r8 = load i384, i384* %r7
 %r9 = sub i384 %r8, %r5
 %r10 = bitcast i64* %r1 to i384*
 store i384 %r9, i384* %r10
-br label %L48
-L47:
+br label %L50
+L49:
 %r11 = bitcast i64* %r1 to i384*
 store i384 %r5, i384* %r11
-br label %L48
-L48:
+br label %L50
+L50:
 ret void
 }
 define void @mcl_fp_mul2_6L(i64* noalias %r1, i64* noalias %r2, i64* noalias %r3)
@@ -4248,6 +4316,92 @@ ret void
 define void @mcl_fp_sqrNF6L(i64* noalias %r1, i64* noalias %r2, i64* noalias %r3)
 {
 call void @mcl_fp_montNF6L(i64* %r1, i64* %r2, i64* %r2, i64* %r3)
+ret void
+}
+define void @mcl_fp_sqrLoopNF6L(i64* %r1, i64* %r2, i64 %r3, i64* %r4)
+{
+%r5 = getelementptr i64, i64* %r4, i32 -1
+%r6 = load i64, i64* %r5
+%r7 = alloca i64, i32 6
+%r8 = alloca i64, i32 1
+%r9 = bitcast i64* %r2 to i384*
+%r10 = load i384, i384* %r9
+%r11 = bitcast i64* %r7 to i384*
+store i384 %r10, i384* %r11
+store i64 %r3, i64* %r8
+br label %L51
+L51:
+%r12 = load i64, i64* %r7
+%r13 = call i448 @mulPv384x64(i64* %r7, i64 %r12)
+%r14 = trunc i448 %r13 to i64
+%r15 = mul i64 %r14, %r6
+%r16 = call i448 @mulPv384x64(i64* %r4, i64 %r15)
+%r17 = add i448 %r13, %r16
+%r18 = lshr i448 %r17, 64
+%r19 = getelementptr i64, i64* %r7, i32 1
+%r20 = load i64, i64* %r19
+%r21 = call i448 @mulPv384x64(i64* %r7, i64 %r20)
+%r22 = add i448 %r18, %r21
+%r23 = trunc i448 %r22 to i64
+%r24 = mul i64 %r23, %r6
+%r25 = call i448 @mulPv384x64(i64* %r4, i64 %r24)
+%r26 = add i448 %r22, %r25
+%r27 = lshr i448 %r26, 64
+%r28 = getelementptr i64, i64* %r7, i32 2
+%r29 = load i64, i64* %r28
+%r30 = call i448 @mulPv384x64(i64* %r7, i64 %r29)
+%r31 = add i448 %r27, %r30
+%r32 = trunc i448 %r31 to i64
+%r33 = mul i64 %r32, %r6
+%r34 = call i448 @mulPv384x64(i64* %r4, i64 %r33)
+%r35 = add i448 %r31, %r34
+%r36 = lshr i448 %r35, 64
+%r37 = getelementptr i64, i64* %r7, i32 3
+%r38 = load i64, i64* %r37
+%r39 = call i448 @mulPv384x64(i64* %r7, i64 %r38)
+%r40 = add i448 %r36, %r39
+%r41 = trunc i448 %r40 to i64
+%r42 = mul i64 %r41, %r6
+%r43 = call i448 @mulPv384x64(i64* %r4, i64 %r42)
+%r44 = add i448 %r40, %r43
+%r45 = lshr i448 %r44, 64
+%r46 = getelementptr i64, i64* %r7, i32 4
+%r47 = load i64, i64* %r46
+%r48 = call i448 @mulPv384x64(i64* %r7, i64 %r47)
+%r49 = add i448 %r45, %r48
+%r50 = trunc i448 %r49 to i64
+%r51 = mul i64 %r50, %r6
+%r52 = call i448 @mulPv384x64(i64* %r4, i64 %r51)
+%r53 = add i448 %r49, %r52
+%r54 = lshr i448 %r53, 64
+%r55 = getelementptr i64, i64* %r7, i32 5
+%r56 = load i64, i64* %r55
+%r57 = call i448 @mulPv384x64(i64* %r7, i64 %r56)
+%r58 = add i448 %r54, %r57
+%r59 = trunc i448 %r58 to i64
+%r60 = mul i64 %r59, %r6
+%r61 = call i448 @mulPv384x64(i64* %r4, i64 %r60)
+%r62 = add i448 %r58, %r61
+%r63 = lshr i448 %r62, 64
+%r64 = trunc i448 %r63 to i384
+%r65 = bitcast i64* %r7 to i384*
+store i384 %r64, i384* %r65
+%r66 = load i64, i64* %r8
+%r67 = sub i64 %r66, 1
+store i64 %r67, i64* %r8
+%r68 = icmp ne i64 %r67, 0
+br i1 %r68, label %L51, label %L52
+L52:
+%r69 = bitcast i64* %r7 to i384*
+%r70 = load i384, i384* %r69
+%r71 = bitcast i64* %r4 to i384*
+%r72 = load i384, i384* %r71
+%r73 = sub i384 %r70, %r72
+%r74 = lshr i384 %r73, 383
+%r75 = trunc i384 %r74 to i1
+%r76 = select i1 %r75, i384 %r70, i384 %r73
+%r77 = bitcast i64* %r1 to i384*
+store i384 %r76, i384* %r77
 ret void
 }
 define private i448 @mcl_fp2_mulUnit6L(i64* noalias %r2, i64 %r3) alwaysinline
@@ -4433,38 +4587,38 @@ define void @mcl_fp2_neg6L(i64* noalias %r1, i64* noalias %r2, i64* noalias %r3)
 %r4 = bitcast i64* %r2 to i384*
 %r5 = load i384, i384* %r4
 %r6 = icmp eq i384 %r5, 0
-br i1 %r6, label %L50, label %L49
-L49:
+br i1 %r6, label %L54, label %L53
+L53:
 %r7 = bitcast i64* %r3 to i384*
 %r8 = load i384, i384* %r7
 %r9 = sub i384 %r8, %r5
 %r10 = bitcast i64* %r1 to i384*
 store i384 %r9, i384* %r10
-br label %L51
-L50:
+br label %L55
+L54:
 %r11 = bitcast i64* %r1 to i384*
 store i384 %r5, i384* %r11
-br label %L51
-L51:
+br label %L55
+L55:
 %r12 = getelementptr i64, i64* %r2, i32 6
 %r13 = bitcast i64* %r12 to i384*
 %r14 = load i384, i384* %r13
 %r15 = icmp eq i384 %r14, 0
-br i1 %r15, label %L53, label %L52
-L52:
+br i1 %r15, label %L57, label %L56
+L56:
 %r16 = bitcast i64* %r3 to i384*
 %r17 = load i384, i384* %r16
 %r18 = sub i384 %r17, %r14
 %r19 = getelementptr i64, i64* %r1, i32 6
 %r20 = bitcast i64* %r19 to i384*
 store i384 %r18, i384* %r20
-br label %L54
-L53:
+br label %L58
+L57:
 %r21 = getelementptr i64, i64* %r1, i32 6
 %r22 = bitcast i64* %r21 to i384*
 store i384 %r14, i384* %r22
-br label %L54
-L54:
+br label %L58
+L58:
 ret void
 }
 define void @mcl_fp2_mul2_6L(i64* noalias %r1, i64* noalias %r2, i64* noalias %r3)

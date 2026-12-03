@@ -944,14 +944,10 @@ public:
 		}
 		Fp t = tbl[planV_[0] / 2];
 		for (size_t i = 1; i < planSize_; i++) {
-			for (size_t j = 0; j < planN_[i]; j++) {
-				Fp::sqr(t, t);
-			}
+			if (planN_[i]) Fp::sqrLoop(t, t, planN_[i]);
 			t *= tbl[planV_[i] / 2];
 		}
-		for (size_t j = 0; j < planTail_; j++) {
-			Fp::sqr(t, t);
-		}
+		if (planTail_) Fp::sqrLoop(t, t, planTail_);
 		x = t;
 	}
 	void clear()

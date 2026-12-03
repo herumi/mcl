@@ -146,6 +146,7 @@ typedef Unit (*u2uI)(Unit*, const Unit *, Unit);
 #endif
 typedef void (*void2uA)(Unit*, const Unit* MCL_A_PARAM);
 typedef void (*void3uA)(Unit*, const Unit*, const Unit* MCL_A_PARAM);
+typedef void (*void2uLoop)(Unit*, const Unit*, size_t, const Unit*);
 
 /*
 	disable -Wcast-function-type
@@ -241,6 +242,7 @@ struct Op {
 	void4u fp_sub;
 	void4u fp_mul;
 	void3u fp_sqr;
+	void2uLoop fp_sqrLoop; // fp_sqrLoop(z, x, n, p): z = x^(2^n) for n >= 1. 0 if not available
 	void3u fp_mul2;
 	void2uOp fp_invOp;
 	void2uIOp fp_mulUnit; // z = x * y (Unit) ; Modp::mulUnitModT<N> or bint::div
@@ -327,6 +329,7 @@ struct Op {
 		fp_sub = 0;
 		fp_mul = 0;
 		fp_sqr = 0;
+		fp_sqrLoop = 0;
 		fp_mul2 = 0;
 		fp_invOp = 0;
 		fp_mulUnit = 0;

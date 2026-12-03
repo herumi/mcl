@@ -446,6 +446,9 @@ static void setLLVMCode(Op& op)
 	if (fp2Layout && !op.isFullBit && nocarry) {
 		set_llvm_fp2(op, N, op.u, op.xi_a); // no change if (N, u, xi_a) is not supported
 	}
+	if (!op.isFullBit && nocarry) {
+		set_llvm_fp_sqrLoop(op, N); // no change if N is not supported
+	}
 	// fpDbl_mulPre / fpDbl_sqrPre stay bint::get_mul(N) / get_sqr(N): they do
 	// not depend on p (mclb_sqr{N} has the same anti-diagonal schedule as the
 	// mcl-ff sqrPre), and the mulx asm is faster on x64 (18.6 vs 26.0 clk for N = 6)

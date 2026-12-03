@@ -588,6 +588,20 @@ public:
 		op_.fp_sqr(y.v_, x.v_, op_.p);
 #endif
 	}
+	/*
+		y = x^(2^n) for n >= 1 (n is not checked)
+	*/
+	static void sqrLoop(FpT& y, const FpT& x, size_t n)
+	{
+		if (op_.fp_sqrLoop) {
+			op_.fp_sqrLoop(y.v_, x.v_, n, op_.p);
+			return;
+		}
+		sqr(y, x);
+		for (size_t i = 1; i < n; i++) {
+			sqr(y, y);
+		}
+	}
 	static void mul2(FpT& y, const FpT& x)
 	{
 #ifdef MCL_DIRECT_CALL

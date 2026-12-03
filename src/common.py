@@ -228,7 +228,10 @@ def emit_fp_sub_raw(unit, x, y, isFullBit):
 # emit pz[N] = px[N] * py[N] R^-1 mod p (fused Montgomery multiplication)
 # into the current function. rp = -p^-1 mod 2^unit is an i{unit} value or a
 # Python int. mulPv(px, y) returns i{N*unit+unit} = px[0..N] * y.
-def emit_mont(unit, N, pz, px, py, pp, rp, mulPv, isFullBit):
+# reduce = False (only for not isFullBit and p < R/4) omits the last
+# conditional subtraction: z < 2p for x, y < 2p.
+def emit_mont(unit, N, pz, px, py, pp, rp, mulPv, isFullBit, reduce=True):
+  assert reduce or not isFullBit
   bit = N * unit
   bu = bit + unit
   bu2 = bit + unit * 2
@@ -274,6 +277,9 @@ def emit_mont(unit, N, pz, px, py, pp, rp, mulPv, isFullBit):
       t = add(t, pq)
       t = lshr(t, unit)
     t = trunc(t, bit)
+    if not reduce:
+      storeN(t, pz)
+      return
     vc = sub(t, loadN(pp, N))
     c = trunc(lshr(vc, bit - 1), 1)
     z = select(c, t, vc)
@@ -1278,6 +1284,43 @@ def gen_generic_fp(unit, N, addF, montF):
     nf = '' if isFullBit else 'NF'
     gen_mul2(f'mcl_fp_mul2{"_" if isFullBit else "NF"}{N}L', fs, addF[isFullBit])
     gen_fp_sqr(f'mcl_fp_sqr{nf}{N}L', fs, montF[isFullBit])
+
+
+# name(z, x, n, p): z = x^(2^n) (n >= 1 is not checked) by n Montgomery
+# squarings for an N-unit p that is not full bit and p < R/4 (rp = p[-1]).
+# x, z in [0, p). The value stays in [0, 2p) in the loop without the
+# conditional subtraction of each squaring and is reduced once at the end.
+# n is i{unit} (size_t), so this is only for unit = 64.
+# mulPv is inlined and the buffer is promoted to registers by opt.
+def gen_fp_sqrLoop(name, unit, N, mulPv):
+  bit = N * unit
+  resetGlobalIdx()
+  pz = IntPtr(unit)
+  px = IntPtr(unit)
+  n = Int(unit)
+  pp = IntPtr(unit)
+  with Function(name, Void, pz, px, n, pp, private=False, noalias=False) as f:
+    rp = load(getelementptr(pp, -1))
+    buf = alloca_(unit, N)
+    pi = alloca_(unit, 1)
+    storeN(loadN(px, N), buf)
+    store(n, pi)
+    lpL = Label()
+    exitL = Label()
+    br(lpL)
+    L(lpL)
+    emit_mont(unit, N, buf, buf, buf, pp, rp, mulPv, False, reduce=False)
+    i = sub(load(pi), 1)
+    store(i, pi)
+    br(icmp('ne', i, 0), lpL, exitL)
+    L(exitL)
+    t = loadN(buf, N)
+    vc = sub(t, loadN(pp, N))
+    c = trunc(lshr(vc, bit - 1), 1)
+    z = select(c, t, vc)
+    storeN(z, pz)
+    ret(Void)
+  return f
 
 
 # The generic Fp2 functions of an N-unit p that is not full bit and p < R/4
