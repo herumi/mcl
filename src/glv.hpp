@@ -213,6 +213,11 @@ inline uint32_t getSignedDigit(const Unit *y, size_t yUnitSize, size_t pos, size
 	}
 }
 
+#if defined(__GNUC__) && !defined(__clang__) && !defined(__EMSCRIPTEN__)
+	// avoid gcc false positive when inlined into mulVecUpdateTableSmall (tbl[0..tblN-1] are cleared there)
+	#pragma GCC diagnostic push
+	#pragma GCC diagnostic ignored "-Wmaybe-uninitialized"
+#endif
 // win (+)= tbl[0] + 2 tbl[1] + 3 tbl[2] + ... + tblN tbl[tblN-1]
 template<class G>
 void mulVecReduceTable(G& win, const G *tbl, size_t tblN, bool first)
@@ -228,6 +233,9 @@ void mulVecReduceTable(G& win, const G *tbl, size_t tblN, bool first)
 		win += sum;
 	}
 }
+#if defined(__GNUC__) && !defined(__clang__) && !defined(__EMSCRIPTEN__)
+	#pragma GCC diagnostic pop
+#endif
 
 } // mcl::ec::local
 
