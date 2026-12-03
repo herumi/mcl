@@ -18,6 +18,13 @@
 
 using namespace mcl::bn;
 
+// the debug build is slow, so the sizes and the numbers of the loops are reduced (and no benchmark)
+#ifdef NDEBUG
+static const size_t g_rounds = 20;
+#else
+static const size_t g_rounds = 2;
+#endif
+
 // the number of the parts of the test parallel-for
 static size_t g_parts = 1;
 // the number of the calls of parallelForSeq
@@ -174,7 +181,11 @@ CYBOZU_TEST_AUTO(G1)
 {
 	G1 P;
 	hashAndMapToG1(P, "abc", 3);
+#ifdef NDEBUG
 	const size_t nTbl[] = { 100, 1000, 2048, 4097, 5000, 20000, 70000 };
+#else
+	const size_t nTbl[] = { 100, 2048, 4097 };
+#endif
 	testPar("G1", P, nTbl, CYBOZU_NUM_OF_ARRAY(nTbl));
 }
 
@@ -182,7 +193,11 @@ CYBOZU_TEST_AUTO(G2)
 {
 	G2 Q;
 	hashAndMapToG2(Q, "abc", 3);
+#ifdef NDEBUG
 	const size_t nTbl[] = { 100, 1000, 2048, 5000, 20000 };
+#else
+	const size_t nTbl[] = { 100, 2048 };
+#endif
 	testPar("G2", Q, nTbl, CYBOZU_NUM_OF_ARRAY(nTbl));
 }
 
@@ -304,7 +319,11 @@ CYBOZU_TEST_AUTO(smallScalarG1)
 {
 	G1 P;
 	hashAndMapToG1(P, "abc", 3);
+#ifdef NDEBUG
 	const size_t nTbl[] = { 17, 40, 48, 64, 100, 500, 1025, 4096, 5000, 9000 };
+#else
+	const size_t nTbl[] = { 17, 48, 100, 1025 };
+#endif
 	testSmallScalar("G1", P, nTbl, CYBOZU_NUM_OF_ARRAY(nTbl));
 }
 
@@ -312,7 +331,11 @@ CYBOZU_TEST_AUTO(smallScalarG2)
 {
 	G2 Q;
 	hashAndMapToG2(Q, "abc", 3);
+#ifdef NDEBUG
 	const size_t nTbl[] = { 20, 100, 1025, 5000 };
+#else
+	const size_t nTbl[] = { 20, 1025 };
+#endif
 	testSmallScalar("G2", Q, nTbl, CYBOZU_NUM_OF_ARRAY(nTbl));
 }
 
@@ -467,7 +490,7 @@ static void* concurrentEntry(void *p)
 #endif
 {
 	ConcurrentArg& a = *(ConcurrentArg*)p;
-	for (int i = 0; i < 20; i++) {
+	for (size_t i = 0; i < g_rounds; i++) {
 		std::vector<G1> xVec = *a.xVec;
 		G1 Q;
 		G1::mulVecMT(Q, xVec.data(), a.yVec->data(), xVec.size(), a.cpuN);
@@ -706,7 +729,11 @@ CYBOZU_TEST_AUTO(mulVecBuffer)
 	cybozu::XorShift rg;
 	mcl::ec::setParallelFor(0, 0);
 	// the same result by the kept buffer of the previous call, by a grown buffer (n larger) and after freeMulVecBuffer
+#ifdef NDEBUG
 	const size_t nTbl[] = { 5000, 300, 20000, 5000, 40000, 100 };
+#else
+	const size_t nTbl[] = { 3000, 300, 5000, 100 };
+#endif
 	for (size_t i = 0; i < CYBOZU_NUM_OF_ARRAY(nTbl); i++) {
 		const size_t n = nTbl[i];
 		std::vector<G1> xVec, xVec2;
@@ -737,7 +764,7 @@ CYBOZU_TEST_AUTO(mulVecBuffer)
 			th[i].xVec = xVec.data();
 			th[i].yVec = yVec.data();
 			th[i].n = n;
-			th[i].rounds = 20;
+			th[i].rounds = g_rounds;
 			th[i].expect = Q0;
 			CYBOZU_TEST_ASSERT(th[i].beginThread());
 		}
@@ -749,7 +776,7 @@ CYBOZU_TEST_AUTO(mulVecBuffer)
 	mcl::ec::freeMulVecBuffer();
 }
 
-#ifndef _WIN32
+#if !defined(_WIN32) && defined(NDEBUG)
 CYBOZU_TEST_AUTO(bench)
 {
 	G1 P;
