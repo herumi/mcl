@@ -316,6 +316,20 @@ void mulVecUpdateTable(G& win, G *tbl, size_t tblN, size_t b, const G *xVec, con
 		#define MCL_MSM_PAR_MIN_N 128
 	#endif
 #endif
+#ifndef MCL_MSM_PAR_SMALL_MAX_THREAD
+	/*
+		the max number of the threads of the parallel mulVec of n (split) scalars is max(MCL_MSM_PAR_SMALL_MAX_THREAD, n / MCL_MSM_PAR_THREAD_WORK)
+		(see msmParMaxThreads; 0: no limit).
+		A small mulVec gains little from many threads (64 points of G1 of BLS12-381 on Xeon w9-3495X: 826 / 208 / 162 / 145 usec for 1 / 8 / 16 / 56 threads,
+		4096 points: 11766 / 2188 / 1962 usec for 1 / 16 / 56 threads), while waking many cores slows the sequential code of the caller after the call
+		(the max turbo frequency goes down with the number of the active cores: 1.1 times slower for 16 cores, 1.4 for 28 and 1.6 for 56 on that CPU),
+		so an application of small circuits was slower with 56 threads than with 1 thread.
+	*/
+	#define MCL_MSM_PAR_SMALL_MAX_THREAD 16
+#endif
+#ifndef MCL_MSM_PAR_THREAD_WORK
+	#define MCL_MSM_PAR_THREAD_WORK 512
+#endif
 #ifndef MCL_MSM_BATCH_SUB
 	// the number of pairs sharing one inversion
 	#define MCL_MSM_BATCH_SUB 512
@@ -1384,6 +1398,59 @@ size_t msmParChunks(size_t n, size_t maxThreads, size_t& b, size_t bArg, size_t 
 }
 
 /*
+	the max number of the threads of the parallel mulVec of n (split) scalars (see MCL_MSM_PAR_SMALL_MAX_THREAD)
+*/
+inline size_t msmParMaxThreads(size_t n, size_t maxThreads)
+{
+#if MCL_MSM_PAR_SMALL_MAX_THREAD > 0
+	size_t t = n / MCL_MSM_PAR_THREAD_WORK;
+	if (t < MCL_MSM_PAR_SMALL_MAX_THREAD) t = MCL_MSM_PAR_SMALL_MAX_THREAD;
+	if (maxThreads > t) maxThreads = t;
+#else
+	(void)n;
+#endif
+	return maxThreads;
+}
+
+/*
+	run the n tasks by at most maxThreads threads of par:
+	if maxThreads < par.maxThreads, then the tasks are grouped into m = min(maxThreads, n) consecutive ranges and
+	par runs the m ranges (the range j is task(begin, end, j, arg), so tid < m), which wakes at most m threads.
+	otherwise the same as par.run
+*/
+struct MsmParLimit {
+	ec::ParallelForTask task;
+	void *arg;
+	size_t n;
+	size_t m;
+	static void rangeTask(size_t begin, size_t end, size_t, void *arg)
+	{
+		const MsmParLimit& c = *(const MsmParLimit*)arg;
+		assert(begin < end && end <= c.m);
+		if (end > c.m) return; // the parallel-for violates the contract (the tasks are left undone and the caller detects it)
+		for (size_t j = begin; j < end; j++) {
+			const size_t b = c.n * j / c.m;
+			const size_t e = c.n * (j + 1) / c.m;
+			if (b < e) c.task(b, e, j, c.arg);
+		}
+	}
+};
+
+inline void msmParRun(const ec::ParallelFor& par, ec::ParallelForTask task, void *arg, size_t n, size_t maxThreads)
+{
+	if (maxThreads >= par.maxThreads || n == 0) {
+		par.run(task, arg, n);
+		return;
+	}
+	MsmParLimit c;
+	c.task = task;
+	c.arg = arg;
+	c.n = n;
+	c.m = maxThreads < n ? maxThreads : n;
+	par.run(MsmParLimit::rangeTask, &c, c.m);
+}
+
+/*
 	the context of the parallel mulVec : the tasks are (chunk c, window w) with the index i = c winN + w
 	(the windows of a chunk are consecutive, so the points of the chunk stay in the cache of the thread)
 */
@@ -1492,7 +1559,7 @@ struct MsmParCtx {
 };
 
 /*
-	the parallel version of mulVecCore by the parallel-for par (ec::ParallelFor) of par.maxThreads threads :
+	the parallel version of mulVecCore by the parallel-for par (ec::ParallelFor) of min(par.maxThreads, msmParMaxThreads(n)) threads :
 	the points are split into C chunks and the (chunk, window) pairs are the tasks (each thread has its own bucket table and work),
 	then z = sum_w 2^(b w) sum_c res[c][w].
 	return n if done, 0 if not (the memory allocation fails or the tasks are too few : then the caller runs the sequential one)
@@ -1502,7 +1569,9 @@ template<class G>
 size_t mulVecCorePar(G& z, G *xVec, const Unit *yVec, size_t yUnitSize, size_t next, size_t n, size_t bArg, bool doNormalize, size_t maxBitSize, const void *baseArg, const ec::MsmKernel *kernel, bool tryBatch, size_t batchMinN, const ec::ParallelFor& par, const MsmSlotHolder& slot)
 {
 	typedef MsmParCtx<G> Ctx;
-	const size_t maxThreads = par.maxThreads;
+	// a small mulVec does not wake all the threads
+	const size_t maxThreads = msmParMaxThreads(n, par.maxThreads);
+	if (maxThreads <= 1) return 0;
 	typedef typename Ctx::ThreadWork ThreadWork;
 	Ctx ctx;
 	size_t bUniform = 0;
@@ -1544,7 +1613,7 @@ size_t mulVecCorePar(G& z, G *xVec, const Unit *yVec, size_t yUnitSize, size_t n
 	ctx.res = (G*)p;
 	ctx.base = baseArg ? baseArg : needCvt ? ctx.baseW : tryBatch ? (const void*)xVec : 0;
 	memset(ctx.prepared, 0, ctx.C);
-	par.run(Ctx::prepareTask, &ctx, ctx.C);
+	msmParRun(par, Ctx::prepareTask, &ctx, ctx.C, maxThreads);
 	for (size_t c = 0; c < ctx.C; c++) {
 		if (ctx.prepared[c] != 1) return 0;
 	}
@@ -1591,7 +1660,7 @@ size_t mulVecCorePar(G& z, G *xVec, const Unit *yVec, size_t yUnitSize, size_t n
 	ctx.workBuf = (char*)(((uintptr_t)ctx.workBuf + align - 1) & ~(uintptr_t)(align - 1));
 	memset(ctx.ok, 0, numTasks);
 	for (size_t i = 0; i < ctx.workN; i++) new(&ctx.works[i]) ThreadWork();
-	par.run(Ctx::windowTask, &ctx, numTasks);
+	msmParRun(par, Ctx::windowTask, &ctx, numTasks, maxThreads);
 	bool ok = true;
 	for (size_t i = 0; i < numTasks; i++) {
 		if (!ctx.ok[i]) {
