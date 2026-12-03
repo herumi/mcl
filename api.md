@@ -179,6 +179,7 @@ int mclBn_init(int curve, int compiledTimeVar);
 the values are consistent between library build time and usage.
 - return 0 on success.
 - This is not thread safe.
+- Do not call this function (or `initPairing`, `initGrumpkin`, `initCurve`, `Fp::init`, etc.) from the constructor of an object with static storage duration, i.e., before `main` starts. If mcl is linked statically, the static objects of the library may be initialized after those of the user and overwrite the parameters, and then the functions return wrong results or crash. Call it in `main` or later.
 
 ### C++
 
@@ -186,6 +187,8 @@ the values are consistent between library build time and usage.
 void initPairing(bool *pb, const mcl::CurveParam& cp = mcl::BN254);
 void initPairing(const mcl::CurveParam& cp = mcl::BN254); // throws an exception on error
 ```
+Calling it before `main` starts is not supported (see above).
+
 The curve parameters are defined in `mcl/curve_type.hpp`.
 - mcl::BN254
 - mcl::BN_SNARK1
