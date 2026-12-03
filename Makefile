@@ -165,6 +165,9 @@ ifeq ($(MCL_USE_LLVM),1)
   ifneq ($(MCL_FP_BIT),$(MCL_FP_BIT_LLVM))
     $(warning MCL_FP_BIT=$(MCL_FP_BIT) but src/base{32,64}.ll were generated with MCL_FP_BIT=$(MCL_FP_BIT_LLVM); non-x64 or MCL_USE_XBYAK=0 builds need: make update_all_asm MCL_FP_BIT=$(MCL_FP_BIT) && make header)
   endif
+else
+  # MCL_USE_LLVM is the default on aarch64 (include/mcl/config.hpp), so disable it explicitly
+  CFLAGS+=-DMCL_USE_LLVM=0
 endif
 # for debug
 asm: $(BASE_LL)
@@ -445,9 +448,9 @@ endif
 
 # test
 bin/emu:
-	$(CXX) -g -o $@ src/fp.cpp test/bn_c384_256_test.cpp -DMCL_DONT_USE_XBYAK -DMCL_SIZEOF_UNIT=$(MCL_SIZEOF_UNIT) -DMCL_FP_BIT=384 -I./include -DMCL_BINT_ASM=0 -DMCL_MSM=0 $(CFLAGS_USER)
+	$(CXX) -g -o $@ src/fp.cpp test/bn_c384_256_test.cpp -DMCL_DONT_USE_XBYAK -DMCL_SIZEOF_UNIT=$(MCL_SIZEOF_UNIT) -DMCL_FP_BIT=384 -I./include -DMCL_BINT_ASM=0 -DMCL_USE_LLVM=0 -DMCL_MSM=0 $(CFLAGS_USER)
 bin/pairing_c_min.exe: sample/pairing_c.c include/mcl/vint.hpp src/fp.cpp include/mcl/bn.hpp
-	$(CXX) -std=c++03 -O3 -g -fno-threadsafe-statics -fno-exceptions -fno-rtti -o $@ sample/pairing_c.c src/fp.cpp -I./include -DXBYAK_NO_EXCEPTION -DMCL_SIZEOF_UNIT=$(MCL_SIZEOF_UNIT) -DMCL_FP_BIT=384 -DCYBOZU_DONT_USE_STRING -DCYBOZU_DONT_USE_EXCEPTION -DNDEBUG -DMCL_BINT_ASM=0 -DMCL_MSM=0 # -DMCL_DONT_USE_CSPRNG
+	$(CXX) -std=c++03 -O3 -g -fno-threadsafe-statics -fno-exceptions -fno-rtti -o $@ sample/pairing_c.c src/fp.cpp -I./include -DXBYAK_NO_EXCEPTION -DMCL_SIZEOF_UNIT=$(MCL_SIZEOF_UNIT) -DMCL_FP_BIT=384 -DCYBOZU_DONT_USE_STRING -DCYBOZU_DONT_USE_EXCEPTION -DNDEBUG -DMCL_BINT_ASM=0 -DMCL_USE_LLVM=0 -DMCL_MSM=0 # -DMCL_DONT_USE_CSPRNG
 bin/ecdsa-emu:
 	$(CXX) -g -o $@ src/fp.cpp test/ecdsa_test.cpp -DMCL_SIZEOF_UNIT=4 -D__EMSCRIPTEN__ -DMCL_FP_BIT=256 -I./include
 bin/ecdsa-c-emu:

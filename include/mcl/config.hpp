@@ -149,6 +149,16 @@
 	#define MCL_X64_ASM
 #endif
 /*
+	MCL_USE_LLVM: use the functions of src/base{32,64}.ll.
+	MCL_USE_LLVM=1 (default) on aarch64
+	Define MCL_USE_LLVM=0 to disable it.
+*/
+#if defined(MCL_USE_LLVM) && (MCL_USE_LLVM == 0)
+	#undef MCL_USE_LLVM
+#elif !defined(MCL_USE_LLVM) && (defined(__aarch64__) || defined(_M_ARM64)) && (MCL_SIZEOF_UNIT == 8) && !defined(__EMSCRIPTEN__) && !defined(__wasm__)
+	#define MCL_USE_LLVM 1
+#endif
+/*
 	MCL_DIRECT_CALL: Fp/FpDbl/Fp2 call the p-fixed function pointers op_.fp_addA_ etc.
 	target: Xbyak, the static code (MCL_X64_ASM), the p-fixed LLVM functions (mcl_c?_* in src/llvm_proto.hpp).
 	Without it (Wasm, plain C++) the pointers would only hold trampolines to op_.fp_add(..., p) etc.,
