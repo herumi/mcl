@@ -57,9 +57,9 @@ struct MapTo_WB19 {
 	};
 	Dst dstG1;
 	Dst dstG2;
-	mpz_class sqrtConst; // (p^2 - 9) / 16
-	Fp2 root4[4];
-	Fp2 etas[4];
+	Fp2 g2recipXi3; // 1 / xi^3 where xi = -2 - i
+	Fp g2c1; // sqrt(-N) where N = norm(1 / xi^3) = 1 / 125
+	Fp g2c2; // 1 / g2c1
 	Fp2 xnum[4];
 	Fp2 xden[3];
 	Fp2 ynum[4];
@@ -78,40 +78,21 @@ struct MapTo_WB19 {
 		E2::a_.b = 240;
 		E2::b_.a = 1012;
 		E2::b_.b = 1012;
-		sqrtConst = Fp::getOp().mp;
-		sqrtConst *= sqrtConst;
-		sqrtConst -= 9;
-		sqrtConst /= 16;
-		const char *rv1Str = "0x6af0e0437ff400b6831e36d6bd17ffe48395dabc2d3435e77f76e17009241c5ee67992f72ec05f4c81084fbede3cc09";
-		root4[0].a = 1;
-		root4[0].b.clear();
-		root4[1].a.clear();
-		root4[1].b = 1;
-		root4[2].a.setStr(&b, rv1Str);
-		assert(b); (void)b;
-		root4[2].b = root4[2].a;
-		root4[3].a = root4[2].a;
-		Fp::neg(root4[3].b, root4[3].a);
-		const char *ev1Str = "0x699be3b8c6870965e5bf892ad5d2cc7b0e85a117402dfd83b7f4a947e02d978498255a2aaec0ac627b5afbdf1bf1c90";
-		const char *ev2Str = "0x8157cd83046453f5dd0972b6e3949e4288020b5b8a9cc99ca07e27089a2ce2436d965026adad3ef7baba37f2183e9b5";
-		const char *ev3Str = "0xab1c2ffdd6c253ca155231eb3e71ba044fd562f6f72bc5bad5ec46a0b7a3b0247cf08ce6c6317f40edbc653a72dee17";
-		const char *ev4Str = "0xaa404866706722864480885d68ad0ccac1967c7544b447873cc37e0181271e006df72162a3d3e0287bf597fbf7f8fc1";
-		Fp& ev1 = etas[0].a;
-		Fp& ev2 = etas[0].b;
-		Fp& ev3 = etas[2].a;
-		Fp& ev4 = etas[2].b;
-		ev1.setStr(&b, ev1Str);
-		assert(b); (void)b;
-		ev2.setStr(&b, ev2Str);
-		assert(b); (void)b;
-		Fp::neg(etas[1].a, ev2);
-		etas[1].b = ev1;
-		ev3.setStr(&b, ev3Str);
-		assert(b); (void)b;
-		ev4.setStr(&b, ev4Str);
-		assert(b); (void)b;
-		Fp::neg(etas[3].a, ev4);
-		etas[3].b = ev3;
+		{
+			// xi = -2 - i is not a square in Fp2
+			Fp2 xi, xi3;
+			xi.a = -2;
+			xi.b = -1;
+			Fp2::sqr(xi3, xi);
+			xi3 *= xi;
+			Fp2::inv(g2recipXi3, xi3);
+			Fp N;
+			Fp2::norm(N, g2recipXi3);
+			Fp::neg(N, N);
+			b = Fp::squareRoot(g2c1, N); // N is not a square in Fp and p = 3 mod 4
+			assert(b); (void)b;
+			Fp::inv(g2c2, g2c1);
+		}
 		init_iso3();
 		{
 			const char *A = "0x144698a3b8e9433d693a02c96d4982b0ea985383ee66a8d8e8981aefd881ac98936f8da0e0f97f5cf428082d584c1d";
@@ -451,7 +432,7 @@ struct MapTo_WB19 {
 		gx0_den = x0_den3;
 
 		Fp2::mul(gx0_num, E2::b_, gx0_den);
-		Fp2 tmp, tmp1, tmp2;
+		Fp2 tmp, tmp2;
 		Fp2::mul(tmp, E2::a_, x0_num);
 		tmp *= x0_den2;
 		gx0_num += tmp;
@@ -459,56 +440,82 @@ struct MapTo_WB19 {
 		tmp *= x0_num;
 		gx0_num += tmp;
 
-		Fp2::sqr(tmp1, gx0_den); // x^2
-		Fp2::sqr(tmp2, tmp1); // x^4
-		tmp1 *= tmp2;
-		tmp1 *= gx0_den; // x^7
-		Fp2::mul(tmp2, gx0_num, tmp1);
-		tmp1 *= tmp2;
-		tmp1 *= gx0_den;
-		Fp2 candi;
-		Fp2::pow(candi, tmp1, sqrtConst);
-		candi *= tmp2;
-		bool isNegT = isNegSign(t);
-		for (size_t i = 0; i < CYBOZU_NUM_OF_ARRAY(root4); i++) {
-			Fp2::mul(P.y, candi, root4[i]);
-			Fp2::sqr(tmp, P.y);
-			tmp *= gx0_den;
-			if (tmp == gx0_num) {
-				if (isNegSign(P.y) != isNegT) {
-					Fp2::neg(P.y, P.y);
-				}
-				Fp2::mul(P.x, x0_num, x0_den);
-				P.y *= x0_den3;
-				P.z = x0_den;
-				return;
-			}
+		/*
+			y^2 = gx0_num / gx0_den if it is a square else
+			y^2 = gx1_num / gx0_den where gx1_num = (t^2 xi)^3 gx0_num, which is always a square.
+			Let v = gx0_num gx0_den^3 and q = 1/sqrt(v) or 1/sqrt(v / xi^3), then
+			y = q gx0_num gx0_den or y = t^3 q gx0_num gx0_den.
+		*/
+		Fp2::sqr(tmp, gx0_den);
+		Fp2::mul(tmp2, gx0_num, gx0_den);
+		tmp *= tmp2; // v
+		bool isSq = recipSquareRoot(P.y, tmp);
+		P.y *= tmp2;
+		if (isSq) {
+			Fp2::mul(P.x, x0_num, x0_den);
+		} else {
+			P.y *= t2;
+			P.y *= t;
+			Fp2::mul(P.x, t2xi, x0_num);
+			P.x *= x0_den;
 		}
-		Fp2 x1_num, x1_den, gx1_num, gx1_den;
-		Fp2::mul(x1_num, t2xi, x0_num);
-		x1_den = x0_den;
-		Fp2::mul(gx1_num, den2, t2xi);
-		gx1_num *= gx0_num;
-		gx1_den = gx0_den;
-		candi *= t2;
-		candi *= t;
-		for (size_t i = 0; i < CYBOZU_NUM_OF_ARRAY(etas); i++) {
-			Fp2::mul(P.y, candi, etas[i]);
-			Fp2::sqr(tmp, P.y);
-			tmp *= gx1_den;
-			if (tmp == gx1_num) {
-				if (isNegSign(P.y) != isNegT) {
-					Fp2::neg(P.y, P.y);
-				}
-				Fp2::mul(P.x, x1_num, x1_den);
-				Fp2::sqr(tmp, x1_den);
-				P.y *= tmp;
-				P.y *= x1_den;
-				P.z = x1_den;
-				return;
-			}
+		if (isNegSign(P.y) != isNegSign(t)) {
+			Fp2::neg(P.y, P.y);
 		}
-		assert(0);
+		P.y *= x0_den3;
+		P.z = x0_den;
+	}
+	/*
+		the same method as recip_sqrt_fp2 of blst
+		q = +-1/sqrt(v) and return true if v is a square in Fp2
+		q = +-1/sqrt(v / xi^3) and return false otherwise
+		It costs two powers of (p-3)/4 in Fp.
+		v = a + bi is a square in Fp2 iff n = a^2 + b^2 is a square in Fp.
+		Let d = sqrt(n), f = (a + d)/2 and e = f^((p-3)/4), then
+		s = f e + (b e / 2)i satisfies s^2 = v if f is a square else s^2 = -v.
+		1/s = conj(s) / norm(s) and norm(s) = +-d.
+	*/
+	bool recipSquareRoot(Fp2& q, const Fp2& v) const
+	{
+		Fp n, r, d, t;
+		Fp2 w;
+		Fp2::norm(n, v);
+		Fp::pow(r, n, g1c1); // n^((p-3)/4)
+		Fp::mul(d, n, r);
+		Fp::sqr(t, d);
+		const bool isSq = t == n;
+		if (isSq) {
+			// d^2 = n, r = 1/d
+			w = v;
+		} else {
+			// d^2 = -n, r = -1/d
+			Fp2::mul(w, v, g2recipXi3);
+			d *= g2c1; // d^2 = norm(w)
+			r *= g2c2; // r = -1/d
+		}
+		Fp f, e;
+		Fp::add(f, w.a, d);
+		if (f.isZero()) {
+			Fp::sub(f, w.a, d);
+		}
+		Fp::divBy2(f, f);
+		Fp::pow(e, f, g1c1);
+		Fp2 s;
+		Fp::mul(s.a, f, e);
+		Fp::divBy2(s.b, w.b);
+		s.b *= e;
+		Fp::sqr(t, s.a);
+		if (t != f) {
+			// s^2 = -w, so multiply s by i
+			Fp::neg(t, s.b);
+			s.b = s.a;
+			s.a = t;
+		}
+		// q = conj(s) r = +-1/s
+		Fp::mul(q.a, s.a, r);
+		Fp::mul(q.b, s.b, r);
+		Fp::neg(q.b, q.b);
+		return isSq;
 	}
 	template<class T>
 	void put(const T& P) const
