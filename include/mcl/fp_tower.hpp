@@ -375,7 +375,13 @@ public:
 				y.a = t1;
 				y.b.clear();
 			} else {
-				bool b = Fp::squareRoot(t1, -x.a);
+				// (b i)^2 = -b^2 u, so b = sqrt(-x.a / u)
+				Fp::neg(t1, x.a);
+				const uint32_t u = Fp::getOp().u;
+				if (u != 1) {
+					Fp::div(t1, t1, Fp(int64_t(u)));
+				}
+				bool b = Fp::squareRoot(t1, t1);
 				assert(b); (void)b;
 				y.a.clear();
 				y.b = t1;
