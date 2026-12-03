@@ -18,7 +18,7 @@
 
 using namespace mcl::bn;
 
-// the debug build is slow, so the sizes and the numbers of the loops are reduced (and no benchmark)
+// the debug build is slow, so the sizes, the numbers of the loops and the numbers of the threads are reduced (and no benchmark)
 #ifdef NDEBUG
 static const size_t g_rounds = 20;
 #else
@@ -144,7 +144,11 @@ void testPar(const char *name, const G& P, const size_t *nTbl, size_t nTblN)
 		mcl::ec::setParallelFor(0, 0);
 		G Q0;
 		G::mulVecConstRef(Q0, xVec.data(), yVec.data(), n);
+#ifdef NDEBUG
 		const size_t partsTbl[] = { 1, 2, 3, 7, 64 };
+#else
+		const size_t partsTbl[] = { 1, 3 };
+#endif
 		for (size_t pi = 0; pi < CYBOZU_NUM_OF_ARRAY(partsTbl); pi++) {
 			g_parts = partsTbl[pi];
 			for (int mode = 0; mode < 3; mode++) {
@@ -361,7 +365,11 @@ CYBOZU_TEST_AUTO(GT)
 	mcl::ec::setParallelFor(0, 0);
 	GT z0, z1;
 	GT::powVec(z0, xVec.data(), yVec.data(), n);
+#ifdef NDEBUG
 	const size_t partsTbl[] = { 1, 3, 8 };
+#else
+	const size_t partsTbl[] = { 1, 3 };
+#endif
 	for (size_t pi = 0; pi < CYBOZU_NUM_OF_ARRAY(partsTbl); pi++) {
 		g_parts = partsTbl[pi];
 		mcl::ec::setParallelFor(parallelForSeq, g_parts);
@@ -453,7 +461,11 @@ static void coverTask(size_t begin, size_t end, size_t tid, void *arg)
 }
 CYBOZU_TEST_AUTO(parallelForThread)
 {
+#ifdef NDEBUG
 	const size_t maxThreadsTbl[] = { 1, 2, 3, 7, 16 };
+#else
+	const size_t maxThreadsTbl[] = { 1, 3 };
+#endif
 	const size_t nTbl[] = { 0, 1, 2, 5, 16, 17, 100 };
 	for (size_t ti = 0; ti < CYBOZU_NUM_OF_ARRAY(maxThreadsTbl); ti++) {
 		const size_t maxThreads = maxThreadsTbl[ti];
@@ -514,7 +526,11 @@ CYBOZU_TEST_AUTO(mulVecMTconcurrent)
 	mcl::ec::setParallelFor(0, 0);
 	G1 Q0;
 	G1::mulVecConstRef(Q0, xVec.data(), yVec.data(), n);
+#ifdef NDEBUG
 	const size_t threadN = 4;
+#else
+	const size_t threadN = 2;
+#endif
 	ConcurrentArg args[threadN];
 	cybozu::thread::ThreadHandle th[threadN];
 	for (size_t i = 0; i < threadN; i++) {
@@ -546,15 +562,25 @@ CYBOZU_TEST_AUTO(mulVecMTfork)
 	G1 Q0, Q1;
 	G1::mulVecConstRef(Q0, xVec.data(), yVec.data(), n);
 	// the pool has workers before fork
+#ifdef NDEBUG
+	const size_t cpuN0 = 4, cpuN1 = 8;
+#else
+	const size_t cpuN0 = 2, cpuN1 = 3;
+#endif
 	xVec2 = xVec;
-	G1::mulVecMT(Q1, xVec2.data(), yVec.data(), n, 4);
+	G1::mulVecMT(Q1, xVec2.data(), yVec.data(), n, cpuN0);
 	CYBOZU_TEST_EQUAL(Q0, Q1);
 	fflush(stdout);
 	const pid_t pid = fork();
 	CYBOZU_TEST_ASSERT(pid >= 0);
 	if (pid == 0) {
 		int ret = 0;
-		for (size_t cpuN = 2; cpuN <= 8; cpuN += 3) {
+#ifdef NDEBUG
+		const size_t maxCpuN = 8;
+#else
+		const size_t maxCpuN = 2;
+#endif
+		for (size_t cpuN = 2; cpuN <= maxCpuN; cpuN += 3) {
 			xVec2 = xVec;
 			G1::mulVecMT(Q1, xVec2.data(), yVec.data(), n, cpuN);
 			if (Q0 != Q1) ret = 1;
@@ -567,7 +593,7 @@ CYBOZU_TEST_AUTO(mulVecMTfork)
 	CYBOZU_TEST_EQUAL(WEXITSTATUS(status), 0);
 	// the pool of the parent is alive
 	xVec2 = xVec;
-	G1::mulVecMT(Q1, xVec2.data(), yVec.data(), n, 8);
+	G1::mulVecMT(Q1, xVec2.data(), yVec.data(), n, cpuN1);
 	CYBOZU_TEST_EQUAL(Q0, Q1);
 }
 #endif
@@ -590,7 +616,11 @@ CYBOZU_TEST_AUTO(millerLoopVecMT)
 		Fp12::mul(prod[i + 1], prod[i], e);
 	}
 	const size_t nTbl[] = { 0, 1, 15, 16, 31, 32, 33, 50, 100 };
+#ifdef NDEBUG
 	const size_t partsTbl[] = { 1, 2, 3, 5, 7, 16 };
+#else
+	const size_t partsTbl[] = { 1, 3 };
+#endif
 	for (size_t pi = 0; pi < CYBOZU_NUM_OF_ARRAY(partsTbl); pi++) {
 		g_parts = partsTbl[pi];
 		for (int mode = 0; mode < 3; mode++) {
@@ -658,7 +688,11 @@ CYBOZU_TEST_AUTO(mulVecMT)
 	G1 Q0, Q1;
 	G1::mulVecConstRef(Q0, xVec.data(), yVec.data(), n);
 	// without registration : mulVecMT with cpuN threads of the library, the registration stays empty
+#ifdef NDEBUG
 	const size_t cpuNTbl[] = { 0, 1, 2, 3, 16 };
+#else
+	const size_t cpuNTbl[] = { 1, 2 };
+#endif
 	for (size_t i = 0; i < CYBOZU_NUM_OF_ARRAY(cpuNTbl); i++) {
 		xVec2 = xVec;
 		G1::mulVecMT(Q1, xVec2.data(), yVec.data(), n, cpuNTbl[i]);
@@ -750,10 +784,14 @@ CYBOZU_TEST_AUTO(mulVecBuffer)
 		CYBOZU_TEST_EQUAL(Q0, Q2);
 	}
 	mcl::ec::freeMulVecBuffer();
-	// 12 concurrent calls (more than the 8 slots) of mulVecMT with 2 threads each
+	// 12 concurrent calls (9 in the debug build, more than the 8 slots) of mulVecMT with 2 threads each
 	{
 		const size_t n = 3000;
+#ifdef NDEBUG
 		const size_t threadN = 12;
+#else
+		const size_t threadN = 9;
+#endif
 		std::vector<G1> xVec;
 		std::vector<Fr> yVec;
 		setVec(xVec, yVec, P, n, rg);
