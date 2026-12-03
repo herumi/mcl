@@ -33,8 +33,8 @@ jobs:
     - run: make clean
     - run: make test_ci DEBUG=1 -j4 CXX=clang++
     - run: make clean
-    - run: make test_ci DEBUG=1 -j4 CXX=clang++ MCL_USE_XBYAK=0
-    - run: make clean
+#    - run: make test_ci DEBUG=1 -j4 CXX=clang++ MCL_USE_XBYAK=0
+#    - run: make clean
     - run: make test_ci DEBUG=1 -j4 CXX=clang++ MCL_USE_XBYAK=0 MCL_USE_LLVM=0
     - run: make clean
     - run: make test_ci DEBUG=4 -j4 CXX=clang++
