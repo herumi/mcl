@@ -139,6 +139,13 @@ void testFp2()
 		CYBOZU_TEST_EQUAL(z * z, y);
 	}
 	// squareRootAny returns one of the square roots
+	// Fp2 = Fp[i]/(i^2 + u) is a field iff -u is not a square in Fp
+	// (some primes of testAll are 1 mod 4 with u = 1)
+	bool isField;
+	{
+		Fp t;
+		isField = !Fp::squareRoot(t, -Fp(int64_t(Fp::getOp().u)));
+	}
 	for (int i = 0; i < 200; i++) {
 		switch (i) {
 		case 0: x.a = 0; x.b = 0; break;
@@ -161,7 +168,10 @@ void testFp2()
 		CYBOZU_TEST_ASSERT(Fp2::squareRootAny(w, w));
 		CYBOZU_TEST_EQUAL(w, z);
 		// x is a square or not in the same way as squareRoot
-		CYBOZU_TEST_EQUAL(Fp2::squareRootAny(z, x), Fp2::squareRoot(w, x));
+		// squareRoot assumes that Fp2 is a field if x may not be a square
+		if (isField) {
+			CYBOZU_TEST_EQUAL(Fp2::squareRootAny(z, x), Fp2::squareRoot(w, x));
+		}
 	}
 
 	// serialize
