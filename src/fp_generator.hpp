@@ -1212,15 +1212,16 @@ private:
 		}
 		if (pn_ == 4) {
 			func = getCurr<void2u>();
-#if 0
-			// sqr(y, x) = mul(y, x, x)
+			if (!isFullBit_) {
+				// sqr(y, x) = mul(y, x, x): gen_montMulWoAdx is faster than sqrPre + mod
 #ifdef XBYAK64_WIN
-			mov(r8, rdx);
+				mov(r8, rdx);
 #else
-			mov(rdx, rsi);
+				mov(rdx, rsi);
 #endif
-			jmp((const void*)op_->fp_mulA_);
-#else // (sqrPre + mod) is faster than mul
+				jmp((const void*)op_->fp_mulA_);
+				return true;
+			}
 			StackFrame sf(this, 3, 10 | UseRDX, 8 * 8);
 			Pack t = sf.t;
 			t.append(sf.p[2]);
@@ -1228,7 +1229,6 @@ private:
 			mov(gp0, sf.p[0]);
 			mov(gp1, rsp);
 			call(fpDbl_modL);
-#endif
 			return true;
 		}
 		// add maxUnitSize >= 6 to avoid false positive of gcc when MCL_FP_BIT = 256
