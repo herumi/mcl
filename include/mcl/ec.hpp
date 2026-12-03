@@ -1595,7 +1595,7 @@ public:
 				x.setArray(pb, buf, n);
 				if (!*pb) return;
 				getWeierstrass(y, x);
-				if (!Fp::squareRoot(y, y)) {
+				if (!Fp::squareRootAny(y, y)) {
 					*pb = false;
 					return;
 				}
@@ -1703,7 +1703,7 @@ public:
 	static inline bool getYfromX(Fp& y, const Fp& x, bool isYodd)
 	{
 		getWeierstrass(y, x);
-		if (!Fp::squareRoot(y, y)) {
+		if (!Fp::squareRootAny(y, y)) {
 			return false;
 		}
 		if (y.isOdd() ^ isYodd) {

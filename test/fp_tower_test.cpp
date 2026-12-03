@@ -138,6 +138,31 @@ void testFp2()
 		CYBOZU_TEST_ASSERT(Fp2::squareRoot(z, y));
 		CYBOZU_TEST_EQUAL(z * z, y);
 	}
+	// squareRootAny returns one of the square roots
+	for (int i = 0; i < 200; i++) {
+		switch (i) {
+		case 0: x.a = 0; x.b = 0; break;
+		case 1: x.a = 3; x.b = 0; break;
+		case 2: x.a = 0; x.b = 5; break;
+		case 3: x.a = -7; x.b = 0; break;
+		default:
+			x.a.setHashOf(&i, sizeof(i));
+			x.b.setHashOf(x.a.getStr(16));
+			break;
+		}
+		Fp2 w;
+		Fp2::sqr(y, x);
+		CYBOZU_TEST_ASSERT(Fp2::squareRootAny(z, y));
+		CYBOZU_TEST_EQUAL(z * z, y);
+		CYBOZU_TEST_ASSERT(Fp2::squareRoot(w, y));
+		CYBOZU_TEST_ASSERT(z == w || z == -w);
+		// the same variable
+		w = y;
+		CYBOZU_TEST_ASSERT(Fp2::squareRootAny(w, w));
+		CYBOZU_TEST_EQUAL(w, z);
+		// x is a square or not in the same way as squareRoot
+		CYBOZU_TEST_EQUAL(Fp2::squareRootAny(z, x), Fp2::squareRoot(w, x));
+	}
 
 	// serialize
 	for (int i = 0; i < 2; i++) {

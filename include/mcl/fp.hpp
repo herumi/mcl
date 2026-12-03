@@ -195,6 +195,14 @@ public:
 	{
 		return op_.sq.get(y, x);
 	}
+	/*
+		y is one of the square roots of x.
+		the same as squareRoot for FpT (see Fp2::squareRootAny)
+	*/
+	static inline bool squareRootAny(FpT& y, const FpT& x)
+	{
+		return squareRoot(y, x);
+	}
 	FpT() {}
 	FpT(const FpT& x)
 	{

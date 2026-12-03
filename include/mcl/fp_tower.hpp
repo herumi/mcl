@@ -382,6 +382,36 @@ public:
 			}
 			return true;
 		}
+		const mcl::SquareRoot& sq = Fp::getOp().sq;
+		if (sq.is3mod4() && Fp::getOp().u == 1) {
+			/*
+				the same result as the generic code below without Fp::inv.
+				Let r = n^((p-3)/4), then n r is the square root of n if n is a square.
+				Let e = A^((p-3)/4), then a = A e and 1/a = e if A is a square.
+			*/
+			Fp n, A, e;
+			norm(n, x);
+			sq.powRecipSqrt(t1, n);
+			t1 *= n;
+			Fp::sqr(t2, t1);
+			if (t2 != n) return false;
+			Fp::add(A, x.a, t1);
+			Fp::divBy2(A, A);
+			sq.powRecipSqrt(e, A);
+			Fp::mul(t2, A, e);
+			Fp::sqr(n, t2);
+			if (n != A) {
+				Fp::sub(A, x.a, t1);
+				Fp::divBy2(A, A);
+				sq.powRecipSqrt(e, A);
+				Fp::mul(t2, A, e);
+				assert(t2 * t2 == A);
+			}
+			Fp::divBy2(e, e);
+			Fp::mul(y.b, x.b, e); // use x.b before y.a is set
+			y.a = t2;
+			return true;
+		}
 		norm(t1, x);
 		if (!Fp::squareRoot(t1, t1)) return false;
 		Fp::add(t2, x.a, t1);
@@ -396,6 +426,42 @@ public:
 		t2 += t2;
 		Fp::inv(t2, t2);
 		Fp::mul(y.b, x.b, t2);
+		return true;
+	}
+	/*
+		y is one of the square roots of x.
+		It is faster than squareRoot if p = 3 mod 4 (always two powers in Fp),
+		but y may be the negative of the value of squareRoot.
+		Use it if the sign of y does not matter or it is determined later.
+		Let n = norm(x), d = sqrt(n), A = (x.a + d)/2, e = A^((p-3)/4) and s = A e + (x.b e / 2)i,
+		then s^2 = x if A is a square else s^2 = -x and (s i)^2 = x.
+	*/
+	static inline bool squareRootAny(Fp2& y, const Fp2& x)
+	{
+		const mcl::SquareRoot& sq = Fp::getOp().sq;
+		if (x.b.isZero() || !sq.is3mod4() || Fp::getOp().u != 1) {
+			return squareRoot(y, x);
+		}
+		Fp n, d, A, e, t;
+		norm(n, x);
+		sq.powRecipSqrt(d, n);
+		d *= n;
+		Fp::sqr(t, d);
+		if (t != n) return false;
+		Fp::add(A, x.a, d);
+		Fp::divBy2(A, A);
+		sq.powRecipSqrt(e, A);
+		Fp::mul(d, A, e);
+		Fp::sqr(t, d);
+		Fp::divBy2(e, e);
+		e *= x.b;
+		if (t == A) {
+			y.a = d;
+			y.b = e;
+		} else {
+			Fp::neg(y.a, e);
+			y.b = d;
+		}
 		return true;
 	}
 	// y = a^2 + b^2 u

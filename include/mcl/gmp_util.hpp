@@ -729,6 +729,7 @@ class SquareRoot {
 	mpz_class q; // p - 1 = 2^r q
 	mpz_class s; // s = g^q
 	mpz_class q_add_1_div_2;
+	mpz_class q_sub_1_div_2; // (q - 1) / 2. (p - 3) / 4 if r = 1
 	struct Tbl {
 		const char *p;
 		const char *g;
@@ -790,6 +791,7 @@ class SquareRoot {
 			if (!b) continue;
 			mcl::gmp::setStr(&b, q_add_1_div_2, tbl[i].q_add_1_div_2, 16);
 			if (!b) continue;
+			q_sub_1_div_2 = q_add_1_div_2 - 1;
 			isPrecomputed_ = true;
 			return true;
 		}
@@ -853,6 +855,23 @@ class SquareRoot {
 public:
 	SquareRoot() { clear(); }
 	bool isPrecomputed() const { return isPrecomputed_; }
+	/*
+		return true if p = 3 mod 4
+		then powRecipSqrt is available
+	*/
+	bool is3mod4() const { return r == 1; }
+	/*
+		x = a^((p-3)/4) for p = 3 mod 4
+		If a is a nonzero square, then a x = a^((p+1)/4) is the square root of a
+		(the same value as get()) and x = 1/(a x).
+		Otherwise (a x)^2 = -a.
+	*/
+	template<class Fp>
+	void powRecipSqrt(Fp& x, const Fp& a) const
+	{
+		assert(r == 1);
+		Fp::pow(x, a, q_sub_1_div_2);
+	}
 	void clear()
 	{
 		isPrecomputed_ = false;
@@ -863,6 +882,7 @@ public:
 		q = 0;
 		s = 0;
 		q_add_1_div_2 = 0;
+		q_sub_1_div_2 = 0;
 	}
 #if !defined(CYBOZU_DONT_USE_STRING) && !defined(CYBOZU_DONT_USE_EXCEPTION)
 	void dump() const
@@ -902,6 +922,7 @@ public:
 		}
 		gmp::powMod(s, g, q, p);
 		q_add_1_div_2 = (q + 1) / 2;
+		q_sub_1_div_2 = q_add_1_div_2 - 1;
 		*pb = true;
 	}
 	template<class T>
