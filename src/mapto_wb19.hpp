@@ -64,7 +64,7 @@ struct MapTo_WB19 {
 	Fp2 xden[3];
 	Fp2 ynum[4];
 	Fp2 yden[4];
-	Fp g1c1, g1c2;
+	Fp g1c2;
 	Fp g1xnum[12];
 	Fp g1xden[11];
 	Fp g1ynum[16];
@@ -97,13 +97,10 @@ struct MapTo_WB19 {
 		{
 			const char *A = "0x144698a3b8e9433d693a02c96d4982b0ea985383ee66a8d8e8981aefd881ac98936f8da0e0f97f5cf428082d584c1d";
 			const char *B = "0x12e2908d11688030018b12e8753eee3b2016c1f0f24f4070a0b9c14fcef35ef55a23215a316ceaa5d1cc48e98e172be0";
-			const char *c1 = "0x680447a8e5ff9a692c6e9ed90d2eb35d91dd2e13ce144afd9cc34a83dac3d8907aaffffac54ffffee7fbfffffffeaaa";
 			const char *c2 = "0x3d689d1e0e762cef9f2bec6130316806b4c80eda6fc10ce77ae83eab1ea8b8b8a407c9c6db195e06f2dbeabc2baeff5";
 			E1::a_.setStr(&b, A);
 			assert(b); (void)b;
 			E1::b_.setStr(&b, B);
-			assert(b); (void)b;
-			g1c1.setStr(&b, c1);
 			assert(b); (void)b;
 			g1c2.setStr(&b, c2);
 			assert(b); (void)b;
@@ -354,7 +351,6 @@ struct MapTo_WB19 {
 	{
 		const Fp& A = E1::a_;
 		const Fp& B = E1::b_;
-		const Fp& c1 = g1c1;
 		const Fp& c2 = g1c2;
 		const int Z = g1Z;
 		Fp u2, u2Z, t, t2, t3;
@@ -383,7 +379,7 @@ struct MapTo_WB19 {
 		Fp::sqr(y, t2);
 		Fp::mul(t, t3, t2);
 		y *= t;
-		Fp::pow(y, y, c1);
+		Fp::getOp().sq.powRecipSqrt(y, y);
 		y *= t;
 		Fp::sqr(t, y);
 		t *= t2;
@@ -480,7 +476,8 @@ struct MapTo_WB19 {
 		Fp n, r, d, t;
 		Fp2 w;
 		Fp2::norm(n, v);
-		Fp::pow(r, n, g1c1); // n^((p-3)/4)
+		const mcl::SquareRoot& sq = Fp::getOp().sq;
+		sq.powRecipSqrt(r, n);
 		Fp::mul(d, n, r);
 		Fp::sqr(t, d);
 		const bool isSq = t == n;
@@ -499,7 +496,7 @@ struct MapTo_WB19 {
 			Fp::sub(f, w.a, d);
 		}
 		Fp::divBy2(f, f);
-		Fp::pow(e, f, g1c1);
+		sq.powRecipSqrt(e, f);
 		Fp2 s;
 		Fp::mul(s.a, f, e);
 		Fp::divBy2(s.b, w.b);
