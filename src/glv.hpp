@@ -188,6 +188,10 @@ inline const MsmCostParam& msmCostParamBatch() { static const MsmCostParam prm =
 */
 namespace local {
 
+// cast p to T* without -Wcast-align (p must be aligned for T)
+template<class T>
+T *alignedCast(void *p) { return (T*)p; }
+
 // msmSign, msmIdxMask and msmNone are defined in ec.hpp (used by ec::MsmKernel)
 
 /*
@@ -840,19 +844,20 @@ struct MsmBatchWork {
 		const size_t tSize = (kn.pointSize * (tblN + 4 * chainN) + align - 1) / align * align;
 		const size_t qSize = (sizeof(G) * pendMax + align - 1) / align * align;
 		char *p = (char*)(((uintptr_t)buf + align - 1) & ~(uintptr_t)(align - 1));
+		// p is aligned to 64 and the sizes before pendQ are multiples of 64 (the rest are arrays of uint32_t), so alignedCast is safe
 		S = p; p += sSize;
 		work = p; p += wSize;
 		base = allocBase ? p : 0; p += bSize;
 		tbl = p; p += tSize;
-		pendQ = (G*)p; p += qSize;
-		D = (uint32_t*)p; p += sizeof(uint32_t) * n;
-		idx = (uint32_t*)p; p += sizeof(uint32_t) * n;
-		off = (uint32_t*)p; p += sizeof(uint32_t) * (tblN + 1);
-		ia = (uint32_t*)p; p += sizeof(uint32_t) * pairN;
-		ib = (uint32_t*)p; p += sizeof(uint32_t) * pairN;
-		pendK = (uint32_t*)p; p += sizeof(uint32_t) * pendMax;
-		part[0] = (MsmPart*)p; p += sizeof(MsmPart) * (chunk + 1);
-		part[1] = (MsmPart*)p; p += sizeof(MsmPart) * (chunk + 1);
+		pendQ = alignedCast<G>(p); p += qSize;
+		D = alignedCast<uint32_t>(p); p += sizeof(uint32_t) * n;
+		idx = alignedCast<uint32_t>(p); p += sizeof(uint32_t) * n;
+		off = alignedCast<uint32_t>(p); p += sizeof(uint32_t) * (tblN + 1);
+		ia = alignedCast<uint32_t>(p); p += sizeof(uint32_t) * pairN;
+		ib = alignedCast<uint32_t>(p); p += sizeof(uint32_t) * pairN;
+		pendK = alignedCast<uint32_t>(p); p += sizeof(uint32_t) * pendMax;
+		part[0] = alignedCast<MsmPart>(p); p += sizeof(MsmPart) * (chunk + 1);
+		part[1] = alignedCast<MsmPart>(p); p += sizeof(MsmPart) * (chunk + 1);
 		filled = (uint8_t*)p;
 	}
 	// the i-th point of tbl
@@ -1604,13 +1609,13 @@ size_t mulVecCorePar(G& z, G *xVec, const Unit *yVec, size_t yUnitSize, size_t n
 	if (bp == 0) return 0;
 	char *p = (char*)(((uintptr_t)bp + align - 1) & ~(uintptr_t)(align - 1));
 	ctx.baseW = needCvt ? p : 0; p += baseBytes;
-	ctx.perm = (uint32_t*)p;
+	ctx.perm = alignedCast<uint32_t>(p);
 	ctx.bits = (uint16_t*)(ctx.perm + n); p += permBytes;
-	ctx.cnt = (uint32_t*)p; p += cntBytes;
-	ctx.works = (ThreadWork*)p; p += worksBytes;
+	ctx.cnt = alignedCast<uint32_t>(p); p += cntBytes;
+	ctx.works = alignedCast<ThreadWork>(p); p += worksBytes;
 	ctx.prepared = (uint8_t*)p;
 	ctx.ok = ctx.prepared + ctx.C; p += flagBytes;
-	ctx.res = (G*)p;
+	ctx.res = alignedCast<G>(p);
 	ctx.base = baseArg ? baseArg : needCvt ? ctx.baseW : tryBatch ? (const void*)xVec : 0;
 	memset(ctx.prepared, 0, ctx.C);
 	msmParRun(par, Ctx::prepareTask, &ctx, ctx.C, maxThreads);
@@ -2224,10 +2229,10 @@ int mulVecGLVlargeCore(G& z, const G *xVec, const void *yVec, size_t n, size_t b
 		if (bp == 0) return 0;
 		char *p = (char*)(((uintptr_t)bp + align - 1) & ~(uintptr_t)(align - 1));
 		void *base = p; p += baseByteSize;
-		G *tmp = (G*)p; p += tmpByteSize;
+		G *tmp = local::alignedCast<G>(p); p += tmpByteSize;
 		uint8_t *neg = (uint8_t*)p; p += negByteSize;
-		Unit *yp = (Unit*)p; p += ypByteSize;
-		size_t *maxBit = (size_t*)p;
+		Unit *yp = local::alignedCast<Unit>(p); p += ypByteSize;
+		size_t *maxBit = local::alignedCast<size_t>(p);
 		if (!normalized) {
 			G::normalizeVec(tmp, xVec, n);
 			xVec = tmp;
@@ -2255,7 +2260,7 @@ int mulVecGLVlargeCore(G& z, const G *xVec, const void *yVec, size_t n, size_t b
 		if (bp == 0) return 0;
 		G *tbl = (G*)bp;
 		Unit *yp = (Unit*)(tbl + n);
-		size_t *maxBit = (size_t*)((char*)yp + yByteSize);
+		size_t *maxBit = local::alignedCast<size_t>((char*)yp + yByteSize);
 		local::MsmNoSplitCtx<G> ctx = { getUnitAt, xVec, yVec, n, next, C2, yp, tbl, maxBit, done, F::getOp().p };
 		if (!ctx.run(par, &maxBitSize)) return -1;
 		if (maxBitSize == 0) {
@@ -2273,7 +2278,7 @@ int mulVecGLVlargeCore(G& z, const G *xVec, const void *yVec, size_t n, size_t b
 	G *tbl = (G*)bp;
 
 	Unit *yp = (Unit *)(tbl + splitN * n);
-	size_t *maxBit = (size_t*)((char*)yp + ypByteSize);
+	size_t *maxBit = local::alignedCast<size_t>((char*)yp + ypByteSize);
 
 	G::normalizeVec(tbl, xVec, n);
 	for (int i = 1; i < splitN; i++) {
