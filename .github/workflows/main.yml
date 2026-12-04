@@ -29,15 +29,11 @@ jobs:
 #    - run: make bin/bn_test.exe DEBUG=1 -j4
 #    - run: sde-external-8.63.0-2021-01-18-lin/sde64 -hsw -- bin/bn_test.exe
     - run: git reset --hard
-    - run: make test_ci DEBUG=1 -j4
+    - run: make test_ci DEBUG=1 -j4 CFLAGS_USER=-O1
     - run: make clean
-    - run: make test_ci DEBUG=1 -j4 CXX=clang++
+    - run: make test_ci DEBUG=1 -j4 CXX=clang++ MCL_USE_XBYAK=0 MCL_USE_LLVM=0 CFLAGS_USER=-O1
     - run: make clean
-#    - run: make test_ci DEBUG=1 -j4 CXX=clang++ MCL_USE_XBYAK=0
-#    - run: make clean
-    - run: make test_ci DEBUG=1 -j4 CXX=clang++ MCL_USE_XBYAK=0 MCL_USE_LLVM=0
-    - run: make clean
-    - run: make test_ci DEBUG=4 -j4 CXX=clang++
+    - run: make test_ci DEBUG=4 -j4 CXX=clang++ CFLAGS_USER=-O1
     - run: make clean
     - run: make bin/pairing_c_min.exe && bin/pairing_c_min.exe
     - run: make clean
