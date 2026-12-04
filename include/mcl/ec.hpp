@@ -1595,7 +1595,7 @@ public:
 				x.setArray(pb, buf, n);
 				if (!*pb) return;
 				getWeierstrass(y, x);
-				if (!Fp::squareRoot(y, y)) {
+				if (!Fp::squareRootAny(y, y)) {
 					*pb = false;
 					return;
 				}
@@ -1703,7 +1703,7 @@ public:
 	static inline bool getYfromX(Fp& y, const Fp& x, bool isYodd)
 	{
 		getWeierstrass(y, x);
-		if (!Fp::squareRoot(y, y)) {
+		if (!Fp::squareRootAny(y, y)) {
 			return false;
 		}
 		if (y.isOdd() ^ isYodd) {
@@ -2065,13 +2065,7 @@ MCL_EC_STATIC_REF(typename EcT<Fp MCL_COMMA Fr>::FoldVecOptiFunc, foldVecOpti, f
 #undef MCL_EC_STATIC_REF
 #undef MCL_COMMA
 #elif defined(_MSC_VER) && !defined(MCL_DLL_EXPORT)
-/*
-	The static data members are defined only in the library (src/fp.cpp, MCL_EC_STATIC_INST)
-	under #pragma init_seg(lib) for the same reason as FpT::op_ (see fp.hpp):
-	order_ (mpz_class) has a dynamic initializer, which would run after the static objects
-	of the user that call initPairing() in their constructors and reset order_ to 0.
-	A TU that uses EcT<Fp> other than G1, G2 and GG must define the static data members itself.
-*/
+// the static data members are defined only in the library (src/fp.cpp, MCL_EC_STATIC_INST)
 #else
 template<class Fp, class Fr> Fp EcT<Fp, Fr>::a_;
 template<class Fp, class Fr> Fp EcT<Fp, Fr>::b_;
@@ -2080,7 +2074,7 @@ template<class Fp, class Fr> int EcT<Fp, Fr>::specialA_;
 template<class Fp, class Fr> int EcT<Fp, Fr>::specialB_;
 template<class Fp, class Fr> int EcT<Fp, Fr>::ioMode_;
 template<class Fp, class Fr> bool EcT<Fp, Fr>::verifyOrder_;
-template<class Fp, class Fr> mpz_class EcT<Fp, Fr>::order_ MCL_INIT_PRIORITY(200); // order_ has a dynamic initializer (see FpT::op_ in fp.hpp)
+template<class Fp, class Fr> mpz_class EcT<Fp, Fr>::order_;
 template<class Fp, class Fr> typename EcT<Fp, Fr>::MulVecGLVFunc EcT<Fp, Fr>::mulVecGLV;
 template<class Fp, class Fr> typename EcT<Fp, Fr>::MulVecOptiFunc EcT<Fp, Fr>::mulVecOpti;
 template<class Fp, class Fr> typename EcT<Fp, Fr>::IsValidOrderFastFunc EcT<Fp, Fr>::isValidOrderFast;

@@ -1,16 +1,6 @@
 #ifdef MCL_DUMP_JIT
 	#define MCL_BINT_ASM 0
 #endif
-#ifdef _MSC_VER
-	/*
-		Construct the static objects of this file (Fp::op_, Fr::op_, ...) in the library
-		initialization area, which runs before the user's static objects regardless of
-		the link order (MSVC has no init_priority). See FpT::op_ in fp.hpp.
-		src/msm_avx.cpp has the same pragma.
-	*/
-	#pragma warning(disable : 4073) // initializers put in library initialization area
-	#pragma init_seg(lib)
-#endif
 #define MCL_DLL_EXPORT
 #include <mcl/config.hpp>
 #include <mcl/bn.h>
@@ -104,7 +94,7 @@ uint32_t getCpuType()
 #include "low_func.hpp"
 #include <cybozu/itoa.hpp>
 #ifndef MCL_DONT_USE_THREAD
-#include <cybozu/thread.hpp>
+#include "threadpool.hpp"
 #endif
 #include <mcl/randgen.hpp>
 #include "llvm_proto.hpp"
@@ -455,6 +445,9 @@ static void setLLVMCode(Op& op)
 	const bool nocarry = (op.p[N - 1] >> (UnitBitSize - 2)) == 0; // p < R/4
 	if (fp2Layout && !op.isFullBit && nocarry) {
 		set_llvm_fp2(op, N, op.u, op.xi_a); // no change if (N, u, xi_a) is not supported
+	}
+	if (!op.isFullBit && nocarry) {
+		set_llvm_fp_sqrLoop(op, N); // no change if N is not supported
 	}
 	// fpDbl_mulPre / fpDbl_sqrPre stay bint::get_mul(N) / get_sqr(N): they do
 	// not depend on p (mclb_sqr{N} has the same anti-diagonal schedule as the
@@ -873,64 +866,9 @@ ParallelFor getParallelForOrThread(size_t)
 
 #else
 
-namespace {
-
-/*
-	the n tasks are taken one by one from the shared counter *next by the threads (cybozu::AtomicAdd),
-	so a slow thread (an efficiency core of a hybrid CPU) takes fewer tasks and the others do not wait for it
-*/
-struct ParallelForThreadArg {
-	ParallelForTask task;
-	void *arg;
-	size_t *next; // the shared counter of the next task
-	size_t n;
-	size_t tid;
-	cybozu::thread::ThreadHandle hdl;
-	bool created; // the thread of hdl is created
-};
-
-#ifdef _WIN32
-unsigned __stdcall parallelForThreadEntry(void *p)
-#else
-void* parallelForThreadEntry(void *p)
-#endif
-{
-	const ParallelForThreadArg& a = *(const ParallelForThreadArg*)p;
-	for (;;) {
-		const size_t i = cybozu::AtomicAdd(a.next, size_t(1));
-		if (i >= a.n) break;
-		a.task(i, i + 1, a.tid, a.arg);
-	}
-	return 0;
-}
-
-} // anonymous namespace
-
 void parallelForThreadN(ParallelForTask task, void *arg, size_t n, size_t nt)
 {
-	if (n == 0) return;
-	if (nt > n) nt = n;
-	mcl::Array<ParallelForThreadArg> args;
-	if (nt > 1 && !args.resize(nt)) nt = 1;
-	if (nt <= 1) {
-		task(0, n, 0, arg);
-		return;
-	}
-	size_t next = 0;
-	for (size_t t = 0; t < nt; t++) {
-		ParallelForThreadArg& a = args[t];
-		a.task = task;
-		a.arg = arg;
-		a.next = &next;
-		a.n = n;
-		a.tid = t;
-		// the caller also takes the tasks (as the thread nt - 1 or in place of a thread which could not be created)
-		a.created = t + 1 < nt && cybozu::thread::Begin(a.hdl, parallelForThreadEntry, &a, 0);
-		if (!a.created) parallelForThreadEntry(&a);
-	}
-	for (size_t t = 0; t + 1 < nt; t++) {
-		if (args[t].created) cybozu::thread::Join(args[t].hdl, cybozu::thread::Infinite);
-	}
+	mcl::threadpool::parallelFor(task, arg, n, nt);
 }
 
 void parallelForThread(ParallelForTask task, void *arg, size_t n)

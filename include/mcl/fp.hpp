@@ -195,6 +195,14 @@ public:
 	{
 		return op_.sq.get(y, x);
 	}
+	/*
+		y is one of the square roots of x.
+		the same as squareRoot for FpT (see Fp2::squareRootAny)
+	*/
+	static inline bool squareRootAny(FpT& y, const FpT& x)
+	{
+		return squareRoot(y, x);
+	}
 	FpT() {}
 	FpT(const FpT& x)
 	{
@@ -580,6 +588,20 @@ public:
 		op_.fp_sqr(y.v_, x.v_, op_.p);
 #endif
 	}
+	/*
+		y = x^(2^n) for n >= 1 (n is not checked)
+	*/
+	static void sqrLoop(FpT& y, const FpT& x, size_t n)
+	{
+		if (op_.fp_sqrLoop) {
+			op_.fp_sqrLoop(y.v_, x.v_, n, op_.p);
+			return;
+		}
+		sqr(y, x);
+		for (size_t i = 1; i < n; i++) {
+			sqr(y, y);
+		}
+	}
 	static void mul2(FpT& y, const FpT& x)
 	{
 #ifdef MCL_DIRECT_CALL
@@ -820,20 +842,11 @@ public:
 template<int tag, size_t maxBitSize>
 fp::Op& FpT<tag, maxBitSize>::op_ = *fp::getOpPtr(tag, maxBitSize);
 #elif defined(_MSC_VER) && !defined(MCL_DLL_EXPORT)
-/*
-	op_ must be constructed before the static objects of the user that call initPairing() etc.
-	in their constructors (test/static_init_test.cpp). gcc/clang use init_priority (below).
-	MSVC has no such attribute and runs the initializers in link order, and the linker keeps
-	the first copy of a template static data member it meets (usually the user's one).
-	So on MSVC op_ is not defined in the user's TU (extern template does not stop MSVC from
-	defining it) but only in the library sources (MCL_DLL_EXPORT: src/fp.cpp, src/msm_avx.cpp)
-	under #pragma init_seg(lib), which runs before the user's static objects.
-	A TU that uses FpT<tag, maxBitSize> other than Fp and Fr must define op_ itself.
-*/
+// op_ is defined only in the library (src/fp.cpp, src/msm_avx.cpp)
 #else
 // Declare op_ as an external variable
 template<int tag, size_t maxBitSize>
-fp::Op FpT<tag, maxBitSize>::op_ MCL_INIT_PRIORITY(200);
+fp::Op FpT<tag, maxBitSize>::op_;
 #endif
 
 } // mcl

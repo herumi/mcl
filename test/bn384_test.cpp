@@ -58,6 +58,24 @@ void testFp2BLS12_377()
             }
             x += 1;
         }
+		// x.b = 0: every element of Fp is a square in Fp2
+		{
+			int nonSquare = 0;
+			for (int i = -20; i <= 20; i++) {
+				x.a = i;
+				x.b = 0;
+				Fp t;
+				if (!Fp::squareRoot(t, x.a)) nonSquare++;
+				CYBOZU_TEST_ASSERT(Fp2::squareRoot(y, x));
+				CYBOZU_TEST_EQUAL(y * y, x);
+				y = x;
+				CYBOZU_TEST_ASSERT(Fp2::squareRootAny(y, y));
+				CYBOZU_TEST_EQUAL(y * y, x);
+			}
+			CYBOZU_TEST_ASSERT(nonSquare > 0);
+		}
+		x.a = 29;
+		x.b = 2;
         Fp2::Frobenius(y, x);
         Fp2::pow(z, x, Fp::getOp().mp);
         CYBOZU_TEST_EQUAL(y, z);

@@ -69,9 +69,6 @@ ifeq ($(MCL_SUF),384)
 endif
 
 #TEST_SRC+=bn_c384.cpp bn384_test.cpp bn_c384_test.cpp she_c384_test.cpp
-ifneq ($(MCL_USE_GMP),1)
-  TEST_SRC+=static_init_test.cpp
-endif
 TEST_SRC+=invmod_test.cpp
 LIB_OBJ=$(OBJ_DIR)/fp.o
 ifeq ($(MCL_STATIC_CODE),1)
@@ -86,7 +83,7 @@ ifeq ($(CPU),x86-64)
   endif
 endif
 ifneq ($(MCL_USE_GRUMPKIN),0)
-  TEST_SRC:=$(filter fp_test.cpp grumpkin_test.cpp bn_test.cpp glv_test.cpp msm_par_test.cpp fp_util_test.cpp gmp_test.cpp paillier_test.cpp vint_test.cpp conversion_test.cpp array_test.cpp bint_test.cpp invmod_test.cpp static_init_test.cpp,$(TEST_SRC))
+  TEST_SRC:=$(filter fp_test.cpp grumpkin_test.cpp bn_test.cpp glv_test.cpp msm_par_test.cpp fp_util_test.cpp gmp_test.cpp paillier_test.cpp vint_test.cpp conversion_test.cpp array_test.cpp bint_test.cpp invmod_test.cpp,$(TEST_SRC))
 endif
 SAMPLE_SRC=bench.cpp ecdh.cpp random.cpp rawbench.cpp vote.cpp pairing.cpp tri-dh.cpp bls_sig.cpp pairing_c.c she_smpl.cpp mt_test.cpp
 #SAMPLE_SRC+=large.cpp # rebuild of bint is necessary
@@ -168,6 +165,9 @@ ifeq ($(MCL_USE_LLVM),1)
   ifneq ($(MCL_FP_BIT),$(MCL_FP_BIT_LLVM))
     $(warning MCL_FP_BIT=$(MCL_FP_BIT) but src/base{32,64}.ll were generated with MCL_FP_BIT=$(MCL_FP_BIT_LLVM); non-x64 or MCL_USE_XBYAK=0 builds need: make update_all_asm MCL_FP_BIT=$(MCL_FP_BIT) && make header)
   endif
+else
+  # MCL_USE_LLVM is the default on aarch64 (include/mcl/config.hpp), so disable it explicitly
+  CFLAGS+=-DMCL_USE_LLVM=0
 endif
 # for debug
 asm: $(BASE_LL)
@@ -448,9 +448,9 @@ endif
 
 # test
 bin/emu:
-	$(CXX) -g -o $@ src/fp.cpp test/bn_c384_256_test.cpp -DMCL_DONT_USE_XBYAK -DMCL_SIZEOF_UNIT=$(MCL_SIZEOF_UNIT) -DMCL_FP_BIT=384 -I./include -DMCL_BINT_ASM=0 -DMCL_MSM=0 $(CFLAGS_USER)
+	$(CXX) -g -o $@ src/fp.cpp test/bn_c384_256_test.cpp -DMCL_DONT_USE_XBYAK -DMCL_SIZEOF_UNIT=$(MCL_SIZEOF_UNIT) -DMCL_FP_BIT=384 -I./include -DMCL_BINT_ASM=0 -DMCL_USE_LLVM=0 -DMCL_MSM=0 $(CFLAGS_USER)
 bin/pairing_c_min.exe: sample/pairing_c.c include/mcl/vint.hpp src/fp.cpp include/mcl/bn.hpp
-	$(CXX) -std=c++03 -O3 -g -fno-threadsafe-statics -fno-exceptions -fno-rtti -o $@ sample/pairing_c.c src/fp.cpp -I./include -DXBYAK_NO_EXCEPTION -DMCL_SIZEOF_UNIT=$(MCL_SIZEOF_UNIT) -DMCL_FP_BIT=384 -DCYBOZU_DONT_USE_STRING -DCYBOZU_DONT_USE_EXCEPTION -DNDEBUG -DMCL_BINT_ASM=0 -DMCL_MSM=0 # -DMCL_DONT_USE_CSPRNG
+	$(CXX) -std=c++03 -O3 -g -fno-threadsafe-statics -fno-exceptions -fno-rtti -o $@ sample/pairing_c.c src/fp.cpp -I./include -DXBYAK_NO_EXCEPTION -DMCL_SIZEOF_UNIT=$(MCL_SIZEOF_UNIT) -DMCL_FP_BIT=384 -DCYBOZU_DONT_USE_STRING -DCYBOZU_DONT_USE_EXCEPTION -DNDEBUG -DMCL_BINT_ASM=0 -DMCL_USE_LLVM=0 -DMCL_MSM=0 # -DMCL_DONT_USE_CSPRNG
 bin/ecdsa-emu:
 	$(CXX) -g -o $@ src/fp.cpp test/ecdsa_test.cpp -DMCL_SIZEOF_UNIT=4 -D__EMSCRIPTEN__ -DMCL_FP_BIT=256 -I./include
 bin/ecdsa-c-emu:

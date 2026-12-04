@@ -12,9 +12,18 @@
 #include <stdio.h>
 #ifndef _WIN32
 #include <pthread.h>
+#include <unistd.h>
+#include <sys/wait.h>
 #endif
 
 using namespace mcl::bn;
+
+// the debug build is slow, so the sizes, the numbers of the loops and the numbers of the threads are reduced (and no benchmark)
+#ifdef NDEBUG
+static const size_t g_rounds = 20;
+#else
+static const size_t g_rounds = 2;
+#endif
 
 // the number of the parts of the test parallel-for
 static size_t g_parts = 1;
@@ -135,7 +144,11 @@ void testPar(const char *name, const G& P, const size_t *nTbl, size_t nTblN)
 		mcl::ec::setParallelFor(0, 0);
 		G Q0;
 		G::mulVecConstRef(Q0, xVec.data(), yVec.data(), n);
+#ifdef NDEBUG
 		const size_t partsTbl[] = { 1, 2, 3, 7, 64 };
+#else
+		const size_t partsTbl[] = { 1, 3 };
+#endif
 		for (size_t pi = 0; pi < CYBOZU_NUM_OF_ARRAY(partsTbl); pi++) {
 			g_parts = partsTbl[pi];
 			for (int mode = 0; mode < 3; mode++) {
@@ -172,7 +185,11 @@ CYBOZU_TEST_AUTO(G1)
 {
 	G1 P;
 	hashAndMapToG1(P, "abc", 3);
+#ifdef NDEBUG
 	const size_t nTbl[] = { 100, 1000, 2048, 4097, 5000, 20000, 70000 };
+#else
+	const size_t nTbl[] = { 100, 2048, 4097 };
+#endif
 	testPar("G1", P, nTbl, CYBOZU_NUM_OF_ARRAY(nTbl));
 }
 
@@ -180,7 +197,11 @@ CYBOZU_TEST_AUTO(G2)
 {
 	G2 Q;
 	hashAndMapToG2(Q, "abc", 3);
+#ifdef NDEBUG
 	const size_t nTbl[] = { 100, 1000, 2048, 5000, 20000 };
+#else
+	const size_t nTbl[] = { 100, 2048 };
+#endif
 	testPar("G2", Q, nTbl, CYBOZU_NUM_OF_ARRAY(nTbl));
 }
 
@@ -302,7 +323,11 @@ CYBOZU_TEST_AUTO(smallScalarG1)
 {
 	G1 P;
 	hashAndMapToG1(P, "abc", 3);
+#ifdef NDEBUG
 	const size_t nTbl[] = { 17, 40, 48, 64, 100, 500, 1025, 4096, 5000, 9000 };
+#else
+	const size_t nTbl[] = { 17, 48, 100, 1025 };
+#endif
 	testSmallScalar("G1", P, nTbl, CYBOZU_NUM_OF_ARRAY(nTbl));
 }
 
@@ -310,7 +335,11 @@ CYBOZU_TEST_AUTO(smallScalarG2)
 {
 	G2 Q;
 	hashAndMapToG2(Q, "abc", 3);
+#ifdef NDEBUG
 	const size_t nTbl[] = { 20, 100, 1025, 5000 };
+#else
+	const size_t nTbl[] = { 20, 1025 };
+#endif
 	testSmallScalar("G2", Q, nTbl, CYBOZU_NUM_OF_ARRAY(nTbl));
 }
 
@@ -323,7 +352,7 @@ CYBOZU_TEST_AUTO(GT)
 	hashAndMapToG2(Q, "abc", 3);
 	GT e;
 	pairing(e, P, Q);
-	const size_t n = 1100; // n * splitN (4) >= 2 * MCL_MSM_PAR_MIN_CHUNK
+	const size_t n = 1100; // n * splitN (4) >= MCL_MSM_PAR_MIN_N
 	std::vector<GT> xVec(n);
 	std::vector<Fr> yVec(n);
 	cybozu::XorShift rg;
@@ -336,7 +365,11 @@ CYBOZU_TEST_AUTO(GT)
 	mcl::ec::setParallelFor(0, 0);
 	GT z0, z1;
 	GT::powVec(z0, xVec.data(), yVec.data(), n);
+#ifdef NDEBUG
 	const size_t partsTbl[] = { 1, 3, 8 };
+#else
+	const size_t partsTbl[] = { 1, 3 };
+#endif
 	for (size_t pi = 0; pi < CYBOZU_NUM_OF_ARRAY(partsTbl); pi++) {
 		g_parts = partsTbl[pi];
 		mcl::ec::setParallelFor(parallelForSeq, g_parts);
@@ -401,6 +434,16 @@ struct CoverCtx {
 	std::vector<size_t> count; // [n] how many times i is done
 	std::vector<size_t> tidOfPart; // [maxThreads] the number of the tasks of tid
 };
+// parallelForThread calls task(0, n, 0, arg) once if it is sequential (always if MCL_DONT_USE_THREAD is defined)
+static bool isCoverSequential(const CoverCtx& ctx)
+{
+#ifdef MCL_DONT_USE_THREAD
+	(void)ctx;
+	return true;
+#else
+	return ctx.maxThreads <= 1 || ctx.n <= 1;
+#endif
+}
 static void coverTask(size_t begin, size_t end, size_t tid, void *arg)
 {
 	CoverCtx& ctx = *(CoverCtx*)arg;
@@ -408,17 +451,21 @@ static void coverTask(size_t begin, size_t end, size_t tid, void *arg)
 	CYBOZU_TEST_ASSERT(end <= ctx.n);
 	CYBOZU_TEST_ASSERT(tid < ctx.maxThreads);
 	CYBOZU_TEST_ASSERT(tid < ctx.n);
-	if (ctx.maxThreads > 1 && ctx.n > 1) {
-		CYBOZU_TEST_EQUAL(end - begin, 1u); // one task at a time
+	if (isCoverSequential(ctx)) {
+		CYBOZU_TEST_EQUAL(end - begin, ctx.n); // sequential: one call for all
 	} else {
-		CYBOZU_TEST_EQUAL(end - begin, ctx.n); // sequential : one call for all
+		CYBOZU_TEST_EQUAL(end - begin, 1u); // one task at a time
 	}
 	for (size_t i = begin; i < end; i++) ctx.count[i]++;
 	ctx.tidOfPart[tid]++; // tid is used by one thread at a time (the count is not racy)
 }
 CYBOZU_TEST_AUTO(parallelForThread)
 {
+#ifdef NDEBUG
 	const size_t maxThreadsTbl[] = { 1, 2, 3, 7, 16 };
+#else
+	const size_t maxThreadsTbl[] = { 1, 3 };
+#endif
 	const size_t nTbl[] = { 0, 1, 2, 5, 16, 17, 100 };
 	for (size_t ti = 0; ti < CYBOZU_NUM_OF_ARRAY(maxThreadsTbl); ti++) {
 		const size_t maxThreads = maxThreadsTbl[ti];
@@ -434,12 +481,122 @@ CYBOZU_TEST_AUTO(parallelForThread)
 			// the tasks are taken dynamically, so a thread may get none ; the total is n (1 call if sequential)
 			size_t parts = 0;
 			for (size_t i = 0; i < maxThreads; i++) parts += ctx.tidOfPart[i];
-			const size_t expected = (maxThreads > 1 && ctx.n > 1) ? ctx.n : (ctx.n > 0 ? 1 : 0);
+			const size_t expected = isCoverSequential(ctx) ? (ctx.n > 0 ? 1 : 0) : ctx.n;
 			CYBOZU_TEST_EQUAL(parts, expected);
 		}
 	}
 	mcl::ec::setParallelFor(0, 0);
 }
+
+struct ConcurrentArg {
+	const std::vector<G1> *xVec;
+	const std::vector<Fr> *yVec;
+	const G1 *expected;
+	size_t cpuN;
+	int ng;
+};
+#ifdef _WIN32
+static unsigned __stdcall concurrentEntry(void *p)
+#else
+static void* concurrentEntry(void *p)
+#endif
+{
+	ConcurrentArg& a = *(ConcurrentArg*)p;
+	for (size_t i = 0; i < g_rounds; i++) {
+		std::vector<G1> xVec = *a.xVec;
+		G1 Q;
+		G1::mulVecMT(Q, xVec.data(), a.yVec->data(), xVec.size(), a.cpuN);
+		if (Q != *a.expected) a.ng++;
+	}
+	return 0;
+}
+// mulVecMT from several threads at the same time
+// MCL_THREAD_POOL=1 (pthread or the own workers of Windows): one call uses the thread pool of parallelForThread and the others create their own threads
+// MCL_THREAD_POOL=2 (Windows): all the calls use the thread pool of the OS
+// MCL_THREAD_POOL=0: all the calls create their own threads
+CYBOZU_TEST_AUTO(mulVecMTconcurrent)
+{
+	G1 P;
+	hashAndMapToG1(P, "abc", 3);
+	const size_t n = 3000;
+	cybozu::XorShift rg;
+	std::vector<G1> xVec;
+	std::vector<Fr> yVec;
+	setVec(xVec, yVec, P, n, rg);
+	mcl::ec::setParallelFor(0, 0);
+	G1 Q0;
+	G1::mulVecConstRef(Q0, xVec.data(), yVec.data(), n);
+#ifdef NDEBUG
+	const size_t threadN = 4;
+#else
+	const size_t threadN = 2;
+#endif
+	ConcurrentArg args[threadN];
+	cybozu::thread::ThreadHandle th[threadN];
+	for (size_t i = 0; i < threadN; i++) {
+		args[i].xVec = &xVec;
+		args[i].yVec = &yVec;
+		args[i].expected = &Q0;
+		args[i].cpuN = 2 + i;
+		args[i].ng = 0;
+		CYBOZU_TEST_ASSERT(cybozu::thread::Begin(th[i], concurrentEntry, &args[i], 0));
+	}
+	for (size_t i = 0; i < threadN; i++) {
+		cybozu::thread::Join(th[i], cybozu::thread::Infinite);
+		CYBOZU_TEST_EQUAL(args[i].ng, 0);
+	}
+}
+
+#ifndef _WIN32
+// the thread pool of parallelForThread is created again in the child of fork
+CYBOZU_TEST_AUTO(mulVecMTfork)
+{
+	G1 P;
+	hashAndMapToG1(P, "abc", 3);
+	const size_t n = 3000;
+	cybozu::XorShift rg;
+	std::vector<G1> xVec, xVec2;
+	std::vector<Fr> yVec;
+	setVec(xVec, yVec, P, n, rg);
+	mcl::ec::setParallelFor(0, 0);
+	G1 Q0, Q1;
+	G1::mulVecConstRef(Q0, xVec.data(), yVec.data(), n);
+	// the pool has workers before fork
+#ifdef NDEBUG
+	const size_t cpuN0 = 4, cpuN1 = 8;
+#else
+	const size_t cpuN0 = 2, cpuN1 = 3;
+#endif
+	xVec2 = xVec;
+	G1::mulVecMT(Q1, xVec2.data(), yVec.data(), n, cpuN0);
+	CYBOZU_TEST_EQUAL(Q0, Q1);
+	fflush(stdout);
+	const pid_t pid = fork();
+	CYBOZU_TEST_ASSERT(pid >= 0);
+	if (pid == 0) {
+		int ret = 0;
+#ifdef NDEBUG
+		const size_t maxCpuN = 8;
+#else
+		const size_t maxCpuN = 2;
+#endif
+		for (size_t cpuN = 2; cpuN <= maxCpuN; cpuN += 3) {
+			xVec2 = xVec;
+			G1::mulVecMT(Q1, xVec2.data(), yVec.data(), n, cpuN);
+			if (Q0 != Q1) ret = 1;
+		}
+		_exit(ret);
+	}
+	int status = -1;
+	CYBOZU_TEST_EQUAL(waitpid(pid, &status, 0), pid);
+	CYBOZU_TEST_ASSERT(WIFEXITED(status));
+	CYBOZU_TEST_EQUAL(WEXITSTATUS(status), 0);
+	// the pool of the parent is alive
+	xVec2 = xVec;
+	G1::mulVecMT(Q1, xVec2.data(), yVec.data(), n, cpuN1);
+	CYBOZU_TEST_EQUAL(Q0, Q1);
+}
+#endif
 
 // millerLoopVecMT with the registered parallel-for and with the automatic registration of the library one
 CYBOZU_TEST_AUTO(millerLoopVecMT)
@@ -459,7 +616,11 @@ CYBOZU_TEST_AUTO(millerLoopVecMT)
 		Fp12::mul(prod[i + 1], prod[i], e);
 	}
 	const size_t nTbl[] = { 0, 1, 15, 16, 31, 32, 33, 50, 100 };
+#ifdef NDEBUG
 	const size_t partsTbl[] = { 1, 2, 3, 5, 7, 16 };
+#else
+	const size_t partsTbl[] = { 1, 3 };
+#endif
 	for (size_t pi = 0; pi < CYBOZU_NUM_OF_ARRAY(partsTbl); pi++) {
 		g_parts = partsTbl[pi];
 		for (int mode = 0; mode < 3; mode++) {
@@ -518,7 +679,7 @@ CYBOZU_TEST_AUTO(mulVecMT)
 {
 	G1 P;
 	hashAndMapToG1(P, "abc", 3);
-	const size_t n = 5000; // >= 2 * MCL_MSM_PAR_MIN_CHUNK (the parallel path)
+	const size_t n = 5000; // >= MCL_MSM_PAR_MIN_N (the parallel path)
 	cybozu::XorShift rg;
 	std::vector<G1> xVec, xVec2;
 	std::vector<Fr> yVec;
@@ -527,7 +688,11 @@ CYBOZU_TEST_AUTO(mulVecMT)
 	G1 Q0, Q1;
 	G1::mulVecConstRef(Q0, xVec.data(), yVec.data(), n);
 	// without registration : mulVecMT with cpuN threads of the library, the registration stays empty
+#ifdef NDEBUG
 	const size_t cpuNTbl[] = { 0, 1, 2, 3, 16 };
+#else
+	const size_t cpuNTbl[] = { 1, 2 };
+#endif
 	for (size_t i = 0; i < CYBOZU_NUM_OF_ARRAY(cpuNTbl); i++) {
 		xVec2 = xVec;
 		G1::mulVecMT(Q1, xVec2.data(), yVec.data(), n, cpuNTbl[i]);
@@ -598,7 +763,11 @@ CYBOZU_TEST_AUTO(mulVecBuffer)
 	cybozu::XorShift rg;
 	mcl::ec::setParallelFor(0, 0);
 	// the same result by the kept buffer of the previous call, by a grown buffer (n larger) and after freeMulVecBuffer
+#ifdef NDEBUG
 	const size_t nTbl[] = { 5000, 300, 20000, 5000, 40000, 100 };
+#else
+	const size_t nTbl[] = { 3000, 300, 5000, 100 };
+#endif
 	for (size_t i = 0; i < CYBOZU_NUM_OF_ARRAY(nTbl); i++) {
 		const size_t n = nTbl[i];
 		std::vector<G1> xVec, xVec2;
@@ -615,10 +784,14 @@ CYBOZU_TEST_AUTO(mulVecBuffer)
 		CYBOZU_TEST_EQUAL(Q0, Q2);
 	}
 	mcl::ec::freeMulVecBuffer();
-	// 12 concurrent calls (more than the 8 slots) of mulVecMT with 2 threads each
+	// 12 concurrent calls (9 in the debug build, more than the 8 slots) of mulVecMT with 2 threads each
 	{
 		const size_t n = 3000;
+#ifdef NDEBUG
 		const size_t threadN = 12;
+#else
+		const size_t threadN = 9;
+#endif
 		std::vector<G1> xVec;
 		std::vector<Fr> yVec;
 		setVec(xVec, yVec, P, n, rg);
@@ -629,7 +802,7 @@ CYBOZU_TEST_AUTO(mulVecBuffer)
 			th[i].xVec = xVec.data();
 			th[i].yVec = yVec.data();
 			th[i].n = n;
-			th[i].rounds = 20;
+			th[i].rounds = g_rounds;
 			th[i].expect = Q0;
 			CYBOZU_TEST_ASSERT(th[i].beginThread());
 		}
@@ -641,7 +814,7 @@ CYBOZU_TEST_AUTO(mulVecBuffer)
 	mcl::ec::freeMulVecBuffer();
 }
 
-#ifndef _WIN32
+#if !defined(_WIN32) && defined(NDEBUG)
 CYBOZU_TEST_AUTO(bench)
 {
 	G1 P;

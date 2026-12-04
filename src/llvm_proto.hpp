@@ -480,6 +480,9 @@ void mcl_fp2_mul_xi_u1x9_6L(Unit*, const Unit*, const Unit*);
 void mcl_fp2Dbl_mul_xi_u1x9_6L(Unit*, const Unit*, const Unit*);
 void mcl_fp2_mul_xi_u5x0_6L(Unit*, const Unit*, const Unit*);
 void mcl_fp2Dbl_mul_xi_u5x0_6L(Unit*, const Unit*, const Unit*);
+// z = x^(2^n) for n >= 1 (common.gen_fp_sqrLoop)
+void mcl_fp_sqrLoopNF4L(Unit*, const Unit*, size_t, const Unit*);
+void mcl_fp_sqrLoopNF6L(Unit*, const Unit*, size_t, const Unit*);
 #endif
 }
 // set the A_ slots of Fp (and fpDbl_{mod,add,sub}A_) of op to the p-generic
@@ -590,6 +593,22 @@ static inline bool set_llvm_fp(Op& op, size_t N, bool isFullBit)
 	}
 	op.fp_mul = op.fp_mulA_; // used in toMont/fromMont
 	return true;
+}
+// set op.fp_sqrLoop of N units; false if N is not supported (then op is not changed).
+// The caller checks p not full bit and p < R/4.
+static inline bool set_llvm_fp_sqrLoop(Op& op, size_t N)
+{
+#if MCL_SIZEOF_UNIT == 8
+	switch (N) {
+	case 4: op.fp_sqrLoop = mcl_fp_sqrLoopNF4L; return true;
+	case 6: op.fp_sqrLoop = mcl_fp_sqrLoopNF6L; return true;
+	default: return false;
+	}
+#else
+	(void)op;
+	(void)N;
+	return false;
+#endif
 }
 // set the Fp2 / Fp2Dbl A_ slots of op to the p-generic functions of N units
 // for Fp2 = Fp[i]/(i^2 + u) with xi = xi_a + i; false if (N, u, xi_a) is not

@@ -729,6 +729,56 @@ class SquareRoot {
 	mpz_class q; // p - 1 = 2^r q
 	mpz_class s; // s = g^q
 	mpz_class q_add_1_div_2;
+	mpz_class q_sub_1_div_2; // (q - 1) / 2. (p - 3) / 4 if r = 1
+	/*
+		the fixed sliding window for x^((p-3)/4) if r = 1
+		(p-3)/4 = (...((v[0] << n[1]) + v[1]) << n[2]) + ... + v[planSize_-1]) << planTail_
+		where v[i] is odd and v[i] < 2^planW_
+	*/
+	static const size_t maxPlanSize_ = MCL_FP_BIT / 4 + 2;
+	uint8_t planN_[maxPlanSize_];
+	uint8_t planV_[maxPlanSize_];
+	size_t planSize_; // 0 if not available
+	size_t planTail_;
+	size_t planW_;
+	void initPlan()
+	{
+		planSize_ = 0;
+		planTail_ = 0;
+		planW_ = 0;
+		if (r != 1) return;
+		const mpz_class& e = q_sub_1_div_2;
+		const size_t bitSize = gmp::getBitSize(e);
+		if (e <= 0 || bitSize > MCL_FP_BIT) return;
+		const size_t w = bitSize <= 56 ? 3 : bitSize <= 175 ? 4 : 5;
+		size_t n = 0;
+		size_t zeroNum = 0;
+		size_t i = bitSize;
+		while (i > 0) {
+			if (!gmp::testBit(e, i - 1)) {
+				zeroNum++;
+				i--;
+				continue;
+			}
+			// [i-1, j] is the window where j is the lowest position of 1
+			size_t j = i >= w ? i - w : 0;
+			while (!gmp::testBit(e, j)) j++;
+			uint32_t v = 0;
+			for (size_t k = i; k > j; k--) {
+				v = (v << 1) | (gmp::testBit(e, k - 1) ? 1 : 0);
+			}
+			const size_t sqrNum = zeroNum + (i - j);
+			if (n == maxPlanSize_ || sqrNum > 255) return;
+			planN_[n] = uint8_t(sqrNum);
+			planV_[n] = uint8_t(v);
+			n++;
+			zeroNum = 0;
+			i = j;
+		}
+		planTail_ = zeroNum;
+		planW_ = w;
+		planSize_ = n;
+	}
 	struct Tbl {
 		const char *p;
 		const char *g;
@@ -790,6 +840,8 @@ class SquareRoot {
 			if (!b) continue;
 			mcl::gmp::setStr(&b, q_add_1_div_2, tbl[i].q_add_1_div_2, 16);
 			if (!b) continue;
+			q_sub_1_div_2 = q_add_1_div_2 - 1;
+			initPlan();
 			isPrecomputed_ = true;
 			return true;
 		}
@@ -808,7 +860,14 @@ class SquareRoot {
 		}
 		if (r == 1) {
 			// (p + 1) / 4 = (q + 1) / 2
-			Fp::pow(x, a, q_add_1_div_2);
+			if (planSize_ == 0) {
+				Fp::pow(x, a, q_add_1_div_2);
+			} else {
+				// a^((p+1)/4) = a a^((p-3)/4)
+				Fp t;
+				powRecipSqrt(t, a);
+				Fp::mul(x, t, a);
+			}
 			return true;
 		}
 		Fp c, d;
@@ -853,6 +912,44 @@ class SquareRoot {
 public:
 	SquareRoot() { clear(); }
 	bool isPrecomputed() const { return isPrecomputed_; }
+	/*
+		return true if p = 3 mod 4
+		then powRecipSqrt is available
+	*/
+	bool is3mod4() const { return r == 1; }
+	/*
+		x = a^((p-3)/4) for p = 3 mod 4
+		If a is a nonzero square, then a x = a^((p+1)/4) is the square root of a
+		(the same value as get()) and x = 1/(a x).
+		Otherwise (a x)^2 = -a.
+	*/
+	template<class Fp>
+	void powRecipSqrt(Fp& x, const Fp& a) const
+	{
+		assert(r == 1);
+		if (planSize_ == 0) {
+			Fp::pow(x, a, q_sub_1_div_2);
+			return;
+		}
+		// the exponent is fixed, so use the precomputed windows
+		Fp tbl[16]; // tbl[i] = a^(2i+1)
+		const size_t tblSize = size_t(1) << (planW_ - 1);
+		tbl[0] = a;
+		if (tblSize > 1) {
+			Fp a2;
+			Fp::sqr(a2, a);
+			for (size_t i = 1; i < tblSize; i++) {
+				Fp::mul(tbl[i], tbl[i - 1], a2);
+			}
+		}
+		Fp t = tbl[planV_[0] / 2];
+		for (size_t i = 1; i < planSize_; i++) {
+			if (planN_[i]) Fp::sqrLoop(t, t, planN_[i]);
+			t *= tbl[planV_[i] / 2];
+		}
+		if (planTail_) Fp::sqrLoop(t, t, planTail_);
+		x = t;
+	}
 	void clear()
 	{
 		isPrecomputed_ = false;
@@ -863,6 +960,10 @@ public:
 		q = 0;
 		s = 0;
 		q_add_1_div_2 = 0;
+		q_sub_1_div_2 = 0;
+		planSize_ = 0;
+		planTail_ = 0;
+		planW_ = 0;
 	}
 #if !defined(CYBOZU_DONT_USE_STRING) && !defined(CYBOZU_DONT_USE_EXCEPTION)
 	void dump() const
@@ -902,6 +1003,8 @@ public:
 		}
 		gmp::powMod(s, g, q, p);
 		q_add_1_div_2 = (q + 1) / 2;
+		q_sub_1_div_2 = q_add_1_div_2 - 1;
+		initPlan();
 		*pb = true;
 	}
 	template<class T>
