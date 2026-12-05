@@ -225,6 +225,22 @@ def emit_fp_sub_raw(unit, x, y, isFullBit):
   return v, c
 
 
+# returns (t + pq) >> unit for a Montgomery reduction step: pq = p q with
+# q = -t / p mod 2^unit, so the bottom unit of t + pq is 0 and its carry is
+# (bottom unit of t) != 0. The bottom unit of pq is replaced by 2^unit - 1,
+# which gives the same carry without q p[0]; then the multiplication is not
+# on the dependency chain t -> q -> p q -> the next t.
+def emit_montAddShr(t, pq, unit):
+  if False:
+    # the original form: add t and pq as they are
+    # slightly faster on x64 (but this code is only used without Xbyak or on old CPUs)
+    return lshr(add(t, pq), unit)
+  else:
+    # faster on aarch64: mul + cmn -> cmp t0, #1
+    pq = or_(pq, Imm((1 << unit) - 1, pq.bit))
+    return lshr(add(t, pq), unit)
+
+
 # emit pz[N] = px[N] * py[N] R^-1 mod p (fused Montgomery multiplication)
 # into the current function. rp = -p^-1 mod 2^unit is an i{unit} value or a
 # Python int. mulPv(px, y) returns i{N*unit+unit} = px[0..N] * y.
@@ -250,8 +266,7 @@ def emit_mont(unit, N, pz, px, py, pp, rp, mulPv, isFullBit, reduce=True):
       q = mul(at, rp)
       pq = call(mulPv, pp, q)
       pq = zext(pq, bu2)
-      t = add(a, pq)
-      s = lshr(t, unit)
+      s = emit_montAddShr(a, pq, unit)
     s = trunc(s, bu)
     p = zext(loadN(pp, N), bu)
     vc = sub(s, p)
@@ -265,8 +280,7 @@ def emit_mont(unit, N, pz, px, py, pp, rp, mulPv, isFullBit, reduce=True):
     c0 = trunc(xy, unit)
     q = mul(c0, rp)
     pq = call(mulPv, pp, q)
-    t = add(xy, pq)
-    t = lshr(t, unit)
+    t = emit_montAddShr(xy, pq, unit)
     for i in range(1, N):
       y = load(getelementptr(py, i))
       xy = call(mulPv, px, y)
@@ -274,8 +288,7 @@ def emit_mont(unit, N, pz, px, py, pp, rp, mulPv, isFullBit, reduce=True):
       c0 = trunc(t, unit)
       q = mul(c0, rp)
       pq = call(mulPv, pp, q)
-      t = add(t, pq)
-      t = lshr(t, unit)
+      t = emit_montAddShr(t, pq, unit)
     t = trunc(t, bit)
     if not reduce:
       storeN(t, pz)
@@ -311,8 +324,7 @@ def emit_montRed(unit, N, lo, getHi, pp, p, rp, mulPv, isFullBit):
     t = pack([t, nxt])
     t = zext(t, bu2)
     pq = zext(pq, bu2)
-    t = add(t, pq)
-    t = lshr(t, unit)
+    t = emit_montAddShr(t, pq, unit)
     t = trunc(t, bu)
     H, t = split(t, bit)
   if isFullBit:
