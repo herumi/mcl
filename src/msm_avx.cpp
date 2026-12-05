@@ -1,10 +1,6 @@
 /**
 	@file
 	@brief multi scalar multiplication with AVX-512 IFMA or AVX-IFMA
-	the kernel is in msm_avx_impl.hpp, included twice : for G1 (mcl::msm) and for GG (Grumpkin / Grumpkin382, mcl::msm_gg, only if MCL_USE_GRUMPKIN != 0)
-	MCL_MSM_IFMA=1 : the 256-bit version by AVX2 + AVX-IFMA (src/avx_ifma.hpp, 4 lanes) in mcl::msm_ifma (and mcl::msm_ifma_gg)
-	instead of the AVX-512 IFMA version (src/avx512.hpp, 8 lanes) in mcl::msm (and mcl::msm_gg).
-	This file is compiled twice (with and without MCL_MSM_IFMA=1) and the two kernels are selected by the CPU at runtime.
 	@author MITSUNARI Shigeo(@herumi)
 	@license modified new BSD license
 	http://opensource.org/licenses/BSD-3-Clause
@@ -12,14 +8,33 @@
 #define MCL_DLL_EXPORT
 #include <mcl/bn.hpp>
 #include <stdint.h>
-// the AVX-512 code generation is enabled only for the functions defined in the regions of MCL_MSM_AVX512_BEGIN / END
-// (not for the whole translation unit by -mavx512f) : an inline or template function instantiated in this file (the std and mcl headers)
-// is a COMDAT shared with the other objects, and the linker may pick this file's instance for the whole program,
-// then the program crashes on a CPU without AVX-512 before the CPU check (e.g. std::map of cybozu::Option, FpT::save, mcl::local::invVecWork).
-// (evex512 is not written in the target string : clang 18-21 enable it implicitly and clang 22 removed the feature name and ignores the whole attribute with it)
+/*
+	the kernel is in msm_avx_impl.hpp, included twice: for G1 (mcl::msm) and for GG (Grumpkin / Grumpkin382, mcl::msm_gg, only if MCL_USE_GRUMPKIN != 0)
+	MCL_MSM_IFMA=1: the 256-bit version by AVX2 + AVX-IFMA (src/avx_ifma.hpp, 4 lanes) in mcl::msm_ifma (and mcl::msm_ifma_gg)
+	instead of the AVX-512 IFMA version (src/avx512.hpp, 8 lanes) in mcl::msm (and mcl::msm_gg).
+	This file is compiled twice (with and without MCL_MSM_IFMA=1) and the two kernels are selected by the CPU at runtime.
+*/
+
 #ifndef MCL_MSM_IFMA
 	#define MCL_MSM_IFMA 0
 #endif
+/*
+	AVX-IFMA: gcc 13, clang 16, VS2022 17.7 (_MSC_VER 1937).
+	MCL_MSM_IFMA=1 is changed to 2 (only a stub) for an older compiler.
+*/
+#if MCL_MSM_IFMA == 1
+	#if defined(_MSC_VER) && _MSC_VER < 1937
+		#undef MCL_MSM_IFMA
+	#elif defined(__clang__) && __clang_major__ < 16
+		#undef MCL_MSM_IFMA
+	#elif !defined(__clang__) && defined(__GNUC__) && __GNUC__ < 13
+		#undef MCL_MSM_IFMA
+	#endif
+	#ifndef MCL_MSM_IFMA
+		#define MCL_MSM_IFMA 2
+	#endif
+#endif
+
 #if MCL_MSM_IFMA == 1
 	// the namespaces of the kernels of G1 and GG
 	#define MCL_MSM_NS_G1 msm_ifma
@@ -28,6 +43,8 @@
 	#define MCL_MSM_NS_G1 msm
 	#define MCL_MSM_NS_GG msm_gg
 #endif
+
+// the AVX-512 code generation is enabled only for the functions defined in the regions of MCL_MSM_AVX512_BEGIN / END
 #if MCL_MSM_IFMA == 1 && defined(__clang__)
 	#define MCL_MSM_AVX512_BEGIN _Pragma("clang attribute push(__attribute__((target(\"avx2,avxifma\"))), apply_to = function)")
 	#define MCL_MSM_AVX512_END _Pragma("clang attribute pop")
@@ -44,30 +61,8 @@
 	#define MCL_MSM_AVX512_BEGIN
 	#define MCL_MSM_AVX512_END
 #endif
-/*
-	AVX-IFMA (VEX) needs gcc 13 / clang 16 or later. With an older compiler the 256-bit version is a stub
-	(initMsm returns false) so that the library can be built.
-	The lower bound of the version of cl is a guess (cl 19.51 is the only one tested).
-*/
-#if MCL_MSM_IFMA == 1
-	#if defined(__clang__)
-		#if __clang_major__ >= 16
-			#define MCL_MSM_IFMA_SUPPORTED 1
-		#endif
-	#elif defined(__GNUC__)
-		#if __GNUC__ >= 13
-			#define MCL_MSM_IFMA_SUPPORTED 1
-		#endif
-	#elif defined(_MSC_VER)
-		#if _MSC_VER >= 1940
-			#define MCL_MSM_IFMA_SUPPORTED 1
-		#endif
-	#endif
-	#ifndef MCL_MSM_IFMA_SUPPORTED
-		#define MCL_MSM_IFMA_SUPPORTED 0
-	#endif
-#endif
-#if MCL_MSM_IFMA == 1 && MCL_MSM_IFMA_SUPPORTED == 0
+#if MCL_MSM_IFMA == 2
+// a stub for an older compiler so that the library can be built (initMsm returns false)
 
 namespace mcl { namespace msm_ifma {
 
@@ -94,7 +89,7 @@ int main()
 }
 #endif
 
-#else // MCL_MSM_IFMA == 1 && MCL_MSM_IFMA_SUPPORTED == 0
+#else // MCL_MSM_IFMA == 2
 
 MCL_MSM_AVX512_BEGIN
 #if MCL_MSM_IFMA == 1
@@ -1563,4 +1558,4 @@ int main(int argc, char *argv[])
 }
 #endif
 
-#endif // MCL_MSM_IFMA == 1 && MCL_MSM_IFMA_SUPPORTED == 0
+#endif // MCL_MSM_IFMA == 2
