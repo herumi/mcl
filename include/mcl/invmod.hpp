@@ -28,12 +28,21 @@ struct Quad {
 
 /*
 	modL divsteps on the low bits (f, g) as a matrix t (cf. secp256k1_modinv64_divsteps_62_var).
-	Each inner iteration cancels the low min(limit, 8) bits of g by adding
-	w f (w = g (-f^-1 mod 256) mod 2^limit), so it takes fewer iterations than
-	the 4-bit table version.
+	MCL_INVMOD_USE_TABLE = 0 (default): one divstep per inner iteration (g += f).
+	MCL_INVMOD_USE_TABLE = 1: each inner iteration cancels the low min(limit, 8) bits
+	of g by adding w f (w = g (-f^-1 mod 256) mod 2^limit).
+	Both give the same t and eta. The table version takes fewer iterations, but
+	the table lookup and two multiplications are on the loop-carried dependency
+	chain and limit is 2 or 3 in most cases (eta is small just after a swap),
+	so the simple version is faster on M4 (Fr::inv 826 -> 655 nsec, Fp::inv of
+	BLS12-381 1289 -> 1037 nsec). test/invmod_test.cpp shows the time of both.
 */
+#ifndef MCL_INVMOD_USE_TABLE
+	#define MCL_INVMOD_USE_TABLE 0
+#endif
 static inline Sint divsteps_n_matrix(Quad& t, Sint eta, Unit f, Unit g)
 {
+#if MCL_INVMOD_USE_TABLE == 1
 	// negInv256[(f & 255) >> 1] = -f^-1 mod 256 for odd f
 	static const uint8_t negInv256[128] = {
 		255, 85, 51, 73, 199, 93, 59, 17, 15, 229, 195, 89, 215, 237, 203, 33,
@@ -45,6 +54,7 @@ static inline Sint divsteps_n_matrix(Quad& t, Sint eta, Unit f, Unit g)
 		191, 21, 243, 9, 135, 29, 251, 209, 207, 165, 131, 25, 151, 173, 139, 225,
 		223, 53, 19, 41, 167, 61, 27, 241, 239, 197, 163, 57, 183, 205, 171, 1,
 	};
+#endif
 	Unit u = 1, v = 0, q = 0, r = 1;
 	int i = modL;
 	for (;;) {
@@ -68,12 +78,19 @@ static inline Sint divsteps_n_matrix(Quad& t, Sint eta, Unit f, Unit g)
 			q = -u0;
 			r = -v0;
 		}
+#if MCL_INVMOD_USE_TABLE == 1
 		// 1 <= limit <= modL ; the mask is the low min(limit, 8) bits
 		int limit = mcl::fp::min_<Sint>(eta + 1, i);
 		Unit w = (g * negInv256[(f & 255) >> 1]) & ((Unit(-1) >> (UnitBitSize - limit)) & 255);
 		g += w * f;
 		q += w * u;
 		r += w * v;
+#else
+		// f and g are odd, so g + f is even (eta >= 0 and i >= 1 here)
+		g += f;
+		q += u;
+		r += v;
+#endif
 	}
 	t.u = u;
 	t.v = v;
