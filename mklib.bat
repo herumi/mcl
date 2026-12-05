@@ -49,6 +49,8 @@ if "%USE_DLL%"=="1" (
   echo make static library LIB
   set LOCAL_DEF=/DMCL_DONT_EXPORT
 )
+rem src\msm.hpp sets MCL_MSM=1 by default only if MCL_FR_BIT=256, so enable the MSM kernel of -grumpkin382 (MCL_FR_BIT=384) here as Makefile does
+if "%MCL_USE_GRUMPKIN%"=="2" set LOCAL_DEF=%LOCAL_DEF% /DMCL_MSM=1
 
 set OBJ=%OBJ_DIR%\fp.obj %OBJ_DIR%\msm_avx.obj %OBJ_DIR%\msm_ifma.obj %OBJ_DIR%\bint-x64-win.obj
 if not "%USE_CLANG%"=="0" (
