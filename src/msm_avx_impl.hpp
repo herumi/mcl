@@ -25,10 +25,10 @@
 /*
 	MCL_MSM_LAZY=1 : addPairsAffM uses the subtraction without the reduction (vsubLazy : x - y + 2p, one carry chain)
 	for the values which are only the inputs of mul, and p - y (one chain) for the negation.
-	the default is 1 only for the AVX-IFMA version (the AVX-512 version is not measured yet)
+	the default is 1 (G1::mulVec is 2 to 4% faster on the AVX-512 version and 3 to 8% on the AVX-IFMA version)
 */
 #ifndef MCL_MSM_LAZY
-	#define MCL_MSM_LAZY MCL_MSM_IFMA
+	#define MCL_MSM_LAZY 1
 #endif
 
 namespace mcl { namespace MCL_MSM_NS {
