@@ -39,14 +39,8 @@ static uint32_t detectCpuType()
 	if (cpu.has(Cpu::tAVX512_IFMA)) {
 		type |= tAVX512_IFMA;
 	}
-	if (cpu.has(Cpu::tAVX2)) {
-		// AVX-IFMA : cpuid(eax = 7, ecx = 1).eax bit 23 (the vendored xbyak_util.h does not have tAVX_IFMA)
-		uint32_t data[4] = {};
-		Cpu::getCpuidEx(7, 0, data);
-		if (data[0] >= 1) { // the max sub-leaf
-			Cpu::getCpuidEx(7, 1, data);
-			if (data[0] & (1u << 23)) type |= tAVX_IFMA;
-		}
+	if (cpu.has(Cpu::tAVX2 | Cpu::tAVX_IFMA)) {
+		type |= tAVX_IFMA;
 	}
 	const char *env = 0;
 	const char *key = "MCL_CPU";
