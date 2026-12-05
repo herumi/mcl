@@ -28,17 +28,24 @@ struct Quad {
 
 /*
 	modL divsteps on the low bits (f, g) as a matrix t (cf. secp256k1_modinv64_divsteps_62_var).
-	MCL_INVMOD_USE_TABLE = 0 (default): one divstep per inner iteration (g += f).
+	MCL_INVMOD_USE_TABLE = 0: one divstep per inner iteration (g += f).
 	MCL_INVMOD_USE_TABLE = 1: each inner iteration cancels the low min(limit, 8) bits
 	of g by adding w f (w = g (-f^-1 mod 256) mod 2^limit).
+	The default is 1 on x64 and 0 otherwise.
 	Both give the same t and eta. The table version takes fewer iterations, but
 	the table lookup and two multiplications are on the loop-carried dependency
 	chain and limit is 2 or 3 in most cases (eta is small just after a swap),
 	so the simple version is faster on M4 (Fr::inv 826 -> 655 nsec, Fp::inv of
-	BLS12-381 1289 -> 1037 nsec). test/invmod_test.cpp shows the time of both.
+	BLS12-381 1289 -> 1037 nsec). On x64 (Xeon w9-3495X) the simple version is
+	slower for random inputs (Fr::inv 1044 -> 1350 nsec, Fp::inv of BLS12-381
+	1630 -> 2136 nsec).
 */
 #ifndef MCL_INVMOD_USE_TABLE
-	#define MCL_INVMOD_USE_TABLE 0
+	#if defined(__x86_64__) || defined(_M_X64)
+		#define MCL_INVMOD_USE_TABLE 1
+	#else
+		#define MCL_INVMOD_USE_TABLE 0
+	#endif
 #endif
 static inline Sint divsteps_n_matrix(Quad& t, Sint eta, Unit f, Unit g)
 {
