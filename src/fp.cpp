@@ -39,6 +39,15 @@ static uint32_t detectCpuType()
 	if (cpu.has(Cpu::tAVX512_IFMA)) {
 		type |= tAVX512_IFMA;
 	}
+	if (cpu.has(Cpu::tAVX2)) {
+		// AVX-IFMA : cpuid(eax = 7, ecx = 1).eax bit 23 (the vendored xbyak_util.h does not have tAVX_IFMA)
+		uint32_t data[4] = {};
+		Cpu::getCpuidEx(7, 0, data);
+		if (data[0] >= 1) { // the max sub-leaf
+			Cpu::getCpuidEx(7, 1, data);
+			if (data[0] & (1u << 23)) type |= tAVX_IFMA;
+		}
+	}
 	const char *env = 0;
 	const char *key = "MCL_CPU";
 #ifdef _WIN32
@@ -56,6 +65,8 @@ static uint32_t detectCpuType()
 		if (strcmp(env, "noadx") == 0) {
 			type = 0;
 		} else if (strcmp(env, "noifma") == 0) {
+			type &= ~(tAVX512_IFMA | tAVX_IFMA);
+		} else if (strcmp(env, "no512ifma") == 0) {
 			type &= ~tAVX512_IFMA;
 		} else if (strcmp(env, "adx") == 0) {
 			type |= tAVX_BMI2_ADX;
@@ -752,6 +763,8 @@ void initG1onlyGLV(int curveType)
 #if MCL_MSM == 1
 	if (bint::getCpuType() & bint::tAVX512_IFMA) {
 		mcl::msm::initMsm(curveType, GLV1::splitRaw); // false if the curve is not in src/msm_avx_para.h
+	} else if (bint::getCpuType() & bint::tAVX_IFMA) {
+		mcl::msm_ifma::initMsm(curveType, GLV1::splitRaw);
 	}
 #endif
 }
@@ -802,6 +815,8 @@ void initGrumpkin(bool *pb, int mode)
 #if MCL_MSM == 1
 	if (bint::getCpuType() & bint::tAVX512_IFMA) {
 		mcl::msm::initMsmGG(MCL_FIXED_GG_TYPE, GLVGG::splitRaw); // the second kernel of msm_avx.cpp (GG::setMsmKernel, GG::setMulEachOpti)
+	} else if (bint::getCpuType() & bint::tAVX_IFMA) {
+		mcl::msm_ifma::initMsmGG(MCL_FIXED_GG_TYPE, GLVGG::splitRaw);
 	}
 #endif
 }

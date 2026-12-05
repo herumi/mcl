@@ -46,11 +46,12 @@ namespace mcl { namespace bint {
 // CPU features detected at runtime (bitwise OR of CpuType); see getCpuType()
 enum CpuType {
 	tAVX_BMI2_ADX = 1 << 0, // AVX + BMI2 (mulx) + ADX (adcx/adox): the fast x64 asm, the JIT / the static code, mclb_modp*_x64
-	tAVX512_IFMA = 1 << 1   // AVX-512 IFMA: the MSM of src/msm_avx.cpp
+	tAVX512_IFMA = 1 << 1,  // AVX-512 IFMA: the MSM of src/msm_avx.cpp
+	tAVX_IFMA = 1 << 2      // AVX2 + AVX-IFMA (256-bit): the MSM of src/msm_avx.cpp with MCL_MSM_IFMA=1 (used if tAVX512_IFMA is not set)
 };
 /*
 	lazily detected CPU type (the first call runs cpuid and enables the fast x64 asm);
-	the environment variable MCL_CPU=noadx|noifma|adx overrides the detection (noadx: all the portable paths)
+	the environment variable MCL_CPU=noadx|noifma|no512ifma|adx overrides the detection (noadx: all the portable paths, noifma: no SIMD MSM, no512ifma: the 256-bit MSM if AVX-IFMA is available)
 */
 MCL_CXX_API uint32_t getCpuType();
 

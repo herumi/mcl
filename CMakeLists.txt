@@ -434,6 +434,17 @@ if(CMAKE_SYSTEM_PROCESSOR STREQUAL "AMD64") # Win64
 		SOURCES ${MSM_OBJ})
 	mcl_add_object(gen_msm_avx.obj ${MSM_OBJ})
 
+	# the 256-bit version (AVX2 + AVX-IFMA, mcl::msm_ifma) of the same source
+	set(MSM_IFMA_OBJ "${CMAKE_CURRENT_BINARY_DIR}/msm_ifma.obj")
+
+	add_custom_command(OUTPUT ${MSM_IFMA_OBJ}
+		COMMAND ${CMAKE_CXX_COMPILER} /c /Fo:${MSM_IFMA_OBJ} ${CMAKE_CURRENT_SOURCE_DIR}/src/msm_avx.cpp /DMCL_MSM_IFMA=1 -I ${CMAKE_CURRENT_SOURCE_DIR}/include /O2 /Oy /Gm- /EHsc ${MCL_MSVC_RUNTIME_FLAG} /GS- /DCYBOZU_DONT_USE_STRING /DCYBOZU_DONT_USE_EXCEPTION  /DNDEBUG /DMCL_NO_AUTOLINK /DMCLBN_NO_AUTOLINK /DNOMINMAX /DMCL_FP_BIT=${MCL_FP_BIT} /DMCL_FR_BIT=${MCL_FR_BIT} /DMCL_USE_GRUMPKIN=${MCL_USE_GRUMPKIN_FLAG}
+		DEPENDS ${CMAKE_CURRENT_SOURCE_DIR}/src/msm_avx.cpp ${CMAKE_CURRENT_SOURCE_DIR}/src/msm_avx_impl.hpp ${CMAKE_CURRENT_SOURCE_DIR}/src/msm_avx_para.h ${CMAKE_CURRENT_SOURCE_DIR}/src/avx_ifma.hpp
+		WORKING_DIRECTORY ${CMAKE_CURRENT_BINARY_DIR})
+	add_custom_target(gen_msm_ifma.obj
+		SOURCES ${MSM_IFMA_OBJ})
+	mcl_add_object(gen_msm_ifma.obj ${MSM_IFMA_OBJ})
+
 elseif(MCL_WIN_ARM64)
 	# ARM64 doesn't use AVX instructions, so skip MSM optimization
 	message(STATUS "Skipping MSM AVX optimization for ARM64")
@@ -448,6 +459,18 @@ elseif(CMAKE_SYSTEM_PROCESSOR STREQUAL "x86_64" AND NOT APPLE)
 	add_custom_target(gen_msm_avx.o
 		SOURCES ${MSM_OBJ})
 	mcl_add_object(gen_msm_avx.o ${MSM_OBJ})
+	# the 256-bit version (AVX2 + AVX-IFMA, mcl::msm_ifma) of the same source
+	set(MSM_IFMA_OBJ "${CMAKE_CURRENT_BINARY_DIR}/msm_ifma.o")
+
+	add_custom_command(OUTPUT ${MSM_IFMA_OBJ}
+		COMMAND ${_cxx_cmd} -c -o ${MSM_IFMA_OBJ} ${CMAKE_CURRENT_SOURCE_DIR}/src/msm_avx.cpp -DMCL_MSM_IFMA=1 ${MCL_COMPILE_OPTIONS} -I ${CMAKE_CURRENT_SOURCE_DIR}/include -std=c++11 -fno-rtti -DCYBOZU_DONT_USE_STRING -DCYBOZU_DONT_USE_EXCEPTION -DNDEBUG -DMCL_FP_BIT=${MCL_FP_BIT} -DMCL_FR_BIT=${MCL_FR_BIT} -DMCL_USE_GRUMPKIN=${MCL_USE_GRUMPKIN_FLAG}
+		DEPENDS ${CMAKE_CURRENT_SOURCE_DIR}/src/msm_avx.cpp ${CMAKE_CURRENT_SOURCE_DIR}/src/msm_avx_impl.hpp ${CMAKE_CURRENT_SOURCE_DIR}/src/msm_avx_para.h ${CMAKE_CURRENT_SOURCE_DIR}/src/avx_ifma.hpp
+		WORKING_DIRECTORY ${CMAKE_CURRENT_BINARY_DIR})
+	# the target name must differ from the output file name for Ninja
+	add_custom_target(gen_msm_ifma.o
+		SOURCES ${MSM_IFMA_OBJ})
+	mcl_add_object(gen_msm_ifma.o ${MSM_IFMA_OBJ})
+
 endif()
 
 if(MCL_USE_GMP OR (MCL_BUILD_TESTING AND MCL_TEST_WITH_GMP))
