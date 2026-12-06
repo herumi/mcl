@@ -731,6 +731,7 @@ G1::mulEach(G1 *xVec, const Fr *yVec, size_t n);
 
 - xVec[i] *= yVec[i]
 - `G1::mulVec` and `G1::mulEach` for BLS12-381 use AVX-512 IFMA if possible
+- `G2::mulVec` uses the AVX-512 IFMA kernel if `G1::mulVec` uses it, except for the curves whose G2 is not supported by the kernel (a != 0 or i^2 != -1 such as BLS12-377)
 
 ## hash-to-curve function
 ### Set hash of `buf[0..bufSize-1]` to `x`

@@ -82,6 +82,8 @@ struct RtPara {
 	uint64_t rw[N*M];
 	uint64_t b3[N*M];
 	uint64_t p2lazy[N*M]; // 2p for vsubLazy : each limb has an extra 2^W lent from the upper limb
+	uint64_t zero2[2*N*M]; // 0 of Fp2M
+	uint64_t one2[2*N*M]; // 1 of Fp2M (R, 0)
 	uint64_t zeroJacobi[3*N*M]; // (0, 0, 0)
 	uint64_t zeroProj[3*N*M]; // (0, 1, 0)
 	uint64_t zeroA[N*M*vN];
@@ -1245,6 +1247,332 @@ void addToBucketAffM(void *_tbl, const void *_base, uint32_t i)
 }
 
 // set y = 1 if isProj
+#ifdef MCL_MSM_G2
+/*
+	the SIMD kernel of the batch affine addition of G2::mulVec (ec::MsmKernel): the Fp2 version of AffM / addPairsAffM.
+	Fp2 = Fp[i] / (i^2 + 1). Fp2M has M elements of Fp2 (a + b i) as two FpM.
+	AffM2: x.a, x.b, y.a, y.b are N limbs of W bits each in the Montgomery form of FpM. The zero point is y = 0
+	(a point of order 2 outside G2 is treated as the zero point as AffM).
+	cost: 5 Fp2 mul + 1 Fp2 sqr (= 17 FpM mul) + 1 inv/(M MCL_MSM_KERNEL_SUB2) per M pairs (+ the transposes)
+*/
+typedef MCL_MSM_G2 G2;
+
+struct Fp2M {
+	FpM a, b;
+	static const Fp2M& zero() { return *(const Fp2M*)g_rt.zero2; }
+	static const Fp2M& one() { return *(const Fp2M*)g_rt.one2; }
+	static void add(Fp2M& z, const Fp2M& x, const Fp2M& y)
+	{
+		FpM::add(z.a, x.a, y.a);
+		FpM::add(z.b, x.b, y.b);
+	}
+	static void sub(Fp2M& z, const Fp2M& x, const Fp2M& y)
+	{
+		FpM::sub(z.a, x.a, y.a);
+		FpM::sub(z.b, x.b, y.b);
+	}
+	static void neg(Fp2M& z, const Fp2M& x)
+	{
+		FpM::neg(z.a, x.a);
+		FpM::neg(z.b, x.b);
+	}
+	static void mul2(Fp2M& z, const Fp2M& x)
+	{
+		FpM::mul2(z.a, x.a);
+		FpM::mul2(z.b, x.b);
+	}
+	// x and y are reduced (the sums of the Karatsuba method are less than 2p, see vsubLazy for the bound of the input of mul)
+	static void mul(Fp2M& z, const Fp2M& x, const Fp2M& y)
+	{
+		FpM s, t, t0, t1;
+		vaddPre(s.v, x.a.v, x.b.v);
+		vaddPre(t.v, y.a.v, y.b.v);
+		FpM::mul(t0, x.a, y.a);
+		FpM::mul(t1, x.b, y.b);
+		FpM::mul(s, s, t);
+		FpM::sub(z.a, t0, t1);
+		FpM::add(t0, t0, t1);
+		FpM::sub(z.b, s, t0);
+	}
+	// (a + b i)^2 = (a + b)(a - b) + 2 a b i
+	static void sqr(Fp2M& z, const Fp2M& x)
+	{
+		FpM s, t, u;
+		vaddPre(s.v, x.a.v, x.b.v); // < 2p
+		FpM::subLazy(t, x.a, x.b); // < 3p
+		vaddPre(u.v, x.a.v, x.a.v); // < 2p
+		FpM::mul(z.b, u, x.b);
+		FpM::mul(z.a, s, t);
+	}
+	// 1 / (a + b i) = (a - b i) / (a^2 + b^2), x != 0
+	static void inv(Fp2M& z, const Fp2M& x)
+	{
+		FpM t0, t1;
+		FpM::sqr(t0, x.a);
+		FpM::sqr(t1, x.b);
+		FpM::add(t0, t0, t1);
+		FpM::inv(t0, t0);
+		FpM::mul(z.a, x.a, t0);
+		FpM::mul(t1, x.b, t0);
+		FpM::neg(z.b, t1);
+	}
+	Fp2M& operator*=(const Fp2M& rhs)
+	{
+		mul(*this, *this, rhs);
+		return *this;
+	}
+	Vmask isZero() const { return kandb(a.isZero(), b.isZero()); }
+	Vmask isEqualAll(const Fp2M& rhs) const { return kandb(a.isEqualAll(rhs.a), b.isEqualAll(rhs.b)); }
+	Vmask isOne() const { return isEqualAll(one()); }
+	static Fp2M select(const Vmask& c, const Fp2M& x, const Fp2M& y)
+	{
+		Fp2M z;
+		z.a = FpM::select(c, x.a, y.a);
+		z.b = FpM::select(c, x.b, y.b);
+		return z;
+	}
+};
+
+struct AffM2 {
+	Unit xa[N];
+	Unit xb[N];
+	Unit ya[N];
+	Unit yb[N];
+};
+
+#ifndef MCL_MSM_KERNEL_SUB2
+	// the number of groups (M pairs each) sharing one FpM::inv of the G2 kernel
+	#define MCL_MSM_KERNEL_SUB2 128
+#endif
+
+// the work area of addPairsAffM2
+struct AffM2Work {
+	static const size_t SUB = MCL_MSM_KERNEL_SUB2;
+	Fp2M d[SUB]; // the denominator of lambda, then its inverse
+	Fp2M num[SUB]; // the numerator of lambda
+	Fp2M ax[SUB]; // A.x (the x of the output if the lane is skipped)
+	Fp2M ay[SUB]; // A.y (the y of the output if the lane is skipped, 0 if the output is zero)
+	Fp2M bx[SUB]; // B.x
+	Fp2M prod[SUB]; // the work of the Montgomery trick
+	uint8_t skip[SUB]; // the lanes whose output is (ax, ay)
+};
+
+static CYBOZU_ALIGN(64) const AffM2 g_zeroAffM2 = { { 0 }, { 0 }, { 0 }, { 0 } };
+
+inline const AffM2* getAffM2(const AffM2 *base, uint32_t i)
+{
+	return i == mcl::ec::local::msmNone ? &g_zeroAffM2 : base + (i & mcl::ec::local::msmIdxMask);
+}
+
+inline void prefetchAffM2(const AffM2 *p)
+{
+	for (size_t i = 0; i < sizeof(AffM2); i += 64) prefetchT0((const char*)p + i);
+}
+
+// (x, y) = the M points base[idx[j]] transposed to Fp2M
+inline void loadAffM2(Fp2M& x, Fp2M& y, const AffM2 *base, const uint32_t idx[M])
+{
+	const Unit *p[4][M];
+	for (size_t j = 0; j < M; j++) {
+		const AffM2 *P = getAffM2(base, idx[j]);
+		p[0][j] = P->xa;
+		p[1][j] = P->xb;
+		p[2][j] = P->ya;
+		p[3][j] = P->yb;
+	}
+	loadTrans(x.a.v, p[0]);
+	loadTrans(x.b.v, p[1]);
+	loadTrans(y.a.v, p[2]);
+	loadTrans(y.b.v, p[3]);
+}
+
+// R[j] = (x, y) of the lane j for j in [0, m) (m <= M)
+inline void storeAffM2(AffM2 *R, const Fp2M& x, const Fp2M& y, size_t m)
+{
+	Unit *p[4][M] = {};
+	for (size_t j = 0; j < m; j++) {
+		p[0][j] = R[j].xa;
+		p[1][j] = R[j].xb;
+		p[2][j] = R[j].ya;
+		p[3][j] = R[j].yb;
+	}
+	storeTrans(p[0], x.a.v, m);
+	storeTrans(p[1], x.b.v, m);
+	storeTrans(p[2], y.a.v, m);
+	storeTrans(p[3], y.b.v, m);
+}
+
+// dst[i] = xVec[i] (G2, affine or zero) for i in [0, n)
+void cvtBaseAffM2(void *dst, const void *xVec, size_t n)
+{
+	AffM2 *d = (AffM2*)dst;
+	const G2 *x = (const G2*)xVec;
+	const Vec& idx = PickUp<unitN*6>::get();
+	for (size_t i = 0; i < n; i += M) {
+		const size_t m = (n - i < M) ? n - i : M;
+		G2 tmp[M];
+		const G2 *src = x + i;
+		if (m < M) {
+			for (size_t j = 0; j < M; j++) {
+				if (j < m) tmp[j] = src[j]; else tmp[j].clear();
+			}
+			src = tmp;
+		}
+		const Unit *p = (const Unit*)src;
+		Fp2M X, Y;
+		FpM *c[4] = { &X.a, &X.b, &Y.a, &Y.b };
+		for (size_t k = 0; k < 4; k++) {
+			Vec t[unitN];
+			gatherFpx8(t, p + unitN * k, idx);
+			split52bit(c[k]->v, t);
+			FpM::mul(*c[k], *c[k], g_rt.m64to52u);
+		}
+		uint8_t nz = 0; // the lanes of the non-zero points
+		for (size_t j = 0; j < M; j++) {
+			if (!src[j].z.isZero()) nz |= uint8_t(1 << j);
+		}
+		Y = Fp2M::select(bitsToMask(nz), Y, Fp2M::zero());
+		storeAffM2(d + i, X, Y, m);
+	}
+}
+
+/*
+	R[j] = P(ia[j]) + P(ib[j]) for j in [0, m), see addPairsAffM
+	all the inputs of a sub-block of M MCL_MSM_KERNEL_SUB2 pairs are read before its outputs are written
+*/
+void addPairsAffM2(void *_R, const void *_base, const uint32_t *ia, const uint32_t *ib, size_t m, void *_work)
+{
+	using namespace mcl::ec::local;
+	AffM2 *R = (AffM2*)_R;
+	const AffM2 *base = (const AffM2*)_base;
+	AffM2Work& wk = *(AffM2Work*)_work;
+	const size_t SUB = AffM2Work::SUB;
+	const Fp2M& one = Fp2M::one();
+	const Fp2M& zero = Fp2M::zero();
+	for (size_t j0 = 0; j0 < m; j0 += SUB * M) {
+		const size_t mm = (m - j0 < SUB * M) ? m - j0 : SUB * M; // the number of pairs of this sub-block
+		const size_t gn = (mm + M - 1) / M; // the number of groups
+		// pass 1: classify the lanes and compute d and num
+		for (size_t g = 0; g < gn; g++) {
+			const size_t j = j0 + g * M;
+			const uint32_t *pa = ia + j;
+			const uint32_t *pb = ib + j;
+			if (MSM_PREFETCH_GROUPS > 0 && j + M * (MSM_PREFETCH_GROUPS + 1) <= m) {
+				const uint32_t *qa = pa + M * MSM_PREFETCH_GROUPS;
+				const uint32_t *qb = pb + M * MSM_PREFETCH_GROUPS;
+				for (size_t k = 0; k < M; k++) {
+					prefetchAffM2(getAffM2(base, qa[k]));
+					prefetchAffM2(getAffM2(base, qb[k]));
+				}
+			}
+			uint32_t ta[M], tb[M];
+			if (j + M > m) {
+				// the last group has less than M pairs
+				for (size_t k = 0; k < M; k++) {
+					ta[k] = (j + k < m) ? ia[j + k] : msmNone;
+					tb[k] = (j + k < m) ? ib[j + k] : msmNone;
+				}
+				pa = ta;
+				pb = tb;
+			}
+			Fp2M Ax, Ay, Bx, By;
+			loadAffM2(Ax, Ay, base, pa);
+			loadAffM2(Bx, By, base, pb);
+			// negate y of the lanes with the sign bit (-0 = 0 for the zero point)
+			uint8_t sa = 0, sb = 0;
+			for (size_t k = 0; k < M; k++) {
+				sa |= uint8_t((pa[k] >> 31) << k);
+				sb |= uint8_t((pb[k] >> 31) << k);
+			}
+			{
+				Fp2M nA, nB;
+				Fp2M::neg(nA, Ay);
+				Fp2M::neg(nB, By);
+				Ay = Fp2M::select(bitsToMask(sa), nA, Ay);
+				By = Fp2M::select(bitsToMask(sb), nB, By);
+			}
+			const Vmask zA = Ay.isZero();
+			const Vmask zB = By.isZero();
+			const Vmask eqX = Ax.isEqualAll(Bx);
+			const Vmask eqY = Ay.isEqualAll(By);
+			const Vmask nz = knotb(korb(zA, zB));
+			const Vmask dbl = kandb(kandb(eqX, eqY), nz); // A = B
+			const Vmask out0 = kandb(kandnb(eqY, eqX), nz); // A = -B
+			const Vmask skip = korb(korb(zA, zB), out0);
+			Fp2M d, num, t;
+			// d and num are reduced (the inputs of Fp2M::mul)
+			Fp2M::sub(d, Bx, Ax);
+			Fp2M::sub(num, By, Ay);
+			if (cvtToInt(dbl)) {
+				// doubling: lambda = 3 x^2 / (2 y) (a = 0)
+				Fp2M t3;
+				Fp2M::mul2(t, Ay);
+				d = Fp2M::select(dbl, t, d);
+				Fp2M::sqr(t, Ax);
+				Fp2M::mul2(t3, t);
+				Fp2M::add(t3, t3, t);
+				num = Fp2M::select(dbl, t3, num);
+			}
+			d = Fp2M::select(skip, one, d);
+			// the output of the skipped lanes: B if A = 0, A otherwise (y = 0 if A + B = 0)
+			wk.ax[g] = Fp2M::select(zA, Bx, Ax);
+			t = Fp2M::select(zA, By, Ay);
+			wk.ay[g] = Fp2M::select(out0, zero, t);
+			wk.bx[g] = Bx;
+			wk.d[g] = d;
+			wk.num[g] = num;
+			wk.skip[g] = cvtToInt(skip);
+		}
+		// d[g] = 1/d[g] (d[g] != 0)
+		mcl::local::invVecWork<false>(wk.d, wk.d, gn, wk.prod);
+		// pass 2: R = A + B
+		for (size_t g = 0; g < gn; g++) {
+			const size_t j = j0 + g * M;
+			const Fp2M& Ax = wk.ax[g];
+			const Fp2M& Ay = wk.ay[g];
+			Fp2M lambda, x3, y3;
+			Fp2M::mul(lambda, wk.num[g], wk.d[g]);
+			Fp2M::sqr(x3, lambda);
+			Fp2M::sub(x3, x3, Ax);
+			Fp2M::sub(x3, x3, wk.bx[g]); // = lambda^2 - 2 A.x if doubling
+			Fp2M::sub(y3, Ax, x3);
+			Fp2M::mul(y3, y3, lambda);
+			Fp2M::sub(y3, y3, Ay); // y3 = lambda (x1 - x3) - y1
+			const Vmask skip = bitsToMask(wk.skip[g]);
+			x3 = Fp2M::select(skip, Ax, x3);
+			y3 = Fp2M::select(skip, Ay, y3);
+			storeAffM2(R + j, x3, y3, (m - j < M) ? m - j : M);
+		}
+	}
+}
+
+// tbl (+)= P(i), see addToBucketAffM
+void addToBucketAffM2(void *_tbl, const void *_base, uint32_t i)
+{
+	using namespace mcl::ec::local;
+	G2& tbl = *(G2*)_tbl;
+	const AffM2& P = ((const AffM2*)_base)[i & msmIdxMask];
+	Unit y = 0;
+	for (size_t k = 0; k < N; k++) y |= P.ya[k] | P.yb[k];
+	if (y == 0) return; // the zero point
+	G2 Q;
+	cvtAffMtoFp(Q.x.a, P.xa);
+	cvtAffMtoFp(Q.x.b, P.xb);
+	cvtAffMtoFp(Q.y.a, P.ya);
+	cvtAffMtoFp(Q.y.b, P.yb);
+	Q.z = 1;
+	if (tbl.isZero()) {
+		tbl = Q;
+		if (i & msmSign) G2::neg(tbl, tbl);
+	} else if (i & msmSign) {
+		tbl -= Q;
+	} else {
+		tbl += Q;
+	}
+}
+#endif // MCL_MSM_G2
+
+
 template<class E>
 inline void normalizeJacobiVec(E *P, size_t n, bool isProj = false)
 {
@@ -1965,6 +2293,27 @@ const ec::MsmKernel* getMsmKernelAVX512()
 	return &kn;
 }
 
+#ifdef MCL_MSM_G2
+/*
+	the kernel of G2 (the generic cost model of src/glv.hpp is used for the window size)
+	call it after initMsm returns true and G2 is initialized
+*/
+const ec::MsmKernel* getMsmKernelG2()
+{
+	static const ec::MsmKernel kn = { sizeof(AffM2), sizeof(AffM2Work), cvtBaseAffM2, addPairsAffM2, addToBucketAffM2, 0, 0, 0 };
+	return &kn;
+}
+
+bool initMsmG2()
+{
+	if (g_splitRaw == 0) return false; // initMsm is not called or failed
+	if (!G2::a_.isZero()) return false;
+	if (Fp::getOp().u != 1) return false;
+	G2::setMsmKernel(getMsmKernelG2());
+	return true;
+}
+#endif
+
 #ifdef MCL_MSM_TEST
 void mulVecAVX512(G1& P, G1 *x, const Fr *y, size_t n, size_t b = 0)
 {
@@ -2093,6 +2442,10 @@ bool initMsm(int curveType, uint32_t (*splitRaw)(Unit *a, Unit *b, const Unit *x
 		}
 		Local::expand(g_rt.p2lazy, k, M);
 	}
+	Local::expand(g_rt.zero2, zero, M);
+	Local::expand(g_rt.zero2 + N*M, zero, M);
+	Local::expand(g_rt.one2, para->R, M);
+	Local::expand(g_rt.one2 + N*M, zero, M);
 	Local::expand(g_rt.zeroJacobi, zero, M);
 	Local::expand(g_rt.zeroJacobi + N*M, zero, M);
 	Local::expand(g_rt.zeroJacobi + 2*N*M, zero, M);

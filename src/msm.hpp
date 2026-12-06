@@ -23,6 +23,9 @@ namespace msm {
 bool initMsm(int curveType, uint32_t (*splitRaw)(Unit *a, Unit *b, const Unit *x));
 const ec::MsmKernel* getMsmKernelAVX512();
 void mulEachAVX512(G1 *x, const Fr *y, size_t n);
+// register the SIMD kernel of G2::mulVec (G2::setMsmKernel). call it after initMsm returns true and G2 is initialized. false if G2 is not supported
+bool initMsmG2();
+const ec::MsmKernel* getMsmKernelG2();
 #ifdef MCL_MSM_TEST
 // the old MSM (each SIMD lane has its own buckets), only for comparison
 void mulVecAVX512(G1& P, G1 *x, const Fr *y, size_t n, size_t b);
@@ -56,6 +59,9 @@ namespace msm_ifma {
 bool initMsm(int curveType, uint32_t (*splitRaw)(Unit *a, Unit *b, const Unit *x));
 const ec::MsmKernel* getMsmKernelAVX512();
 void mulEachAVX512(G1 *x, const Fr *y, size_t n);
+// register the SIMD kernel of G2::mulVec (G2::setMsmKernel). call it after initMsm returns true and G2 is initialized. false if G2 is not supported
+bool initMsmG2();
+const ec::MsmKernel* getMsmKernelG2();
 #ifdef MCL_MSM_TEST
 // the old MSM (each SIMD lane has its own buckets), only for comparison
 void mulVecAVX512(G1& P, G1 *x, const Fr *y, size_t n, size_t b);

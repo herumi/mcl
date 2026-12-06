@@ -70,6 +70,10 @@ bool initMsm(int, uint32_t (*)(Unit *a, Unit *b, const Unit *x))
 {
 	return false;
 }
+bool initMsmG2()
+{
+	return false;
+}
 #if MCL_USE_GRUMPKIN != 0
 bool initMsmGG(int, uint32_t (*)(Unit *a, Unit *b, const Unit *x))
 {
@@ -126,6 +130,7 @@ namespace {
 #define MCL_MSM_FR mcl::Fr
 #define MCL_MSM_G1 mcl::G1
 #define MCL_MSM_NS MCL_MSM_NS_G1
+#define MCL_MSM_G2 mcl::G2 // the kernel of G2 is in the namespace of G1 (the same base field Fp)
 #define MCL_MSM_FP_BIT MCL_FP_BIT
 #define MCL_MSM_FR_BIT MCL_FR_BIT
 #include "msm_avx_impl.hpp"
@@ -133,6 +138,7 @@ namespace {
 #undef MCL_MSM_FR
 #undef MCL_MSM_G1
 #undef MCL_MSM_NS
+#undef MCL_MSM_G2
 #undef MCL_MSM_FP_BIT
 #undef MCL_MSM_FR_BIT
 
