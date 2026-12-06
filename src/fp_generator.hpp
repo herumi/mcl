@@ -755,10 +755,19 @@ private:
 			mov(*H, x[n - 1]);
 			shr(*H, 63);
 		}
+#if 0
 		for (int i = n - 1; i > 0; i--) {
 			shld(x[i], x[i - 1], 1);
 		}
 		shl(x[0], 1);
+#else
+		// add/adc instead of shld
+		// shld r, r, 1 takes about 13 cycles on E-core
+		add(x[0], x[0]);
+		for (int i = 1; i < n; i++) {
+			adc(x[i], x[i]);
+		}
+#endif
 	}
 	/*
 		y = (x >= p[]) x - p[] : x
