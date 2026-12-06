@@ -763,6 +763,7 @@ private:
 #else
 		// add/adc instead of shld
 		// shld r, r, 1 takes about 13 cycles on E-core
+		// sqrPre is twice faster on E-core, but a little slower on P-core
 		add(x[0], x[0]);
 		for (int i = 1; i < n; i++) {
 			adc(x[i], x[i]);
