@@ -66,7 +66,9 @@ void aggregateTest(const std::vector<std::string>& msgVec)
 	}
 	aggSig.aggregate(sigVec);
 	CYBOZU_TEST_ASSERT(aggSig.verify(msgVec, pubVec));
+#ifdef NDEBUG
 	CYBOZU_BENCH_C("aggSig.verify", 10, aggSig.verify, msgVec, pubVec);
+#endif
 }
 
 CYBOZU_TEST_AUTO(aggregate)

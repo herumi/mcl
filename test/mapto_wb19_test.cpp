@@ -595,7 +595,9 @@ void testHashToFp2v7(const MapTo& mapto)
 		{
 			G2 P;
 			mcl::bn::hashAndMapToG2(P, "asdf", 4);
+#ifdef NDEBUG
 			CYBOZU_BENCH_C("draft07 hashAndMapToG2", 1000, mcl::bn::hashAndMapToG2, P, "asdf", 4);
+#endif
 			P.normalize();
 			printf("P=%s %s\n", P.x.getStr(10).c_str(), P.y.getStr(10).c_str());
 		}
@@ -767,7 +769,9 @@ void testMsgToG1(const MapTo& mapto)
 		Q.y.setStr(tbl[i].y, 16);
 		Q.z = 1;
 		CYBOZU_TEST_EQUAL(P, Q);
-CYBOZU_BENCH_C("msgToG1", 1000, mapto.msgToG1, P, msg, msgSize, dst, dstSize);
+#ifdef NDEBUG
+		CYBOZU_BENCH_C("msgToG1", 1000, mapto.msgToG1, P, msg, msgSize, dst, dstSize);
+#endif
 		if (i == 0) { // correct dst
 			P.clear();
 			bn::hashAndMapToG1(P, msg, msgSize);

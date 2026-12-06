@@ -901,6 +901,7 @@ CYBOZU_TEST_AUTO(opA)
 	for (size_t i = 0; i < n; i++) {
 		CYBOZU_TEST_EQUAL(R[i], T[i]);
 	}
+#ifdef NDEBUG
 	{
 		EcM PM2, QM2;
 		PM2.setG1A(PA);
@@ -915,6 +916,7 @@ CYBOZU_TEST_AUTO(opA)
 		CYBOZU_BENCH_C("EcMA::getG1A:proj", C, PM.getG1A, PA, true);
 		CYBOZU_BENCH_C("EcMA::getG1A:jacobi", C, PM.getG1A, PA, false);
 	}
+#endif
 }
 
 CYBOZU_TEST_AUTO(normalizeJacobiVec)
@@ -938,11 +940,13 @@ CYBOZU_TEST_AUTO(normalizeJacobiVec)
 		}
 		CYBOZU_TEST_EQUAL_ARRAY(P, R, n);
 	}
+#ifdef NDEBUG
 	const int C = 10000;
 	CYBOZU_BENCH_C("EcM::setG1A:proj", C, PP[0].setG1A, (G1A*)P, true);
 	CYBOZU_BENCH_C("EcM::setG1A:jacobi", C, PP[0].setG1A, (G1A*)P, false);
 	CYBOZU_BENCH_C("EcM::getG1A:proj", C, PP[0].getG1A, (G1A*)P, true);
 	CYBOZU_BENCH_C("EcM::getG1A:jacobi", C, PP[0].getG1A, (G1A*)P, false);
+#endif
 }
 
 CYBOZU_TEST_AUTO(mulEach_special)

@@ -484,8 +484,10 @@ CYBOZU_TEST_AUTO(naive)
 		testMillerLoopVecMT();
 		testCommon(P, Q);
 		testBench(P, Q);
+#ifdef NDEBUG
 		benchAddDblG1();
 		benchAddDblG2();
+#endif
 	}
 	int count = (int)clk.getCount();
 	if (count) {
