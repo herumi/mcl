@@ -1,3 +1,11 @@
+/*
+	-DMCL_NTT_TEST_SMALL: small blocks and strips, so that the passes of the whole array (one stage and two stages)
+	are compared with the naive computation for small N
+*/
+#ifdef MCL_NTT_TEST_SMALL
+	#define MCL_NTT_BLOCK_BYTE 128
+	#define MCL_NTT_STRIP 3
+#endif
 #include <mcl/bn.hpp>
 #include <mcl/ntt.hpp>
 #include <cybozu/test.hpp>
@@ -152,7 +160,7 @@ void testSmall(size_t maxBitN, cybozu::XorShift& rg)
 			permute(&okR[0], &ok[0], bitN);
 			CYBOZU_TEST_EQUAL_ARRAY(x, okR, n);
 		}
-		// evalOnCoset : in = the coefficients
+		// evalOnCoset: in = the coefficients
 		evalNaive(&ok[0], &in[0], n, w, g, 1);
 		x = in;
 		ntt.ntt(&x[0]);

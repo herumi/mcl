@@ -39,6 +39,10 @@
 	// the transform of a block of this size is done on one thread at a time (it should be in the L2 cache)
 	#define MCL_NTT_BLOCK_BYTE (size_t(1) << 20)
 #endif
+#ifndef MCL_NTT_STRIP
+	// the number of the items (four elements each) of a strip of a pass of two stages (it should be in the L1 cache)
+	#define MCL_NTT_STRIP 256
+#endif
 #ifndef MCL_NTT_PAR_MIN_N
 	// the transform is sequential if N is less than this value
 	#define MCL_NTT_PAR_MIN_N (size_t(1) << 12)
@@ -217,6 +221,39 @@ private:
 			t += n;
 		}
 	}
+	/*
+		the two stages L = 2^bitL and L/2 in one pass: the items [begin, end) of N/4
+		the t-th item is j = t % (L/2) of the block t / (L/2) of 2L elements, and it is the four elements j, j + L/2, j + L, j + 3L/2 of the block,
+		which are closed under the two stages. a strip of MCL_NTT_STRIP items is done by both stages while it is in the cache.
+	*/
+	template<class G>
+	void runStage2(G *x, size_t bitL, size_t begin, size_t end, int mode) const
+	{
+		const size_t L = size_t(1) << bitL;
+		const size_t H = L / 2;
+		const bool dif = mode == DifFwd || mode == DifInv;
+		size_t t = begin;
+		while (t < end) {
+			const size_t j0 = t & (H - 1);
+			size_t n = H - j0;
+			if (n > end - t) n = end - t;
+			if (n > MCL_NTT_STRIP) n = MCL_NTT_STRIP;
+			const size_t j1 = j0 + n;
+			G *lo = x + ((t >> (bitL - 1)) << (bitL + 1));
+			if (dif) {
+				run(lo, L, j0, j1, mode);
+				run(lo, L, j0 + H, j1 + H, mode);
+				run(lo, H, j0, j1, mode);
+				run(lo + L, H, j0, j1, mode);
+			} else {
+				run(lo, H, j0, j1, mode);
+				run(lo + L, H, j0, j1, mode);
+				run(lo, L, j0, j1, mode);
+				run(lo, L, j0 + H, j1 + H, mode);
+			}
+			t += n;
+		}
+	}
 	// all the stages of the block x of 2^blockBit elements
 	template<class G>
 	void runBlock(G *x, size_t blockBit, int mode) const
@@ -256,6 +293,14 @@ private:
 		}
 	}
 	template<class G>
+	static void stage2Task(size_t begin, size_t end, size_t, void *arg)
+	{
+		const Arg<G>& a = *(const Arg<G>*)arg;
+		for (size_t c = begin; c < end; c++) {
+			a.self->runStage2(a.x, a.bit, ntt_local::chunkPos(a.n, c, a.chunkN), ntt_local::chunkPos(a.n, c + 1, a.chunkN), a.mode);
+		}
+	}
+	template<class G>
 	static void blockTask(size_t begin, size_t end, size_t, void *arg)
 	{
 		const Arg<G>& a = *(const Arg<G>*)arg;
@@ -283,15 +328,24 @@ private:
 		// the stages L >= 2^blockBit of the whole array, (dif: before, dit: after) the blocks
 		for (int phase = 0; phase < 2; phase++) {
 			if ((phase == 0) == dif) {
-				a.n = N_ / 2;
-				a.chunkN = ntt_local::getChunkN(a.n, MCL_NTT_PAR_MIN_CHUNK, nt);
-				for (size_t i = blockBit; i < bitN_; i++) {
-					a.bit = dif ? bitN_ - 1 - (i - blockBit) : i;
+				// two stages in one pass, and the last one alone if the number of the stages is odd
+				size_t i = blockBit;
+				while (i < bitN_) {
+					const bool two = i + 1 < bitN_;
+					// the (larger) stage of the pass
+					a.bit = dif ? bitN_ - 1 - (i - blockBit) : (two ? i + 1 : i);
+					a.n = two ? N_ / 4 : N_ / 2;
+					a.chunkN = ntt_local::getChunkN(a.n, MCL_NTT_PAR_MIN_CHUNK / (two ? 2 : 1), nt);
 					if (a.chunkN == 1) {
-						runStage(x, a.bit, 0, a.n, mode);
+						if (two) {
+							runStage2(x, a.bit, 0, a.n, mode);
+						} else {
+							runStage(x, a.bit, 0, a.n, mode);
+						}
 					} else {
-						par.run(stageTask<G>, &a, a.chunkN);
+						par.run(two ? stage2Task<G> : stageTask<G>, &a, a.chunkN);
 					}
+					i += two ? 2 : 1;
 				}
 			} else {
 				a.bit = blockBit;
