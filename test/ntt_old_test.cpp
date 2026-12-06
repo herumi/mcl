@@ -1,5 +1,5 @@
 #include <mcl/bls12_381.hpp>
-#include <mcl/ntt.hpp>
+#include <mcl/ntt_old.hpp>
 #include <cybozu/test.hpp>
 #include <cybozu/xorshift.hpp>
 
