@@ -2286,6 +2286,12 @@ size_t getBatchMinNAffM()
 	return (N == 8 && g_rt.pN <= 4) ? 192 : 96;
 }
 
+// true if the kernel of mulVec is slower than the generic one (AVX-IFMA on the MCL_FP_BIT=384 build and p is 256 bits or less)
+inline bool isSlowMsmKernel(size_t pN)
+{
+	return M == 4 && N == 8 && pN <= 4;
+}
+
 const ec::MsmKernel* getMsmKernelAVX512()
 {
 	static ec::MsmKernel kn = { sizeof(AffM), sizeof(AffMWork), cvtBaseAffM, addPairsAffM, addToBucketAffM, getBucketSizeAffM, 0, cvtBaseGLVAffM };
@@ -2309,6 +2315,7 @@ bool initMsmG2()
 	if (g_splitRaw == 0) return false; // initMsm is not called or failed
 	if (!G2::a_.isZero()) return false;
 	if (Fp::getOp().u != 1) return false;
+	if (isSlowMsmKernel(g_rt.pN)) return false;
 	G2::setMsmKernel(getMsmKernelG2());
 	return true;
 }
@@ -2481,7 +2488,7 @@ bool initMsm(int curveType, uint32_t (*splitRaw)(Unit *a, Unit *b, const Unit *x
 	default: g_rt.specialB = mcl::ec::local::GenericB; break;
 	}
 	g_splitRaw = splitRaw;
-	G1::setMsmKernel(getMsmKernelAVX512());
+	if (!isSlowMsmKernel(op.N)) G1::setMsmKernel(getMsmKernelAVX512());
 	// mulEachAVX512 returns Jacobian coordinates and assumes a = 0.
 	if (G1::a_.isZero() && G1::getMode() == ec::Jacobi) {
 		G1::setMulEachOpti(mulEachAVX512);

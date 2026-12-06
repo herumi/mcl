@@ -453,9 +453,11 @@ CYBOZU_TEST_AUTO(naive)
 		initPairing(ts.cp);
 #if MCL_MSM
 		if (ts.cp == mcl::BN254 || ts.cp == mcl::BN_SNARK1) {
-			// the kernel of AVX-512 IFMA or that of AVX-IFMA (see initPairing)
+			// the kernel of IFMA
 			const bool enabled = (mcl::bint::getCpuType() & (mcl::bint::tAVX512_IFMA | mcl::bint::tAVX_IFMA)) != 0;
-			CYBOZU_TEST_EQUAL(G1::msmKernel != 0, enabled);
+			// the kernel of mulVec is not used by AVX-IFMA on the MCL_FP_BIT=384 build
+			const bool avx512 = (mcl::bint::getCpuType() & mcl::bint::tAVX512_IFMA) != 0;
+			CYBOZU_TEST_EQUAL(G1::msmKernel != 0, enabled && (avx512 || MCL_FP_BIT == 256));
 			CYBOZU_TEST_EQUAL(G1::mulEachOpti != 0, enabled);
 		}
 #endif
