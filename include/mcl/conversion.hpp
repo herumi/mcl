@@ -54,12 +54,13 @@ bool convertArrayAsLE(D *dst, size_t dstN, const S *src, size_t srcN)
 	return true;
 }
 
-namespace local {
-
 inline bool isSpace(char c)
 {
 	return c == ' ' || c == '\t' || c == '\r' || c == '\n';
 }
+
+namespace local {
+
 template<class InputStream>
 bool skipSpace(char *c, InputStream& is)
 {
