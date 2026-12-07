@@ -72,6 +72,8 @@ public:
 	bool verify(const PublicKey& pub, const uint8_t *header, size_t headerSize, const uint8_t *msgs, const uint32_t *msgSize, size_t msgN) const;
 	// verify for scalar messages (CoreVerify of the spec)
 	bool verify(const PublicKey& pub, const uint8_t *header, size_t headerSize, const mcl::Fr *msgs, size_t msgN) const;
+	// sign a commitment C of the holder and the messages msgs[0..n) of the signer at idxs. see bbsSignCommitment
+	bool signCommitment(const SecretKey& sec, const PublicKey& pub, const uint8_t *header, size_t headerSize, const mcl::G1& C, size_t msgN, const mcl::Fr *msgs, const uint32_t *idxs, size_t n);
 
 	const mcl::G1& get_A() const;
 	const mcl::Fr& get_e() const;
@@ -107,6 +109,25 @@ size_t getProofExSize(size_t undiscN, const bbsPredicate *preds, size_t predN);
 size_t proofGenEx(uint8_t *proof, size_t maxProofSize, const PublicKey& pub, const Signature& sig, const uint8_t *header, size_t headerSize, const uint8_t *ph, size_t phSize, const mcl::Fr *msgs, size_t msgN, const uint32_t *discIdxs, size_t discN, const bbsPredicate *preds, size_t predN);
 
 bool proofVerifyEx(const PublicKey& pub, const uint8_t *proof, size_t proofSize, const uint8_t *header, size_t headerSize, const uint8_t *ph, size_t phSize, const mcl::Fr *discMsgs, const uint32_t *discIdxs, size_t discN, const bbsPredicate *preds, size_t predN);
+
+/*
+	extension which is not defined in the spec
+	the generators, and proof with a commitment to undisclosed messages
+	see bbsGetGenerators, bbsProofGenCom, bbsProofVerifyCom and bbsGetProofComCommitment
+*/
+// Q1 (optional) = Q_1 and H[i] = the generator of msgs[i] for i < msgN
+bool getGenerators(mcl::G1 *Q1, mcl::G1 *H, size_t msgN);
+
+// size of a proof of proofGenCom for undiscN undisclosed messages
+size_t getProofComSize(size_t undiscN);
+
+// comGens[0..comN] : the generators of commX = sum_{k < comN} comGens[k] * msgs[comIdxs[k]] + comGens[comN] * t
+size_t proofGenCom(uint8_t *proof, size_t maxProofSize, const PublicKey& pub, const Signature& sig, const uint8_t *header, size_t headerSize, const uint8_t *ph, size_t phSize, const mcl::Fr *msgs, size_t msgN, const uint32_t *discIdxs, size_t discN, const mcl::G1 *comGens, const uint32_t *comIdxs, size_t comN, const mcl::Fr& t);
+
+bool proofVerifyCom(const PublicKey& pub, const uint8_t *proof, size_t proofSize, const uint8_t *header, size_t headerSize, const uint8_t *ph, size_t phSize, const mcl::Fr *discMsgs, const uint32_t *discIdxs, size_t discN, const mcl::G1 *comGens, const uint32_t *comIdxs, size_t comN);
+
+// commX in a proof of proofGenCom (the proof is not verified)
+bool getProofComCommitment(mcl::G1& commX, const uint8_t *proof, size_t proofSize);
 
 /*
 	internal functions exposed for tests
