@@ -6,6 +6,17 @@
 #include <mcl/bls12_381.hpp>
 #include <mcl/bbs.h>
 
+/*
+	Apple clang 21 (arm64) miscompiles a tail call to a function with many arguments:
+	it drops the zero extension of uint32_t arguments on the stack to size_t (bbsProofGenCom to proofGenCom).
+	MCL_BBS_NOT_TAIL_CALLED prevents the calls to the function from being tail calls.
+*/
+#if defined(__apple_build_version__) && defined(__aarch64__)
+	#define MCL_BBS_NOT_TAIL_CALLED __attribute__((not_tail_called))
+#else
+	#define MCL_BBS_NOT_TAIL_CALLED
+#endif
+
 namespace bbs {
 
 /*
@@ -122,7 +133,7 @@ bool getGenerators(mcl::G1 *Q1, mcl::G1 *H, size_t msgN);
 size_t getProofComSize(size_t undiscN);
 
 // comGens[0..comN] : the generators of commX = sum_{k < comN} comGens[k] * msgs[comIdxs[k]] + comGens[comN] * t
-size_t proofGenCom(uint8_t *proof, size_t maxProofSize, const PublicKey& pub, const Signature& sig, const uint8_t *header, size_t headerSize, const uint8_t *ph, size_t phSize, const mcl::Fr *msgs, size_t msgN, const uint32_t *discIdxs, size_t discN, const mcl::G1 *comGens, const uint32_t *comIdxs, size_t comN, const mcl::Fr& t);
+MCL_BBS_NOT_TAIL_CALLED size_t proofGenCom(uint8_t *proof, size_t maxProofSize, const PublicKey& pub, const Signature& sig, const uint8_t *header, size_t headerSize, const uint8_t *ph, size_t phSize, const mcl::Fr *msgs, size_t msgN, const uint32_t *discIdxs, size_t discN, const mcl::G1 *comGens, const uint32_t *comIdxs, size_t comN, const mcl::Fr& t);
 
 bool proofVerifyCom(const PublicKey& pub, const uint8_t *proof, size_t proofSize, const uint8_t *header, size_t headerSize, const uint8_t *ph, size_t phSize, const mcl::Fr *discMsgs, const uint32_t *discIdxs, size_t discN, const mcl::G1 *comGens, const uint32_t *comIdxs, size_t comN);
 
