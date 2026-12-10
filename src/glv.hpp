@@ -344,7 +344,7 @@ void mulVecUpdateTable(G& win, G *tbl, size_t tblN, size_t b, const G *xVec, con
 #endif
 #ifndef MCL_MSM_PAR_SLOW_RATIO
 	/*
-		CPUs with performance and efficiency cores (bint::getCoreNum) only: a task of the parallel mulVec on an efficiency core takes about
+		CPUs with performance and efficiency cores (bint::getCoreNum, only Apple M4 family now) only: a task of the parallel mulVec on an efficiency core takes about
 		MCL_MSM_PAR_SLOW_RATIO times as long as on a performance core (about 3 on M4 Pro), see msmParChunks. 0: the cores are not distinguished
 	*/
 	#define MCL_MSM_PAR_SLOW_RATIO 3

@@ -57,7 +57,7 @@ MCL_CXX_API uint32_t getCpuType();
 
 /*
 	the numbers of the performance cores (pcoreN) and the efficiency cores (ecoreN) of the CPU;
-	both are 0 if they are unknown or the cores are not distinguished (only Apple Silicon on macOS is detected now)
+	both are 0 if they are unknown or the cores are not distinguished (only Apple M4 family on macOS is detected now)
 */
 struct CoreNum {
 	uint32_t pcoreN;

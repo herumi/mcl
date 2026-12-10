@@ -27,6 +27,7 @@
 	#include <TargetConditionals.h>
 	#if TARGET_OS_OSX
 		#include <sys/sysctl.h>
+		#include <string.h>
 		#define MCL_DETECT_APPLE_CORE_NUM
 	#endif
 #endif
@@ -101,7 +102,23 @@ static CoreNum detectCoreNum()
 			if (sysctlbyname(name, &v, &len, 0, 0) != 0 || v <= 0) return 0;
 			return uint32_t(v);
 		}
+		// true if the CPU is Apple M4 (M4, M4 Pro, M4 Max, ...)
+		static bool isM4()
+		{
+			char buf[64];
+			size_t len = sizeof(buf);
+			if (sysctlbyname("machdep.cpu.brand_string", buf, &len, 0, 0) != 0) return false;
+			buf[sizeof(buf) - 1] = '\0';
+			const char prefix[] = "Apple M4";
+			const size_t n = sizeof(prefix) - 1;
+			return strncmp(buf, prefix, n) == 0 && (buf[n] == '\0' || buf[n] == ' ');
+		}
 	};
+	/*
+		the model of msmParChunks is tuned on M4 Pro, so the other chips are not distinguished
+		(no gain on M1; M5 Pro has Super + Performance cores and M6 has three levels, which do not fit the model)
+	*/
+	if (!Local::isM4()) return cn;
 	cn.pcoreN = Local::get("hw.perflevel0.logicalcpu");
 	cn.ecoreN = Local::get("hw.perflevel1.logicalcpu");
 	if (cn.pcoreN == 0 || cn.ecoreN == 0) cn.pcoreN = cn.ecoreN = 0;
