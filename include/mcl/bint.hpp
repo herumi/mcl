@@ -55,6 +55,17 @@ enum CpuType {
 */
 MCL_CXX_API uint32_t getCpuType();
 
+/*
+	the numbers of the performance cores (pcoreN) and the efficiency cores (ecoreN) of the CPU;
+	both are 0 if they are unknown or the cores are not distinguished (only Apple Silicon on macOS is detected now)
+*/
+struct CoreNum {
+	uint32_t pcoreN;
+	uint32_t ecoreN;
+};
+// lazily detected CoreNum (used by the parallel mulVec, see msmParChunks in src/glv.hpp)
+MCL_CXX_API CoreNum getCoreNum();
+
 typedef Unit (*u_ppp)(Unit*, const Unit*, const Unit*);
 typedef Unit (*u_ppu)(Unit*, const Unit*, Unit);
 typedef void (*void_pppp)(Unit*, const Unit*, const Unit*, const Unit*);

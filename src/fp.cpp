@@ -23,6 +23,14 @@
 #include "xbyak/xbyak_util.h"
 #endif
 
+#if defined(__APPLE__) && defined(__aarch64__)
+	#include <TargetConditionals.h>
+	#if TARGET_OS_OSX
+		#include <sys/sysctl.h>
+		#define MCL_DETECT_APPLE_CORE_NUM
+	#endif
+#endif
+
 namespace mcl { namespace bint {
 
 static uint32_t detectCpuType()
@@ -79,6 +87,33 @@ uint32_t getCpuType()
 {
 	static const uint32_t type = detectCpuType();
 	return type;
+}
+
+static CoreNum detectCoreNum()
+{
+	CoreNum cn = { 0, 0 };
+#ifdef MCL_DETECT_APPLE_CORE_NUM
+	struct Local {
+		static uint32_t get(const char *name)
+		{
+			int v = 0;
+			size_t len = sizeof(v);
+			if (sysctlbyname(name, &v, &len, 0, 0) != 0 || v <= 0) return 0;
+			return uint32_t(v);
+		}
+	};
+	cn.pcoreN = Local::get("hw.perflevel0.logicalcpu");
+	cn.ecoreN = Local::get("hw.perflevel1.logicalcpu");
+	if (cn.pcoreN == 0 || cn.ecoreN == 0) cn.pcoreN = cn.ecoreN = 0;
+#endif
+	return cn;
+}
+
+// lazily detected numbers of the performance / efficiency cores (see include/mcl/bint.hpp)
+CoreNum getCoreNum()
+{
+	static const CoreNum cn = detectCoreNum();
+	return cn;
 }
 
 } } // mcl::bint
