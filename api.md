@@ -982,6 +982,23 @@ int mclBn_G2EvaluatePolynomial(mclBnG2 *out, const mclBnG2 *cVec, mclSize cSize,
 The value set by Fp::setStr is masked and truncated if it is greater than p (resp. r).
 See [Set string](api.md#set-string)
 
+### How do I set the hash value to Fr?
+The behavior of the `setHashOf` function may be a little different from what you want.
+  - [hash-to-curve function](#hash-to-curve-function)
+  - [Set `bufSize` bytes from `buf` to `x` with masking](#set-bufsize-bytes-from-buf-to-x-with-masking-according-to-the-following-method)
+
+Please use the following code:
+```cpp
+template<class F>
+void setHash(F& x, const void *msg, size_t msgSize)
+{
+    uint8_t md[32];
+    mcl::fp::sha256(md, sizeof(md), msg, msgSize);
+    x.setBigEndianMod(md, sizeof(md));
+    // or x.setLittleEndianMod(md, sizeof(md));
+}
+```
+
 ### What parameters of configuration are for Ethereum?
 mcl supports various modes of the hash-to-curve function, serialize/deserialize, and getStr/setStr
 for historical reasons and backward compatibility.

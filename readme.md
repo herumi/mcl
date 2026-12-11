@@ -7,71 +7,82 @@ A portable and fast pairing-based cryptography library.
 # Abstract
 
 mcl is a library for pairing-based cryptography,
-which supports the optimal Ate pairing over BN curves and BLS12-381 curves.
+which supports the optimal Ate pairing over BN254 (a.k.a. alt_bn128; `BN_SNARK1` in mcl), BLS12-381, and other BN / BLS12 curves.
+It also supports the group operations of the Grumpkin curves (the 2-cycle partners of BN curves).
 
-# News
-- v4.46 improve the performance of squareRoot, hashAndMapTo{G1, G2}, pairing on BN_SNARK1, multi-thread version of msm.
-- v4.45
-  - `MCL_USE_GRUMPKIN=1` fixes the curve to BN\_SNARK1 and Grumpkin. The initialization of another curve or modulus (e.g., `initPairing(BN254)`, `initCurve<G1>(MCL_SECP256K1)`, `Fp::init(p)`) fails and does not change the current state (see [api.md](api.md#parameter-settings-and-supported-curves)).
-  - `MCL_USE_GRUMPKIN=2` (`MCL_FP_BIT=MCL_FR_BIT=384`) fixes the curve to BN382 (`MCL_BN382` = `MCL_BN381_1`) and Grumpkin382, the 2-cycle partner of BN382.
-  - `initGrumpkin()` calls `initPairing` of the fixed curve, and fails if the `MCL_USE_GRUMPKIN` of the caller is not equal to that of the library.
-  - fix getStr() writing one byte past the buffer
-- v4.44
-  - `mulVec` keeps its work buffers and reuses them in the next call to reduce page faults (effective mainly on Windows).
-    - `mcl::ec::freeMulVecBuffer()` / `mclBn_freeMulVecBuffer()` frees them (see [api.md](api.md#the-work-buffers-of-mulvec)).
-  - `parallelForThread` takes the tasks dynamically, so that a slow thread does not make the others wait.
-  - Add `Fp::setArrayRaw`. `mklib.bat` supports `-256` and `-grumpkin`.
-- v4.43
-  - `mulVec` (MSM) runs in parallel by a parallel-for registered with `mcl::ec::setParallelFor` (see [api.md](api.md#multi-scalar-multiplication)).
-  - `mulVecMT` and `millerLoopVecMT` use the threads of the OS by default; OpenMP is no longer used (`MCL_USE_OMP` is removed).
-  - Add the Grumpkin curve (class `GG`). `initGrumpkin()` after `initPairing(BN_SNARK1)`; add / mul / mulVec (MSM) / serialization (no pairing, no hash-to-curve).
-    - Available only with `MCL_USE_GRUMPKIN=1` (requires `MCL_FP_BIT=256`).
-- Improve the performance of MSM ({G1,G2}::mulVec) since v4.30 about 1.5-2.3x (w/ AVX-512 IFMA), 1.3-1.7x (w/o AVX-512), and 1.2-1.8x (Apple M4).
-- Improve the performance of hashAndMapTo{G1,G2} by using SHA-NI for SHA-256.
-- Improve the performance of finalExp by about 12% and pairing by about 8%.
-- Improve the performance of pairing on Apple M4 (aarch64) by about 14%.
-- Fix memory leak of some operations on Windows
-- Remove unintended G1::isValidOrder on BN curve. This improves the performance of deserialization of a point of G1.
+# Performance
 
-# Version v4 includes breaking changes.
-- v4.30 re-adds support for Haswell or older CPUs, but this is likely to be removed again in roughly a year.
-  - BMI2 (mulx) and ADX (adox, adcx) are used if the CPU supports them (Broadwell (2014) or later); `MCL_CPU=noadx` forces the portable code.
-- v4.00 - v4.20 do not support Haswell or older CPUs.
+- Xeon: Intel Xeon w9-3495X (56 cores / 112 threads, AVX-512 IFMA), Linux, clang 21.1.8.
+- M4: Apple M4 Pro (10 P-cores + 4 E-cores), macOS, Apple clang 21.0.0.
 
-# Version v3 includes breaking changes to lib/dll specifications.
-- The default `mcl.{a,lib}` supports up to 384 bits for the field Fp over which the elliptic curve is defined,
-and up to 256 bits for the order field Fr of the elliptic curve (`MCL_FP_BIT=384`, `MCL_FR_BIT=256`).
-`MCL_FP_BIT` and `MCL_FR_BIT` must be at most 384 (`MCL_BINT_MAX_BIT` in `include/mcl/config.hpp`; the generated low-level functions support up to 384-bit multiplication),
-so the initialization of a curve over a larger prime such as BN462 fails.
-To enlarge the limit (up to 576 for the x64 assembly), set `MCL_BINT_MAX_BIT` in `include/mcl/config.hpp` and `BINT_MUL_N` (= `MCL_BINT_MAX_BIT` / 64) in `Makefile` to the same size,
-and regenerate the low-level functions by `make update_all_asm` (requires LLVM) and `make header`.
-- The arguments of the Fp/Fr initialization function have been changed.
-- `mclbn***.{a,lib}` has been merged into mcl.{a,lib} and removed.
+"ratio" is (the time of the other library) / (the time of mcl v4.47), so mcl is faster if it is greater than 1.
 
-# Support architecture
+## Pairing
+
+The comparison with [blst](https://github.com/supranational/blst) (2176dbe) on BLS12-381 and with [gnark-crypto](https://github.com/Consensys/gnark-crypto) (f708dfb8e, go 1.27.4) on BN254 (BN_SNARK1) on a single thread (usec).
+
+Xeon
+
+| curve | mcl | other | ratio |
+|---|--:|--:|--:|
+| BLS12-381 | 369.0 | 419.9 (blst) | 1.14 |
+| BN254 | 241.5 | 276.0 (gnark) | 1.14 |
+
+M4
+
+| curve | mcl | other | ratio |
+|---|--:|--:|--:|
+| BLS12-381 | 253.2 | 291.8 (blst) | 1.15 |
+| BN254 | 154.7 | 244.7 (gnark) | 1.58 |
+
+## MSM (multi-scalar multiplication)
+
+The comparison of `G1::mulVecMT` with `MultiExp` of gnark-crypto for n affine points of G1 and n random scalars of Fr (msec).
+
+Xeon: 1 thread (56 threads)
+
+| | n | mcl | gnark | ratio |
+|---|---|--:|--:|--:|
+| BN254 | 2^8 | 1.168 (0.208) | 2.130 (0.256) | 1.82 (1.23) |
+| BN254 | 2^16 | 107.6 (5.015) | 204.5 (11.43) | 1.90 (2.28) |
+| BLS12-381 | 2^8 | 1.554 (0.208) | 3.881 (0.398) | 2.50 (1.91) |
+| BLS12-381 | 2^16 | 109.8 (5.187) | 335.7 (19.27) | 3.06 (3.71) |
+
+M4: 1 thread (14 threads)
+
+| | n | mcl | gnark | ratio |
+|---|---|--:|--:|--:|
+| BN254 | 2^8 | 0.916 (0.183) | 1.560 (0.255) | 1.70 (1.39) |
+| BN254 | 2^16 | 97.75 (13.27) | 161.5 (19.05) | 1.65 (1.44) |
+| BLS12-381 | 2^8 | 1.510 (0.271) | 2.521 (0.378) | 1.67 (1.39) |
+| BLS12-381 | 2^16 | 157.0 (18.99) | 235.1 (27.69) | 1.50 (1.46) |
+
+# Supported architectures
 
 - x86-64 Windows + Visual Studio 2022 (or later)
 - x86, x86-64 Linux + gcc/clang
-- x86-64, M1 macOS
+- x86-64 / Apple Silicon macOS
 - ARM / ARM64 Linux
-- WebAssembly : see [mcl-wasm](https://github.com/herumi/mcl-wasm)
-- Android : see [mcl-android](https://github.com/herumi/mcl-android)
-- iPhone
+- ARM64 Windows
+- RISC-V (riscv64) Linux
+- WebAssembly: see [mcl-wasm](https://github.com/herumi/mcl-wasm)
+- Android: see [mcl-android](https://github.com/herumi/mcl-android)
+- iOS
 - s390x(systemz)
   - install llvm and clang, and `make UPDATE_ASM=1` once.
-- (maybe any platform to be supported by LLVM)
+- Other platforms supported by LLVM may work.
 
-# Support curves
+# Supported curves
 
-- BN curve : p(z) = 36z^4 + 36z^3 + 24z^2 + 6z + 1.
-  - BN254 : a BN curve over the 254-bit prime p(z) where z = -(2^62 + 2^55 + 1).
-  - BN\_SNARK1 : a BN curve over a 254-bit prime p such that n := p + 1 - t has high 2-adicity.
-  - BN382 (= BN381\_1) : a BN curve over the 382-bit prime p(z) where z = -(2^94 + 2^76 + 2^72 + 1).
-  - BN462 : a BN curve over the 462-bit prime p(z) where z = 2^114 + 2^101 - 2^14 - 1.
+- BN curve: p(z) = 36z^4 + 36z^3 + 24z^2 + 6z + 1.
+  - BN254: a BN curve over the 254-bit prime p(z) where z = -(2^62 + 2^55 + 1). This is not the curve called BN254 (alt_bn128) in other libraries.
+  - BN\_SNARK1: the curve called BN254 or alt_bn128 in other libraries (Ethereum, gnark, ...); a BN curve over a 254-bit prime p such that n := p + 1 - t has high 2-adicity.
+  - BN382 (= BN381\_1): a BN curve over the 382-bit prime p(z) where z = -(2^94 + 2^76 + 2^72 + 1).
+  - BN462: a BN curve over the 462-bit prime p(z) where z = 2^114 + 2^101 - 2^14 - 1 (not available in the default build, which supports up to 384 bits; see [Compatibility](#compatibility)).
 - BLS12\_381
 - BLS12\_377
-- Grumpkin : y^2 = x^3 - 17 over the Fr of BN\_SNARK1 (the 2-cycle with BN\_SNARK1, class `GG`, the group operations only, requires `MCL_USE_GRUMPKIN=1` and `MCL_FP_BIT=256`)
-- Grumpkin382 : y^2 = x^3 + 2 over the Fr of BN382 (the 2-cycle with BN382, class `GG`, the group operations only, requires `MCL_USE_GRUMPKIN=2` and `MCL_FP_BIT=MCL_FR_BIT=384`)
+- Grumpkin: y^2 = x^3 - 17 over the Fr of BN\_SNARK1 (the 2-cycle with BN\_SNARK1, class `GG`, the group operations only, requires `MCL_USE_GRUMPKIN=1` and `MCL_FP_BIT=256`)
+- Grumpkin382: y^2 = x^3 + 2 over the Fr of BN382 (the 2-cycle with BN382, class `GG`, the group operations only, requires `MCL_USE_GRUMPKIN=2` and `MCL_FP_BIT=MCL_FR_BIT=384`)
 
 # BLS signature
 See [bls](https://github.com/herumi/bls) if you want mcl for BLS-signature.
@@ -105,55 +116,6 @@ make -j4 CXX=clang++
 
 - `lib/libmcl.a`: static library
 - `lib/libmcl.so`: shared library
-
-# How to build with CMake
-
-For x86-64 Linux and macOS.
-```
-mkdir build
-cd build
-cmake ..
-make
-```
-
-For other platforms (including MinGW), clang++ is required.
-```
-mkdir build
-cd build
-cmake .. -DCMAKE_CXX_COMPILER=clang++
-make
-```
-Use `clang++` instead of gcc on mingw.
-
-For Visual Studio, (REMARK : It is not maintained; use the vcxproj file.)
-```
-mkdir build
-cd build
-cmake .. -A x64
-msbuild mcl.sln /p:Configuration=Release /m
-```
-`clang++` (e.g. the Visual Studio C++ Clang tools) is used for `src/base64.ll` if it is found, as `mklib.bat` does.
-Without it, the library is slower on CPUs without BMI2/ADX.
-- `lib/Release/mcl.lib`: static library
-- `bin/Release/{mcl.lib,mcl.dll}`: dynamic library
-`cmake --install` puts them in `lib/` and `bin/` of the prefix in the same way.
-They use the static CRT (`/MT`) as `mklib.bat` does; `-DMCL_MSVC_RUNTIME_DLL=ON` selects `/MD`.
-
-## How to build a static library with Visual Studio
-Open `mcl.sln` and build it.
-`src/proj/mcllib/mcllib.vcxproj` is to build a static library `lib/mcl.lib`, which is built with `MCL_FP_BIT=384`.
-
-## options
-
-see `cmake .. -LA`.
-
-## tests
-Build test binaries in `./bin`.
-```
-cmake .. -DMCL_BUILD_TESTING=ON
-make -j4
-```
-
 
 ## How to make from src/{base,bint}{32,64}.ll
 
@@ -217,6 +179,50 @@ cd <mcl dir>
 make ARCH=x86 LLVM_VER=-21 GMP_DIR=<install dir>
 ```
 
+# How to build with CMake
+
+For x86-64 Linux and macOS.
+```
+mkdir build
+cd build
+cmake ..
+make
+```
+
+For other platforms (including MinGW), clang++ is required.
+```
+mkdir build
+cd build
+cmake .. -DCMAKE_CXX_COMPILER=clang++
+make
+```
+Use `clang++` instead of gcc on mingw.
+
+For Visual Studio,
+```
+mkdir build
+cd build
+cmake .. -A x64
+msbuild mcl.sln /p:Configuration=Release /m
+```
+`clang++` (e.g. the Visual Studio C++ Clang tools) is used for `src/base64.ll` if it is found, as `mklib.bat` does.
+Without it, the library is slower on CPUs without BMI2/ADX.
+- `lib/Release/mcl.lib`: static library
+- `bin/Release/{mcl.lib,mcl.dll}`: dynamic library
+`cmake --install` puts them in `lib/` and `bin/` of the prefix in the same way.
+They use the static CRT (`/MT`) as `mklib.bat` does; `-DMCL_MSVC_RUNTIME_DLL=ON` selects `/MD`.
+
+## options
+
+see `cmake .. -LA`.
+
+## tests
+Build test binaries in `./bin`.
+```
+cmake .. -DMCL_BUILD_TESTING=ON
+make -j4
+```
+
 # How to build a library for arm with clang++ on Linux
 
 ```
@@ -237,6 +243,8 @@ make -f Makefile.cross test TARGET=riscv64-linux-gnu LD_PREFIX=riscv64-linux-gnu
 ```
 
 # How to build on 64-bit Windows with Visual Studio
+
+The batch files are the primary way to build on Windows; CMake is also supported (see [How to build with CMake](#how-to-build-with-cmake)).
 
 `mklib.bat` builds the library and `mk.bat` builds a test or sample with it.
 ```
@@ -274,11 +282,6 @@ mklib -256 -grumpkin
 mk -s test\grumpkin_test.cpp && bin\grumpkin_test.exe
 ```
 A C++ client of `mcl.dll` must be compiled with `/DMCL_DLL` (`mk -d` does it); the static data of Fp, Fr, G1, and G2 then refers to the instances in the DLL.
-(not maintained)
-Open mcl.sln and build or if you have msbuild.exe
-```
-msbuild /p:Configuration=Release
-```
 
 # How to build ARM64 Windows binaries on x64 Windows
 Install Clang for Visual Studio.
@@ -321,25 +324,12 @@ cmake --build build --config Release
 - The toolchain file is only needed for the x64-host cross build. On ARM64
 Windows the build is detected automatically and uses the same code path.
 
-# C# test
-
-```
-cd mcl
-mklib dll
-cd ffi/cs
-dotnet build mcl.sln
-cd ../../bin
-../ffi/cs/test/bin/Debug/net8.0/test.exe
-```
-
 # How to build for wasm(WebAssembly)
 mcl supports emcc (Emscripten) and `test/bn_test.cpp` runs on browsers such as Firefox, Chrome and Edge.
 
 * [IBE on browser](https://herumi.github.io/mcl-wasm/ibe-demo.html)
 * [SHE on browser](https://herumi.github.io/she-wasm/she-demo.html)
 * [BLS signature on browser](https://herumi.github.io/bls-wasm/bls-demo.html)
-
-The timing of a pairing on `BN254` is 2.8msec on 64-bit Firefox with Skylake 3.4GHz.
 
 ## Standalone wasm build with Makefile.wasm
 
@@ -361,30 +351,33 @@ This generates `lib/mcl.wasm` and `lib/mcl_c.js` (wasm binary embedded as base64
 
 Set `LLVM_VER` to match your installed LLVM version suffix (e.g., `-21` for `clang-21`).
 
-# Node.js
+# Language bindings
+
+## Node.js
 
 * [mcl-wasm](https://www.npmjs.com/package/mcl-wasm) pairing library
 * [bls-wasm](https://www.npmjs.com/package/bls-wasm) BLS signature library
 * [she-wasm](https://www.npmjs.com/package/she-wasm) 2 Level Homomorphic Encryption library
+
+## Java
+See [java.md](https://github.com/herumi/mcl/blob/master/ffi/java/java.md)
+
+## C#
+
+```
+cd mcl
+mklib dll
+cd ffi/cs
+dotnet build mcl.sln
+cd ../../bin
+../ffi/cs/test/bin/Debug/net8.0/test.exe
+```
 
 # API for Two level homomorphic encryption
 * [_Efficient Two-level Homomorphic Encryption in Prime-order Bilinear Groups and A Fast Implementation in WebAssembly_](https://dl.acm.org/citation.cfm?doid=3196494.3196552), N. Attrapadung, G. Hanaoka, S. Mitsunari, Y. Sakai,
 K. Shimizu, and T. Teruya. ASIACCS 2018
 * [she-api](https://github.com/herumi/mcl/blob/master/misc/she/she-api.md)
 * [she-api(Japanese)](https://github.com/herumi/mcl/blob/master/misc/she/she-api-ja.md)
-
-# Java API
-See [java.md](https://github.com/herumi/mcl/blob/master/ffi/java/java.md)
-
-# License
-
-modified new BSD License
-http://opensource.org/licenses/BSD-3-Clause
-
-This library contains parts of the following software, licensed under the BSD-3-Clause license.
-* [xbyak](https://github.com/herumi/xbyak)
-* [cybozulib](https://github.com/herumi/cybozulib)
-* [Lifted-ElGamal](https://github.com/aistcrypt/Lifted-ElGamal)
 
 # References
 * [ate-pairing](https://github.com/herumi/ate-pairing/)
@@ -399,7 +392,24 @@ This library contains parts of the following software, licensed under the BSD-3-
 * [_Skew Frobenius Map and Efficient Scalar Multiplication for Pairing–Based Cryptography_](https://www.researchgate.net/publication/221282560_Skew_Frobenius_Map_and_Efficient_Scalar_Multiplication_for_Pairing-Based_Cryptography),
 Y. Sakemi, Y. Nogami, K. Okeya, Y. Morikawa, CANS 2008.
 
-# compatibility
+# Compatibility
+
+## Version v4 includes breaking changes.
+- v4.30 re-adds support for Haswell or older CPUs, but this is likely to be removed again in roughly a year.
+  - BMI2 (mulx) and ADX (adox, adcx) are used if the CPU supports them (Broadwell (2014) or later); `MCL_CPU=noadx` forces the portable code.
+- v4.00 - v4.20 do not support Haswell or older CPUs.
+
+## Version v3 includes breaking changes to lib/dll specifications.
+- The default `mcl.{a,lib}` supports up to 384 bits for the field Fp over which the elliptic curve is defined,
+and up to 256 bits for the order field Fr of the elliptic curve (`MCL_FP_BIT=384`, `MCL_FR_BIT=256`).
+`MCL_FP_BIT` and `MCL_FR_BIT` must be at most 384 (`MCL_BINT_MAX_BIT` in `include/mcl/config.hpp`; the generated low-level functions support up to 384-bit multiplication),
+so the initialization of a curve over a larger prime such as BN462 fails.
+To enlarge the limit (up to 576 for the x64 assembly), set `MCL_BINT_MAX_BIT` in `include/mcl/config.hpp` and `BINT_MUL_N` (= `MCL_BINT_MAX_BIT` / 64) in `Makefile` to the same size,
+and regenerate the low-level functions by `make update_all_asm` (requires LLVM) and `make header`.
+- The arguments of the Fp/Fr initialization function have been changed.
+- `mclbn***.{a,lib}` has been merged into mcl.{a,lib} and removed.
+
+## Older versions
 
 - mclBnGT_inv returns a - b w, a conjugate of x for x = a + b w in Fp12 = Fp6[w]
   - use mclBnGT_invGeneric if x is not in GT
@@ -410,63 +420,78 @@ Y. Sakemi, Y. Nogami, K. Okeya, Y. Morikawa, CANS 2008.
 - break backward compatibility of mapToGi for BLS12. A map-to-function for BN is used.
 (The old function, which used to be enabled by defining `MCL_USE_OLD_MAPTO_FOR_BLS12`, has been removed.)
 
-# FAQ
-
-## How do I set the hash value to Fr?
-The behavior of the `setHashOf` function may be a little different from what you want.
-  - https://github.com/herumi/mcl/blob/master/api.md#hash-to-curve-function
-  - https://github.com/herumi/mcl/blob/master/api.md#set-bufsize-bytes-from-buf-to-x-with-masking-according-to-the-following-method
-
-Please use the following code:
-```
-template<class F>
-void setHash(F& x, const void *msg, size_t msgSize)
-{
-    uint8_t md[32];
-    mcl::fp::sha256(md, sizeof(md), msg, msgSize);
-    x.setBigEndianMod(md, sizeof(md));
-    // or x.setLittleEndianMod(md, sizeof(md));
-}
-```
-
-
 # History
-- 2022/Apr/10 v1.60 improve {G1,G2}::mulVec
-- 2022/Mar/25 v1.59 add set DST functions for hashMapToGi
-- 2022/Mar/24 add F::invVec, G::normalizeVec
-- 2022/Mar/08 v1.58 improve SECP256K1 for x64
-- 2022/Feb/13 v1.57 add mulVecMT
-- 2021/Aug/26 v1.52 improve {G1,G2}::isValidOrder() for BLS12-381
-- 2021/May/04 v1.50 support s390x(systemz)
-- 2021/Apr/21 v1.41 fix inner function of mapToGi for large dst (not affect hashAndMapToGi)
-- 2021/May/24 v1.40 fix sigsegv in valgrind
-- 2021/Jan/28 v1.31 fix : call setOrder in init for isValidOrder
-- 2021/Jan/28 v1.30 a little optimization of Fp operations
-- 2020/Nov/14 v1.28 support M1 mac
-- 2020/Jun/07 v1.22 remove old hash-to-curve functions
-- 2020/Jun/04 v1.21 mapToG1 and hashAndMapToG1 are compatible to irtf/eip-2537
-- 2020/May/13 v1.09 support draft-irtf-cfrg-hash-to-curve-07
-- 2020/Mar/26 v1.07 change DST for hash-to-curve-06
-- 2020/Mar/15 v1.06 support hash-to-curve-06
-- 2020/Jan/31 v1.05 mclBn_ethMsgToFp2 has changed to append zero byte at the end of msg
-- 2020/Jan/25 v1.04 add new hash functions
-- 2019/Dec/05 v1.03 disable to check the order in setStr
-- 2019/Sep/30 v1.00 add some functions to bn.h ; [api.md](api.md).
-- 2019/Sep/22 v0.99 add mclBnG1_mulVec, etc.
-- 2019/Sep/08 v0.98 bugfix Ec::add(P, Q, R) when P == R
-- 2019/Aug/14 v0.97 add some C api functions
-- 2019/Jul/26 v0.96 improved scalar multiplication
-- 2019/Jun/03 v0.95 fix a parser of 0b10 with base = 16
-- 2019/Apr/29 v0.94 mclBn_setETHserialization supports [ETH2.0 serialization of BLS12-381](https://www.ietf.org/archive/id/draft-irtf-cfrg-pairing-friendly-curves-11.html#name-point-serialization-procedu)
-- 2019/Apr/24 v0.93 support ios
-- 2019/Mar/22 v0.92 shortcut for Ec::mul(Px, P, x) if P = 0
-- 2019/Mar/21 python binding of she256 for Linux/Mac/Windows
-- 2019/Mar/14 v0.91 modp supports mcl-wasm
-- 2019/Mar/12 v0.90 fix Vint::setArray(x) for x == this
-- 2019/Mar/07 add mclBnFr_setLittleEndianMod, mclBnFp_setLittleEndianMod
-- 2019/Feb/20 LagrangeInterpolation sets out = yVec[0] if k = 1
-- 2019/Jan/31 add mclBnFp_mapToG1, mclBnFp2_mapToG2
-- 2019/Jan/31 fix crash on x64-CPU without AVX (thanks to mortdeus)
+- 2026/12/04 v4.46 improve the performance of squareRoot, hashAndMapTo{G1, G2}, pairing on BN_SNARK1, multi-thread version of msm.
+- 2026/11/30 v4.45
+  - `MCL_USE_GRUMPKIN=1` fixes the curve to BN\_SNARK1 and Grumpkin. The initialization of another curve or modulus (e.g., `initPairing(BN254)`, `initCurve<G1>(MCL_SECP256K1)`, `Fp::init(p)`) fails and does not change the current state (see [api.md](api.md#parameter-settings-and-supported-curves)).
+  - `MCL_USE_GRUMPKIN=2` (`MCL_FP_BIT=MCL_FR_BIT=384`) fixes the curve to BN382 (`MCL_BN382` = `MCL_BN381_1`) and Grumpkin382, the 2-cycle partner of BN382.
+  - `initGrumpkin()` calls `initPairing` of the fixed curve, and fails if the `MCL_USE_GRUMPKIN` of the caller is not equal to that of the library.
+  - fix getStr() writing one byte past the buffer
+- 2026/11/18 v4.44
+  - `mulVec` keeps its work buffers and reuses them in the next call to reduce page faults (effective mainly on Windows).
+    - `mcl::ec::freeMulVecBuffer()` / `mclBn_freeMulVecBuffer()` frees them (see [api.md](api.md#the-work-buffers-of-mulvec)).
+  - `parallelForThread` takes the tasks dynamically, so that a slow thread does not make the others wait.
+  - Add `Fp::setArrayRaw`. `mklib.bat` supports `-256` and `-grumpkin`.
+- 2026/11/11 v4.43
+  - `mulVec` (MSM) runs in parallel by a parallel-for registered with `mcl::ec::setParallelFor` (see [api.md](api.md#multi-scalar-multiplication)).
+  - `mulVecMT` and `millerLoopVecMT` use the threads of the OS by default; OpenMP is no longer used (`MCL_USE_OMP` is removed).
+  - Add the Grumpkin curve (class `GG`). `initGrumpkin()` after `initPairing(BN_SNARK1)`; add / mul / mulVec (MSM) / serialization (no pairing, no hash-to-curve).
+    - Available only with `MCL_USE_GRUMPKIN=1` (requires `MCL_FP_BIT=256`).
+- 2026/11/06 v4.42 improve the performance of MSM ({G1,G2}::mulVec) since v4.30 about 1.5-2.3x (w/ AVX-512 IFMA), 1.3-1.7x (w/o AVX-512), and 1.2-1.8x (Apple M4).
+- 2026/11/04 v4.40 improve the performance of hashAndMapTo{G1,G2} by using SHA-NI for SHA-256.
+- 2026/10/18 v4.30 re-add support for Haswell or older CPUs
+- 2026/10/02 v4.20 improve the performance of finalExp by about 12% and pairing by about 8%.
+- 2026/09/16 v4.00 improve the performance of pairing on Apple M4 (aarch64) by about 14%. Haswell or older CPUs are not supported (see [Compatibility](#compatibility)).
+- 2025/09/23 v3.04 fix memory leak of some operations on Windows
+- 2025/07/14 v3.01 remove unintended G1::isValidOrder on BN curve. This improves the performance of deserialization of a point of G1.
+- 2025/05/22 v3.00 breaking changes to lib/dll specifications (see [Compatibility](#compatibility))
+- 2022/04/11 v1.61 fix mul(G, G, F) for F = Fp
+- 2022/04/10 v1.60 improve {G1,G2}::mulVec
+- 2022/03/25 v1.59 add set DST functions for hashMapToGi
+- 2022/03/24 add F::invVec, G::normalizeVec
+- 2022/03/08 v1.58 improve SECP256K1 for x64
+- 2022/02/13 v1.57 add mulVecMT
+- 2021/08/26 v1.52 improve {G1,G2}::isValidOrder() for BLS12-381
+- 2021/05/04 v1.50 support s390x(systemz)
+- 2021/04/21 v1.41 fix inner function of mapToGi for large dst (not affect hashAndMapToGi)
+- 2021/05/24 v1.40 fix sigsegv in valgrind
+- 2021/01/28 v1.31 fix: call setOrder in init for isValidOrder
+- 2021/01/28 v1.30 a little optimization of Fp operations
+- 2020/11/14 v1.28 support M1 mac
+- 2020/06/07 v1.22 remove old hash-to-curve functions
+- 2020/06/04 v1.21 mapToG1 and hashAndMapToG1 are compatible to irtf/eip-2537
+- 2020/05/13 v1.09 support draft-irtf-cfrg-hash-to-curve-07
+- 2020/03/26 v1.07 change DST for hash-to-curve-06
+- 2020/03/15 v1.06 support hash-to-curve-06
+- 2020/01/31 v1.05 mclBn_ethMsgToFp2 has changed to append zero byte at the end of msg
+- 2020/01/25 v1.04 add new hash functions
+- 2019/12/05 v1.03 disable to check the order in setStr
+- 2019/09/30 v1.00 add some functions to bn.h; [api.md](api.md).
+- 2019/09/22 v0.99 add mclBnG1_mulVec, etc.
+- 2019/09/08 v0.98 bugfix Ec::add(P, Q, R) when P == R
+- 2019/08/14 v0.97 add some C api functions
+- 2019/07/26 v0.96 improved scalar multiplication
+- 2019/06/03 v0.95 fix a parser of 0b10 with base = 16
+- 2019/04/29 v0.94 mclBn_setETHserialization supports [ETH2.0 serialization of BLS12-381](https://www.ietf.org/archive/id/draft-irtf-cfrg-pairing-friendly-curves-11.html#name-point-serialization-procedu)
+- 2019/04/24 v0.93 support ios
+- 2019/03/22 v0.92 shortcut for Ec::mul(Px, P, x) if P = 0
+- 2019/03/21 python binding of she256 for Linux/Mac/Windows
+- 2019/03/14 v0.91 modp supports mcl-wasm
+- 2019/03/12 v0.90 fix Vint::setArray(x) for x == this
+- 2019/03/07 add mclBnFr_setLittleEndianMod, mclBnFp_setLittleEndianMod
+- 2019/02/20 LagrangeInterpolation sets out = yVec[0] if k = 1
+- 2019/01/31 add mclBnFp_mapToG1, mclBnFp2_mapToG2
+- 2019/01/31 fix crash on x64-CPU without AVX (thanks to mortdeus)
+
+# License
+
+modified new BSD License
+http://opensource.org/licenses/BSD-3-Clause
+
+This library contains parts of the following software, licensed under the BSD-3-Clause license.
+* [xbyak](https://github.com/herumi/xbyak)
+* [cybozulib](https://github.com/herumi/cybozulib)
+* [Lifted-ElGamal](https://github.com/aistcrypt/Lifted-ElGamal)
 
 # Author
 
