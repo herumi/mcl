@@ -160,6 +160,7 @@ void testMulI(const mcl::fp::FpGenerator& fg, int pn)
 		mcl::gmp::setArray(my, z, pn + 1);
 		CYBOZU_TEST_EQUAL(mx, my);
 	}
+#ifdef NDEBUG
 	{
 		uint64_t x[MAX_N];
 		uint64_t z[MAX_N + 1];
@@ -167,6 +168,7 @@ void testMulI(const mcl::fp::FpGenerator& fg, int pn)
 		uint64_t y = rg.get64();
 		CYBOZU_BENCH_C("mulUnit", 10000000, fg.mulUnit_, z, x, y);
 	}
+#endif
 }
 #endif
 

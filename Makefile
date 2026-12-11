@@ -230,13 +230,17 @@ ifeq ($(MCL_MSM),1)
     MSM=msm_avx
   endif
   CFLAGS+=-DMCL_MSM=1
-  LIB_OBJ+=$(OBJ_DIR)/$(MSM).o
+  # msm_ifma.o : the 256-bit version (AVX2 + AVX-IFMA) of the same source with -DMCL_MSM_IFMA=1 (mcl::msm_ifma)
+  LIB_OBJ+=$(OBJ_DIR)/$(MSM).o $(OBJ_DIR)/msm_ifma.o
   # -mavx512f is not given : the kernels are compiled with the target attribute (MCL_MSM_AVX512_BEGIN / END in msm_avx.cpp),
   # otherwise the template instances shared with the other objects (COMDAT) may use AVX-512 and crash on a CPU without it
   MSM_CFLAGS=-std=c++11
 $(OBJ_DIR)/$(MSM).o: src/$(MSM).cpp src/$(MSM)_impl.hpp src/$(MSM)_para.h src/avx512.hpp
 	$(PRE)$(CXX) -c $< -o $@ $(CFLAGS) $(MSM_CFLAGS) $(CFLAGS_USER) -MMD -MP -MF $(@:.o=.d)
 -include $(OBJ_DIR)/$(MSM).d
+$(OBJ_DIR)/msm_ifma.o: src/$(MSM).cpp src/$(MSM)_impl.hpp src/$(MSM)_para.h src/avx_ifma.hpp
+	$(PRE)$(CXX) -c $< -o $@ $(CFLAGS) $(MSM_CFLAGS) $(CFLAGS_USER) -DMCL_MSM_IFMA=1 -MMD -MP -MF $(@:.o=.d)
+-include $(OBJ_DIR)/msm_ifma.d
 src/$(MSM)_para.h: src/gen_msm_para.py src/primetbl.py src/montgomery.py src/gen_glv.py
 	python3 src/gen_msm_para.py > $@
 else
@@ -425,6 +429,7 @@ sample: $(SAMPLE_EXE) $(MCL_LIB)
 
 TEST_EXE=$(addprefix $(EXE_DIR)/,$(TEST_SRC:.cpp=.exe))
 ifeq ($(MCL_MSM),1)
+  TEST_EXE+=$(EXE_DIR)/msm_ifma_test.exe # the same test for the 256-bit version (skipped if the CPU does not support AVX-IFMA)
   TEST_EXE+=$(EXE_DIR)/msm_test.exe # src/msm_avx.cpp with -DMCL_MSM_TEST (mulEachCurves tests every curve of the AVX-512 MSM)
 endif
 test_ci: $(TEST_EXE)
@@ -488,6 +493,11 @@ $(OBJ_DIR)/$(MSM)_test.o: src/$(MSM).cpp src/$(MSM)_impl.hpp src/$(MSM)_para.h s
 MSM_TEST_OBJ=$(OBJ_DIR)/$(MSM)_test.o $(filter-out $(OBJ_DIR)/msm_avx.o,$(LIB_OBJ))
 $(EXE_DIR)/msm_test.exe: $(MSM_TEST_OBJ) $(MCL_LIB)
 	$(PRE)$(CXX) -o $@ $(MSM_TEST_OBJ) $(LDFLAGS)
+$(OBJ_DIR)/msm_ifma_test.o: src/$(MSM).cpp src/$(MSM)_impl.hpp src/$(MSM)_para.h src/avx_ifma.hpp
+	$(PRE)$(CXX) -c $< -o $@ $(CFLAGS) $(MSM_CFLAGS) $(CFLAGS_USER) -DMCL_MSM_IFMA=1 -DMCL_MSM_TEST -MMD -MP -MF $(OBJ_DIR)/msm_ifma_test.d
+MSM_IFMA_TEST_OBJ=$(OBJ_DIR)/msm_ifma_test.o $(filter-out $(OBJ_DIR)/msm_ifma.o,$(LIB_OBJ))
+$(EXE_DIR)/msm_ifma_test.exe: $(MSM_IFMA_TEST_OBJ) $(MCL_LIB)
+	$(PRE)$(CXX) -o $@ $(MSM_IFMA_TEST_OBJ) $(LDFLAGS)
 -include $(OBJ_DIR)/msm_test.d
 
 make_tbl:

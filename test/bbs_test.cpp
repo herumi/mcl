@@ -1580,6 +1580,438 @@ CYBOZU_TEST_AUTO(pred_bench)
 }
 
 /*
+	tests of the extension (signature on a commitment and proof with a commitment)
+	messages : ms[0..n) where the holder has ms[i] for i in holderIdxs and the signer has ms[i] for i in signerIdxs
+*/
+typedef std::vector<mclBnG1> G1Vec;
+
+// sum_k H[idxs[k]] * ms[idxs[k]]
+mclBnG1 commitMsgs(const FrVec& ms, const uint32_t *idxs, size_t n)
+{
+	G1Vec H(ms.size());
+	CYBOZU_TEST_ASSERT(bbsGetGenerators(0, H.data(), uint32_t(ms.size())));
+	mclBnG1 C;
+	mclBnG1_clear(&C);
+	for (size_t k = 0; k < n; k++) {
+		mclBnG1 T;
+		mclBnG1_mul(&T, &H[idxs[k]], &ms[idxs[k]]);
+		mclBnG1_add(&C, &C, &T);
+	}
+	return C;
+}
+
+// generators of an application which are independent of those of BBS
+G1Vec makeComGens(size_t n)
+{
+	G1Vec v(n);
+	for (size_t i = 0; i < n; i++) {
+		char buf[32];
+		snprintf(buf, sizeof(buf), "bbs_test.com.%d", int(i));
+		CYBOZU_TEST_EQUAL(mclBnG1_hashAndMapTo(&v[i], buf, strlen(buf)), 0);
+	}
+	return v;
+}
+
+std::string toHex(const mclBnG1& P)
+{
+	uint8_t buf[128];
+	return toHex(buf, mclBnG1_serialize(buf, sizeof(buf), &P));
+}
+
+CYBOZU_TEST_AUTO(getGenerators)
+{
+	const uint32_t n = uint32_t(maxMsgN);
+	G1Vec H(n);
+	mclBnG1 Q1;
+	CYBOZU_TEST_ASSERT(bbsGetGenerators(&Q1, H.data(), n));
+	const G1 *gen = bbs::local::getGenerators();
+	CYBOZU_TEST_ASSERT(mclBnG1_isEqual(&Q1, reinterpret_cast<const mclBnG1*>(&gen[0])));
+	for (uint32_t i = 0; i < n; i++) {
+		CYBOZU_TEST_ASSERT(mclBnG1_isEqual(&H[i], reinterpret_cast<const mclBnG1*>(&gen[1 + i])));
+	}
+	// Q1 is optional
+	G1Vec H2(3);
+	CYBOZU_TEST_ASSERT(bbsGetGenerators(0, H2.data(), 3));
+	for (uint32_t i = 0; i < 3; i++) CYBOZU_TEST_ASSERT(mclBnG1_isEqual(&H2[i], &H[i]));
+	CYBOZU_TEST_ASSERT(bbsGetGenerators(&Q1, H2.data(), 0));
+	CYBOZU_TEST_ASSERT(!bbsGetGenerators(&Q1, H.data(), n + 1));
+}
+
+CYBOZU_TEST_AUTO(signCommitment)
+{
+	bbsSecretKey sec;
+	bbsPublicKey pub;
+	setSecretKey(sec, g_secHex);
+	setPublicKey(pub, g_pubHex);
+	const Bytes header = fromHex(g_headerHex);
+	const Bytes ph = fromHex(g_phHex);
+	const Msgs msgs = getMsgs();
+	const FrVec ms = toFrVec(msgs);
+	const uint32_t n = msgs.n(); // 10
+
+	// the holder has 0, 1, 3, 4, 7 and the signer has 2, 5, 6, 8, 9
+	const uint32_t holderIdxs[] = { 0, 1, 3, 4, 7 };
+	const uint32_t signerIdxs[] = { 2, 5, 6, 8, 9 };
+	const uint32_t holderN = CYBOZU_NUM_OF_ARRAY(holderIdxs);
+	const uint32_t signerN = CYBOZU_NUM_OF_ARRAY(signerIdxs);
+	const mclBnG1 C = commitMsgs(ms, holderIdxs, holderN);
+	const FrVec signerMs = selectFr(ms, signerIdxs, signerN);
+
+	bbsSignature sig;
+	CYBOZU_TEST_ASSERT(bbsSignCommitment(&sig, &sec, &pub, header.data(), header.size(), &C, n, signerMs.data(), signerIdxs, signerN));
+	// the signature is that of the spec for all the messages
+	CYBOZU_TEST_ASSERT(bbsVerifyFr(&sig, &pub, header.data(), header.size(), ms.data(), n));
+	CYBOZU_TEST_ASSERT(bbsVerify(&sig, &pub, header.data(), header.size(), msgs.p(), msgs.sizes(), n));
+	CYBOZU_TEST_ASSERT(!bbsVerifyFr(&sig, &pub, 0, 0, ms.data(), n));
+	for (uint32_t i = 0; i < n; i++) {
+		FrVec wrong = ms;
+		bbsUint64ToFr(&wrong[i], 5);
+		CYBOZU_TEST_ASSERT(!bbsVerifyFr(&sig, &pub, header.data(), header.size(), wrong.data(), n));
+	}
+	{
+		// A is the same as that of bbsSignFr with the same e
+		bbsSignature sig2;
+		CYBOZU_TEST_ASSERT(bbsSignFr(&sig2, &sec, &pub, header.data(), header.size(), ms.data(), n));
+		CYBOZU_TEST_ASSERT(!bbsIsEqualSignature(&sig, &sig2)); // e is different
+		// deterministic
+		CYBOZU_TEST_ASSERT(bbsSignCommitment(&sig2, &sec, &pub, header.data(), header.size(), &C, n, signerMs.data(), signerIdxs, signerN));
+		CYBOZU_TEST_ASSERT(bbsIsEqualSignature(&sig, &sig2));
+	}
+	{
+		// the proof of the spec
+		const uint32_t discIdxs[] = { 1, 2, 7, 9 };
+		const uint32_t discN = CYBOZU_NUM_OF_ARRAY(discIdxs);
+		const FrVec discMs = selectFr(ms, discIdxs, discN);
+		Bytes proof(bbsGetProofSize(n - discN));
+		CYBOZU_TEST_EQUAL(bbsProofGenFr(proof.data(), proof.size(), &pub, &sig, header.data(), header.size(), ph.data(), ph.size(), ms.data(), n, discIdxs, discN), proof.size());
+		CYBOZU_TEST_ASSERT(bbsProofVerifyFr(&pub, proof.data(), proof.size(), header.data(), header.size(), ph.data(), ph.size(), discMs.data(), discIdxs, discN));
+	}
+	{
+		// the signer has no message
+		IntVec all(n);
+		for (uint32_t i = 0; i < n; i++) all[i] = i;
+		const mclBnG1 Call = commitMsgs(ms, all.data(), n);
+		bbsSignature sig2;
+		CYBOZU_TEST_ASSERT(bbsSignCommitment(&sig2, &sec, &pub, header.data(), header.size(), &Call, n, 0, 0, 0));
+		CYBOZU_TEST_ASSERT(bbsVerifyFr(&sig2, &pub, header.data(), header.size(), ms.data(), n));
+		// the holder has no message (C = 0)
+		mclBnG1 zero;
+		mclBnG1_clear(&zero);
+		CYBOZU_TEST_ASSERT(bbsSignCommitment(&sig2, &sec, &pub, header.data(), header.size(), &zero, n, ms.data(), all.data(), n));
+		CYBOZU_TEST_ASSERT(bbsVerifyFr(&sig2, &pub, header.data(), header.size(), ms.data(), n));
+		// no message
+		CYBOZU_TEST_ASSERT(bbsSignCommitment(&sig2, &sec, &pub, header.data(), header.size(), &zero, 0, 0, 0, 0));
+		CYBOZU_TEST_ASSERT(bbsVerifyFr(&sig2, &pub, header.data(), header.size(), 0, 0));
+	}
+	{
+		// another commitment, header, msgN or messages of the signer
+		bbsSignature sig2;
+		const mclBnG1 C2 = commitMsgs(ms, holderIdxs, holderN - 1);
+		CYBOZU_TEST_ASSERT(bbsSignCommitment(&sig2, &sec, &pub, header.data(), header.size(), &C2, n, signerMs.data(), signerIdxs, signerN));
+		CYBOZU_TEST_ASSERT(!bbsVerifyFr(&sig2, &pub, header.data(), header.size(), ms.data(), n));
+		CYBOZU_TEST_ASSERT(bbsSignCommitment(&sig2, &sec, &pub, 0, 0, &C, n, signerMs.data(), signerIdxs, signerN));
+		CYBOZU_TEST_ASSERT(!bbsVerifyFr(&sig2, &pub, header.data(), header.size(), ms.data(), n));
+		CYBOZU_TEST_ASSERT(bbsVerifyFr(&sig2, &pub, 0, 0, ms.data(), n));
+		CYBOZU_TEST_ASSERT(bbsSignCommitment(&sig2, &sec, &pub, header.data(), header.size(), &C, n + 1, signerMs.data(), signerIdxs, signerN));
+		CYBOZU_TEST_ASSERT(!bbsVerifyFr(&sig2, &pub, header.data(), header.size(), ms.data(), n));
+		FrVec wrong = signerMs;
+		bbsUint64ToFr(&wrong[2], 5);
+		CYBOZU_TEST_ASSERT(bbsSignCommitment(&sig2, &sec, &pub, header.data(), header.size(), &C, n, wrong.data(), signerIdxs, signerN));
+		CYBOZU_TEST_ASSERT(!bbsVerifyFr(&sig2, &pub, header.data(), header.size(), ms.data(), n));
+	}
+	{
+		// invalid parameters
+		bbsSignature sig2;
+		const uint32_t notAscending[] = { 2, 6, 5, 8, 9 };
+		const uint32_t same[] = { 2, 5, 5, 8, 9 };
+		const uint32_t tooLarge[] = { 2, 5, 6, 8, n };
+		CYBOZU_TEST_ASSERT(!bbsSignCommitment(&sig2, &sec, &pub, header.data(), header.size(), &C, n, signerMs.data(), notAscending, signerN));
+		CYBOZU_TEST_ASSERT(!bbsSignCommitment(&sig2, &sec, &pub, header.data(), header.size(), &C, n, signerMs.data(), same, signerN));
+		CYBOZU_TEST_ASSERT(!bbsSignCommitment(&sig2, &sec, &pub, header.data(), header.size(), &C, n, signerMs.data(), tooLarge, signerN));
+		CYBOZU_TEST_ASSERT(!bbsSignCommitment(&sig2, &sec, &pub, header.data(), header.size(), &C, signerN - 1, signerMs.data(), signerIdxs, signerN));
+		CYBOZU_TEST_ASSERT(!bbsSignCommitment(&sig2, &sec, &pub, header.data(), header.size(), &C, uint32_t(maxMsgN) + 1, signerMs.data(), signerIdxs, signerN));
+		bbsSecretKey zeroSec;
+		memset(&zeroSec, 0, sizeof(zeroSec));
+		CYBOZU_TEST_ASSERT(!bbsSignCommitment(&sig2, &zeroSec, &pub, header.data(), header.size(), &C, n, signerMs.data(), signerIdxs, signerN));
+		// a point which is not on the curve
+		mclBnG1 bad = C;
+		mclBnFp_setInt32(&bad.x, 1);
+		mclBnFp_setInt32(&bad.y, 1);
+		mclBnFp_setInt32(&bad.z, 1);
+		CYBOZU_TEST_ASSERT(!bbsSignCommitment(&sig2, &sec, &pub, header.data(), header.size(), &bad, n, signerMs.data(), signerIdxs, signerN));
+	}
+}
+
+struct ComTest {
+	bbsSecretKey sec;
+	bbsPublicKey pub;
+	bbsSignature sig;
+	Bytes header;
+	Bytes ph;
+	FrVec ms;
+	G1Vec gens;
+	mclBnFr t;
+	ComTest()
+	{
+		setSecretKey(sec, g_secHex);
+		setPublicKey(pub, g_pubHex);
+		header = fromHex(g_headerHex);
+		ph = fromHex(g_phHex);
+		ms = toFrVec(getMsgs());
+		CYBOZU_TEST_ASSERT(bbsSignFr(&sig, &sec, &pub, header.data(), header.size(), ms.data(), n()));
+		gens = makeComGens(n() + 1);
+		CYBOZU_TEST_EQUAL(mclBnFr_setByCSPRNG(&t), 0);
+	}
+	uint32_t n() const { return uint32_t(ms.size()); }
+	// gens[0..comN) and gens[n()] for t
+	G1Vec getGens(uint32_t comN) const
+	{
+		G1Vec v(gens.begin(), gens.begin() + comN);
+		v.push_back(gens[n()]);
+		return v;
+	}
+	mclBnG1 commit(const G1Vec& g, const uint32_t *comIdxs, uint32_t comN) const
+	{
+		mclBnG1 C;
+		mclBnG1_mul(&C, &g[comN], &t);
+		for (uint32_t k = 0; k < comN; k++) {
+			mclBnG1 T;
+			mclBnG1_mul(&T, &g[k], &ms[comIdxs[k]]);
+			mclBnG1_add(&C, &C, &T);
+		}
+		return C;
+	}
+	Bytes gen(const uint32_t *discIdxs, uint32_t discN, const G1Vec& g, const uint32_t *comIdxs, uint32_t comN) const
+	{
+		Bytes proof(bbsGetProofComSize(n() - discN));
+		const mclSize size = bbsProofGenCom(proof.data(), proof.size(), &pub, &sig, header.data(), header.size(), ph.data(), ph.size(), ms.data(), n(), discIdxs, discN, g.data(), comIdxs, comN, &t);
+		if (size == 0) return Bytes();
+		CYBOZU_TEST_EQUAL(size, proof.size());
+		return proof;
+	}
+	bool verify(const Bytes& proof, const uint32_t *discIdxs, uint32_t discN, const G1Vec& g, const uint32_t *comIdxs, uint32_t comN) const
+	{
+		const FrVec discMs = selectFr(ms, discIdxs, discN);
+		return bbsProofVerifyCom(&pub, proof.data(), proof.size(), header.data(), header.size(), ph.data(), ph.size(), discMs.data(), discIdxs, discN, g.data(), comIdxs, comN);
+	}
+};
+
+CYBOZU_TEST_AUTO(proofCom)
+{
+	const ComTest t;
+	const uint32_t n = t.n(); // 10
+	const uint32_t discIdxs[] = { 0, 2, 4, 6 };
+	const uint32_t discN = CYBOZU_NUM_OF_ARRAY(discIdxs);
+	const uint32_t U = n - discN;
+	const uint32_t comIdxs[] = { 1, 5, 9 };
+	const uint32_t comN = CYBOZU_NUM_OF_ARRAY(comIdxs);
+	const G1Vec g = t.getGens(comN);
+	const FrVec discMs = selectFr(t.ms, discIdxs, discN);
+
+	CYBOZU_TEST_EQUAL(bbsGetProofComSize(U), bbsGetProofSize(U) + 80);
+	const Bytes proof = t.gen(discIdxs, discN, g, comIdxs, comN);
+	CYBOZU_TEST_EQUAL(proof.size(), bbsGetProofComSize(U));
+	CYBOZU_TEST_ASSERT(t.verify(proof, discIdxs, discN, g, comIdxs, comN));
+	{
+		// commX in the proof
+		mclBnG1 commX;
+		CYBOZU_TEST_ASSERT(bbsGetProofComCommitment(&commX, proof.data(), proof.size()));
+		const mclBnG1 expected = t.commit(g, comIdxs, comN);
+		CYBOZU_TEST_ASSERT(mclBnG1_isEqual(&commX, &expected));
+		CYBOZU_TEST_ASSERT(!bbsGetProofComCommitment(&commX, proof.data(), bbsGetProofSize(0) + 79));
+	}
+	{
+		// two proofs are different and commX is the same (the same t)
+		const Bytes proof2 = t.gen(discIdxs, discN, g, comIdxs, comN);
+		CYBOZU_TEST_ASSERT(proof != proof2);
+		CYBOZU_TEST_ASSERT(t.verify(proof2, discIdxs, discN, g, comIdxs, comN));
+	}
+	// the base part is not a proof for ph
+	CYBOZU_TEST_ASSERT(!bbsProofVerifyFr(&t.pub, proof.data(), proof.size() - 80, t.header.data(), t.header.size(), t.ph.data(), t.ph.size(), discMs.data(), discIdxs, discN));
+	// each byte of the proof is bound
+	for (size_t i = 0; i < proof.size(); i++) {
+		Bytes wrong = proof;
+		wrong[i] ^= 1;
+		CYBOZU_TEST_ASSERT(!t.verify(wrong, discIdxs, discN, g, comIdxs, comN));
+	}
+	// wrong size
+	{
+		Bytes wrong = proof;
+		wrong.resize(proof.size() - 1);
+		CYBOZU_TEST_ASSERT(!t.verify(wrong, discIdxs, discN, g, comIdxs, comN));
+		wrong = proof;
+		wrong.resize(proof.size() + 32);
+		CYBOZU_TEST_ASSERT(!t.verify(wrong, discIdxs, discN, g, comIdxs, comN));
+		wrong.resize(79);
+		CYBOZU_TEST_ASSERT(!t.verify(wrong, discIdxs, discN, g, comIdxs, comN));
+		CYBOZU_TEST_ASSERT(!t.verify(Bytes(), discIdxs, discN, g, comIdxs, comN));
+	}
+	// other parameters of the verifier
+	{
+		const uint32_t comIdxs2[] = { 1, 5, 8 };
+		CYBOZU_TEST_ASSERT(!t.verify(proof, discIdxs, discN, g, comIdxs2, comN));
+		const uint32_t comIdxs3[] = { 1, 3, 5 };
+		CYBOZU_TEST_ASSERT(!t.verify(proof, discIdxs, discN, g, comIdxs3, comN));
+		CYBOZU_TEST_ASSERT(!t.verify(proof, discIdxs, discN, t.getGens(comN - 1), comIdxs, comN - 1));
+		for (uint32_t k = 0; k < comN + 1; k++) {
+			G1Vec g2 = g;
+			g2[k] = t.gens[n - 1];
+			CYBOZU_TEST_ASSERT(!t.verify(proof, discIdxs, discN, g2, comIdxs, comN));
+		}
+		G1Vec g2 = g;
+		std::swap(g2[0], g2[1]);
+		CYBOZU_TEST_ASSERT(!t.verify(proof, discIdxs, discN, g2, comIdxs, comN));
+		const uint32_t discIdxs2[] = { 0, 2, 4, 7 };
+		CYBOZU_TEST_ASSERT(!t.verify(proof, discIdxs2, discN, g, comIdxs, comN));
+		FrVec wrong = discMs;
+		wrong[1] = t.ms[1];
+		CYBOZU_TEST_ASSERT(!bbsProofVerifyCom(&t.pub, proof.data(), proof.size(), t.header.data(), t.header.size(), t.ph.data(), t.ph.size(), wrong.data(), discIdxs, discN, g.data(), comIdxs, comN));
+		CYBOZU_TEST_ASSERT(!bbsProofVerifyCom(&t.pub, proof.data(), proof.size(), 0, 0, t.ph.data(), t.ph.size(), discMs.data(), discIdxs, discN, g.data(), comIdxs, comN));
+		CYBOZU_TEST_ASSERT(!bbsProofVerifyCom(&t.pub, proof.data(), proof.size(), t.header.data(), t.header.size(), 0, 0, discMs.data(), discIdxs, discN, g.data(), comIdxs, comN));
+		bbsPublicKey wrongPub;
+		setPublicKey(wrongPub, g_wrongPubHex);
+		CYBOZU_TEST_ASSERT(!bbsProofVerifyCom(&wrongPub, proof.data(), proof.size(), t.header.data(), t.header.size(), t.ph.data(), t.ph.size(), discMs.data(), discIdxs, discN, g.data(), comIdxs, comN));
+	}
+	// invalid parameters of the prover
+	{
+		Bytes buf(proof.size());
+		const uint32_t disclosed[] = { 1, 4, 9 }; // 4 is disclosed
+		CYBOZU_TEST_ASSERT(t.gen(discIdxs, discN, g, disclosed, comN).empty());
+		CYBOZU_TEST_ASSERT(!t.verify(proof, discIdxs, discN, g, disclosed, comN));
+		const uint32_t notAscending[] = { 5, 1, 9 };
+		CYBOZU_TEST_ASSERT(t.gen(discIdxs, discN, g, notAscending, comN).empty());
+		const uint32_t tooLarge[] = { 1, 5, n };
+		CYBOZU_TEST_ASSERT(t.gen(discIdxs, discN, g, tooLarge, comN).empty());
+		CYBOZU_TEST_ASSERT(t.gen(discIdxs, discN, g, comIdxs, 0).empty());
+		CYBOZU_TEST_ASSERT(!t.verify(proof, discIdxs, discN, g, comIdxs, 0));
+		// the buffer is too small
+		CYBOZU_TEST_EQUAL(bbsProofGenCom(buf.data(), buf.size() - 1, &t.pub, &t.sig, t.header.data(), t.header.size(), t.ph.data(), t.ph.size(), t.ms.data(), n, discIdxs, discN, g.data(), comIdxs, comN, &t.t), 0u);
+	}
+	// all the patterns of one committed message, and all the undisclosed messages
+	{
+		const uint32_t disc1[] = { 3 };
+		IntVec all;
+		for (uint32_t i = 0; i < n; i++) {
+			if (i == 3) continue;
+			all.push_back(i);
+			const G1Vec g1 = t.getGens(1);
+			const Bytes p = t.gen(disc1, 1, g1, &i, 1);
+			CYBOZU_TEST_ASSERT(t.verify(p, disc1, 1, g1, &i, 1));
+			mclBnG1 commX;
+			CYBOZU_TEST_ASSERT(bbsGetProofComCommitment(&commX, p.data(), p.size()));
+			const mclBnG1 expected = t.commit(g1, &i, 1);
+			CYBOZU_TEST_ASSERT(mclBnG1_isEqual(&commX, &expected));
+			const uint32_t j = (i + 1) % n;
+			if (j != 3) CYBOZU_TEST_ASSERT(!t.verify(p, disc1, 1, g1, &j, 1));
+		}
+		const G1Vec gAll = t.getGens(uint32_t(all.size()));
+		const Bytes p = t.gen(disc1, 1, gAll, all.data(), uint32_t(all.size()));
+		CYBOZU_TEST_ASSERT(t.verify(p, disc1, 1, gAll, all.data(), uint32_t(all.size())));
+		// no disclosed message
+		all.insert(all.begin() + 3, 3);
+		const G1Vec gAll2 = t.getGens(n);
+		const Bytes p2 = t.gen(0, 0, gAll2, all.data(), n);
+		CYBOZU_TEST_EQUAL(p2.size(), bbsGetProofComSize(n));
+		CYBOZU_TEST_ASSERT(t.verify(p2, 0, 0, gAll2, all.data(), n));
+	}
+}
+
+// commX is the identity if the committed messages and t are zero
+CYBOZU_TEST_AUTO(proofCom_zero)
+{
+	ComTest t;
+	bbsUint64ToFr(&t.ms[1], 0);
+	bbsUint64ToFr(&t.ms[5], 0);
+	mclBnFr_clear(&t.t);
+	CYBOZU_TEST_ASSERT(bbsSignFr(&t.sig, &t.sec, &t.pub, t.header.data(), t.header.size(), t.ms.data(), t.n()));
+	const uint32_t discIdxs[] = { 0, 2 };
+	const uint32_t comIdxs[] = { 1, 5 };
+	const G1Vec g = t.getGens(2);
+	const Bytes proof = t.gen(discIdxs, 2, g, comIdxs, 2);
+	CYBOZU_TEST_ASSERT(!proof.empty());
+	CYBOZU_TEST_ASSERT(t.verify(proof, discIdxs, 2, g, comIdxs, 2));
+	mclBnG1 commX;
+	CYBOZU_TEST_ASSERT(bbsGetProofComCommitment(&commX, proof.data(), proof.size()));
+	CYBOZU_TEST_ASSERT(mclBnG1_isZero(&commX));
+	// the proof still binds the messages : a commitment to a nonzero message is not accepted
+	const uint32_t comIdxs2[] = { 1, 7 };
+	CYBOZU_TEST_ASSERT(!t.verify(proof, discIdxs, 2, g, comIdxs2, 2));
+	// t is zero and the messages are not
+	const uint32_t comIdxs3[] = { 3, 7 };
+	const Bytes proof3 = t.gen(discIdxs, 2, g, comIdxs3, 2);
+	CYBOZU_TEST_ASSERT(t.verify(proof3, discIdxs, 2, g, comIdxs3, 2));
+	CYBOZU_TEST_ASSERT(bbsGetProofComCommitment(&commX, proof3.data(), proof3.size()));
+	const mclBnG1 expected = t.commit(g, comIdxs3, 2);
+	CYBOZU_TEST_ASSERT(mclBnG1_isEqual(&commX, &expected));
+	CYBOZU_TEST_ASSERT(!mclBnG1_isZero(&commX));
+}
+
+// the whole flow : blind issuance and a proof with a commitment
+CYBOZU_TEST_AUTO(signCommitment_proofCom)
+{
+	bbsSecretKey sec;
+	bbsPublicKey pub;
+	CYBOZU_TEST_ASSERT(bbsInitSecretKey(&sec));
+	CYBOZU_TEST_ASSERT(bbsGetPublicKey(&pub, &sec));
+	// ms = (name, birthday, blinding factor s, expiry) : the holder has 0, 1, 2 and the signer sets 3
+	const uint32_t n = 4;
+	FrVec ms(n);
+	bbsMsgToFr(&ms[0], (const uint8_t*)"alice", 5);
+	bbsUint64ToFr(&ms[1], 19960320);
+	CYBOZU_TEST_EQUAL(mclBnFr_setByCSPRNG(&ms[2]), 0);
+	bbsUint64ToFr(&ms[3], 20270101);
+	const uint32_t holderIdxs[] = { 0, 1, 2 };
+	const uint32_t signerIdxs[] = { 3 };
+	const mclBnG1 C = commitMsgs(ms, holderIdxs, 3);
+	bbsSignature sig;
+	CYBOZU_TEST_ASSERT(bbsSignCommitment(&sig, &sec, &pub, 0, 0, &C, n, &ms[3], signerIdxs, 1));
+	CYBOZU_TEST_ASSERT(bbsVerifyFr(&sig, &pub, 0, 0, ms.data(), n));
+
+	// disclose the name and commit to the birthday and the expiry
+	const uint32_t discIdxs[] = { 0 };
+	const uint32_t comIdxs[] = { 1, 3 };
+	const G1Vec g = makeComGens(3);
+	mclBnFr t;
+	CYBOZU_TEST_EQUAL(mclBnFr_setByCSPRNG(&t), 0);
+	const uint8_t nonce[] = { 1, 2, 3, 4 };
+	Bytes proof(bbsGetProofComSize(n - 1));
+	CYBOZU_TEST_EQUAL(bbsProofGenCom(proof.data(), proof.size(), &pub, &sig, 0, 0, nonce, sizeof(nonce), ms.data(), n, discIdxs, 1, g.data(), comIdxs, 2, &t), proof.size());
+	CYBOZU_TEST_ASSERT(bbsProofVerifyCom(&pub, proof.data(), proof.size(), 0, 0, nonce, sizeof(nonce), &ms[0], discIdxs, 1, g.data(), comIdxs, 2));
+	const uint8_t nonce2[] = { 1, 2, 3, 5 };
+	CYBOZU_TEST_ASSERT(!bbsProofVerifyCom(&pub, proof.data(), proof.size(), 0, 0, nonce2, sizeof(nonce2), &ms[0], discIdxs, 1, g.data(), comIdxs, 2));
+}
+
+/*
+	the digest of a proof with a commitment made by a fixed random generator
+	The digest must not change by refactoring.
+*/
+CYBOZU_TEST_AUTO(com_fixed)
+{
+	SplitMix64 rg(12345);
+	mcl::fp::RandGen::setRandFunc(&rg, SplitMix64::read);
+	const ComTest t;
+	const uint32_t discIdxs[] = { 0, 2, 4, 6 };
+	const uint32_t comIdxs[] = { 1, 5, 9 };
+	const G1Vec g = t.getGens(3);
+	const Bytes proof = t.gen(discIdxs, 4, g, comIdxs, 3);
+	mcl::fp::RandGen::setRandFunc(0, 0);
+	CYBOZU_TEST_ASSERT(t.verify(proof, discIdxs, 4, g, comIdxs, 3));
+	uint8_t md[32];
+	cybozu::Sha256().digest(md, sizeof(md), proof.data(), proof.size());
+	CYBOZU_TEST_EQUAL(toHex(md, sizeof(md)), "cea10e6ac584c537c75506226ec38524b5a35405d8b98d722b3279bf26e47f3f");
+
+	// the signature on a commitment is deterministic
+	const uint32_t holderIdxs[] = { 0, 1, 3, 4, 7 };
+	const uint32_t signerIdxs[] = { 2, 5, 6, 8, 9 };
+	const mclBnG1 C = commitMsgs(t.ms, holderIdxs, 5);
+	const FrVec signerMs = selectFr(t.ms, signerIdxs, 5);
+	bbsSignature sig;
+	CYBOZU_TEST_ASSERT(bbsSignCommitment(&sig, &t.sec, &t.pub, t.header.data(), t.header.size(), &C, t.n(), signerMs.data(), signerIdxs, 5));
+	CYBOZU_TEST_EQUAL(toHex(C), "ad97f3b996f4a11c88ca3bd9f8896b34505cb41a83052bfcd4fa6e34bbce916f90c67ac563d5622b60cf1bb3a851f5bc");
+	CYBOZU_TEST_EQUAL(toHex(sig), "ab8c12a98cff76582ab091b10489e0fa9b5b6ccbacd0916393b23a4263633f283cd605b17c1d3bf0d9f3c45b8c20c7b81339d3d1f60fb0846f70c5beb067993e42da320558cf64649e7bd4dd50d8bff9");
+}
+
+/*
 	fixed values to compare with the output of wasm (test/test.ts)
 */
 CYBOZU_TEST_AUTO(fixed)

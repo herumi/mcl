@@ -60,11 +60,16 @@ struct Test {
 		Fp::init(p);
 		Fp x("-123456789");
 		Fp y("-0x7ffffffff");
+#ifdef NDEBUG
 		CYBOZU_BENCH("add", operator+, x, x);
 		CYBOZU_BENCH("sub", operator-, x, y);
 		CYBOZU_BENCH("mul", operator*, x, x);
 		CYBOZU_BENCH("sqr", Fp::sqr, x, x);
 		CYBOZU_BENCH("div", y += x; operator/, x, y);
+#else
+		(void)x;
+		(void)y;
+#endif
 	}
 };
 

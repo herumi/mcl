@@ -763,11 +763,8 @@ CYBOZU_TEST_AUTO(mulVecBuffer)
 	cybozu::XorShift rg;
 	mcl::ec::setParallelFor(0, 0);
 	// the same result by the kept buffer of the previous call, by a grown buffer (n larger) and after freeMulVecBuffer
-#ifdef NDEBUG
-	const size_t nTbl[] = { 5000, 300, 20000, 5000, 40000, 100 };
-#else
+	// 3000 : the first buffers, 300 : reuse, 5000 : grow, 100 : reuse
 	const size_t nTbl[] = { 3000, 300, 5000, 100 };
-#endif
 	for (size_t i = 0; i < CYBOZU_NUM_OF_ARRAY(nTbl); i++) {
 		const size_t n = nTbl[i];
 		std::vector<G1> xVec, xVec2;

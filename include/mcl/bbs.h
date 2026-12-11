@@ -262,6 +262,105 @@ MCL_DLL_API mclSize bbsProofGenEx(uint8_t *proof, mclSize maxProofSize, const bb
 */
 MCL_DLL_API bool bbsProofVerifyEx(const bbsPublicKey *pub, const uint8_t *proof, mclSize proofSize, const uint8_t *header, mclSize headerSize, const uint8_t *ph, mclSize phSize, const mclBnFr *discMsgs, const uint32_t *discIdxs, uint32_t discN, const bbsPredicate *preds, uint32_t predN);
 
+/*
+	extension which is not defined in the spec
+	signature on a commitment (blind issuance) and proof with a commitment to undisclosed messages
+
+	A holder who does not show some messages to the signer makes
+		C = sum_k H[idx_k] * m_k
+	for these messages with the generators H of bbsGetGenerators and sends C to the signer.
+	One of the messages should be a random scalar so that C hides the other messages.
+	bbsSignCommitment signs C and the messages of the signer.
+	The signature is a signature of the spec for all the messages, so the holder who knows all of them
+	uses bbsVerifyFr, bbsProofGenFr, etc. as usual, where the random scalar is one of the undisclosed messages.
+*/
+
+/*
+	get the generators of the spec
+	Input:
+		msgN: number of messages (msgN <= maxMsgN of bbsInit)
+	Output:
+		Q1: Q_1 of the spec. optional (NULL if not necessary)
+		H: array of size msgN. H[i] is the generator of msgs[i] (H_(i+1) of the spec)
+	Return:
+		true: success
+*/
+MCL_DLL_API bool bbsGetGenerators(mclBnG1 *Q1, mclBnG1 *H, uint32_t msgN);
+
+/*
+	sign a commitment of the holder and the messages of the signer
+		B = P1 + Q_1 * domain + C + sum_k H[idxs[k]] * msgs[k], A = B * (1 / (SK + e))
+	e is computed from sec, C, idxs, msgs and domain (it is not e of bbsSign).
+	Input:
+		sec: secret key
+		pub: public key
+		header: optional (NULL with headerSize = 0)
+		C: commitment made by the holder to the messages whose indexes are not in idxs
+		msgN: number of all messages (those of the holder and those of the signer)
+		msgs: scalars of the messages of the signer
+		idxs: indexes of msgs in strictly ascending order (idxs[k] < msgN)
+		n: number of the messages of the signer (n <= msgN)
+	Output:
+		sig: generated signature
+	Return:
+		true: success
+	The signer MUST verify in advance that the holder knows the opening of C for the generators H[i] with i not in idxs
+	(a proof of knowledge is not a part of this function).
+	Otherwise the holder can make C which cancels the messages of the signer and get a signature on other messages at idxs.
+*/
+MCL_DLL_API bool bbsSignCommitment(bbsSignature *sig, const bbsSecretKey *sec, const bbsPublicKey *pub, const uint8_t *header, mclSize headerSize, const mclBnG1 *C, uint32_t msgN, const mclBnFr *msgs, const uint32_t *idxs, uint32_t n);
+
+/*
+	proof with a commitment to undisclosed messages
+	A proof of bbsProofGenCom shows in addition to the statements of bbsProofGenFr that
+		commX = sum_{k < comN} comGens[k] * msgs[comIdxs[k]] + comGens[comN] * t
+	commits to the signed messages msgs[comIdxs[k]]. commX is in the proof (see bbsGetProofComCommitment).
+	commX can be given to another proof system to show a statement on these messages.
+	The proof consists of a proof of the spec whose presentation header binds comIdxs, comGens, commX and
+	the first message of the sigma protocol for commX, followed by commX and the response for t.
+	The size is bbsGetProofSize(undiscN) + 80.
+
+	comGens are chosen by the application.
+	Nobody may know a non-trivial linear relation sum_{k <= comN} a_k * comGens[k] = 0 among all of them.
+	It is not enough that the discrete logarithm of each pair is unknown :
+	if comGens[2] = comGens[0] + comGens[1], then (m_0, m_1, t) and (m_0 + d, m_1 + d, t - d) have the same commX,
+	so commX does not bind the messages and the other proof system can show a statement on other values.
+	Make each generator by hash-to-curve of a string which contains the name of the application (the purpose) and the index k,
+	e.g. mclBnG1_hashAndMapTo(&comGens[k], s, size) with s = "<application>.<purpose>.<k>", and do not derive one from another.
+	commX may be the identity (e.g. all the committed messages and t are zero).
+*/
+// size of a proof of bbsProofGenCom for undiscN undisclosed messages
+MCL_DLL_API mclSize bbsGetProofComSize(uint32_t undiscN);
+
+/*
+	generate a proof with a commitment
+	Input:
+		comGens: array of comN + 1 generators. the last one is for the blinding factor t.
+		comIdxs: indexes of the committed messages in strictly ascending order. They must be undisclosed.
+		comN: number of the committed messages (comN >= 1)
+		t: blinding factor of commX. It must be uniformly random and kept secret.
+		the other parameters are the same as bbsProofGenFr
+	Return:
+		written size if success else 0
+*/
+MCL_DLL_API mclSize bbsProofGenCom(uint8_t *proof, mclSize maxProofSize, const bbsPublicKey *pub, const bbsSignature *sig, const uint8_t *header, mclSize headerSize, const uint8_t *ph, mclSize phSize, const mclBnFr *msgs, uint32_t msgN, const uint32_t *discIdxs, uint32_t discN, const mclBnG1 *comGens, const uint32_t *comIdxs, uint32_t comN, const mclBnFr *t);
+
+/*
+	verify a proof with a commitment
+	comGens, comIdxs and comN must be the same as those of bbsProofGenCom.
+	Return:
+		true: valid
+*/
+MCL_DLL_API bool bbsProofVerifyCom(const bbsPublicKey *pub, const uint8_t *proof, mclSize proofSize, const uint8_t *header, mclSize headerSize, const uint8_t *ph, mclSize phSize, const mclBnFr *discMsgs, const uint32_t *discIdxs, uint32_t discN, const mclBnG1 *comGens, const uint32_t *comIdxs, uint32_t comN);
+
+/*
+	get commX in a proof of bbsProofGenCom
+	This function does not verify the proof.
+	Return:
+		true: success
+*/
+MCL_DLL_API bool bbsGetProofComCommitment(mclBnG1 *commX, const uint8_t *proof, mclSize proofSize);
+
 #ifdef __cplusplus
 } // extern "C"
 #endif

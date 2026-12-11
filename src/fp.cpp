@@ -23,6 +23,15 @@
 #include "xbyak/xbyak_util.h"
 #endif
 
+#if defined(__APPLE__) && defined(__aarch64__)
+	#include <TargetConditionals.h>
+	#if TARGET_OS_OSX
+		#include <sys/sysctl.h>
+		#include <string.h>
+		#define MCL_DETECT_APPLE_CORE_NUM
+	#endif
+#endif
+
 namespace mcl { namespace bint {
 
 static uint32_t detectCpuType()
@@ -38,6 +47,9 @@ static uint32_t detectCpuType()
 	}
 	if (cpu.has(Cpu::tAVX512_IFMA)) {
 		type |= tAVX512_IFMA;
+	}
+	if (cpu.has(Cpu::tAVX2 | Cpu::tAVX_IFMA)) {
+		type |= tAVX_IFMA;
 	}
 	const char *env = 0;
 	const char *key = "MCL_CPU";
@@ -56,6 +68,8 @@ static uint32_t detectCpuType()
 		if (strcmp(env, "noadx") == 0) {
 			type = 0;
 		} else if (strcmp(env, "noifma") == 0) {
+			type &= ~(tAVX512_IFMA | tAVX_IFMA);
+		} else if (strcmp(env, "no512ifma") == 0) {
 			type &= ~tAVX512_IFMA;
 		} else if (strcmp(env, "adx") == 0) {
 			type |= tAVX_BMI2_ADX;
@@ -74,6 +88,49 @@ uint32_t getCpuType()
 {
 	static const uint32_t type = detectCpuType();
 	return type;
+}
+
+static CoreNum detectCoreNum()
+{
+	CoreNum cn = { 0, 0 };
+#ifdef MCL_DETECT_APPLE_CORE_NUM
+	struct Local {
+		static uint32_t get(const char *name)
+		{
+			int v = 0;
+			size_t len = sizeof(v);
+			if (sysctlbyname(name, &v, &len, 0, 0) != 0 || v <= 0) return 0;
+			return uint32_t(v);
+		}
+		// true if the CPU is Apple M4 (M4, M4 Pro, M4 Max, ...)
+		static bool isM4()
+		{
+			char buf[64];
+			size_t len = sizeof(buf);
+			if (sysctlbyname("machdep.cpu.brand_string", buf, &len, 0, 0) != 0) return false;
+			buf[sizeof(buf) - 1] = '\0';
+			const char prefix[] = "Apple M4";
+			const size_t n = sizeof(prefix) - 1;
+			return strncmp(buf, prefix, n) == 0 && (buf[n] == '\0' || buf[n] == ' ');
+		}
+	};
+	/*
+		the model of msmParChunks is tuned on M4 Pro, so the other chips are not distinguished
+		(no gain on M1; M5 Pro has Super + Performance cores and M6 has three levels, which do not fit the model)
+	*/
+	if (!Local::isM4()) return cn;
+	cn.pcoreN = Local::get("hw.perflevel0.logicalcpu");
+	cn.ecoreN = Local::get("hw.perflevel1.logicalcpu");
+	if (cn.pcoreN == 0 || cn.ecoreN == 0) cn.pcoreN = cn.ecoreN = 0;
+#endif
+	return cn;
+}
+
+// lazily detected numbers of the performance / efficiency cores (see include/mcl/bint.hpp)
+CoreNum getCoreNum()
+{
+	static const CoreNum cn = detectCoreNum();
+	return cn;
 }
 
 } } // mcl::bint
@@ -752,6 +809,8 @@ void initG1onlyGLV(int curveType)
 #if MCL_MSM == 1
 	if (bint::getCpuType() & bint::tAVX512_IFMA) {
 		mcl::msm::initMsm(curveType, GLV1::splitRaw); // false if the curve is not in src/msm_avx_para.h
+	} else if (bint::getCpuType() & bint::tAVX_IFMA) {
+		mcl::msm_ifma::initMsm(curveType, GLV1::splitRaw);
 	}
 #endif
 }
@@ -802,6 +861,8 @@ void initGrumpkin(bool *pb, int mode)
 #if MCL_MSM == 1
 	if (bint::getCpuType() & bint::tAVX512_IFMA) {
 		mcl::msm::initMsmGG(MCL_FIXED_GG_TYPE, GLVGG::splitRaw); // the second kernel of msm_avx.cpp (GG::setMsmKernel, GG::setMulEachOpti)
+	} else if (bint::getCpuType() & bint::tAVX_IFMA) {
+		mcl::msm_ifma::initMsmGG(MCL_FIXED_GG_TYPE, GLVGG::splitRaw);
 	}
 #endif
 }

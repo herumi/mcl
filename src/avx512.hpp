@@ -262,6 +262,18 @@ inline Vec vpternlogq(const Vec& a, const Vec& b, const Vec& c)
 	return _mm512_ternarylogic_epi64(a, b, c, imm);
 }
 
+// the bit i of the result is 1 if the lane i of v is set
+inline uint32_t maskToBits(const Vmask& v)
+{
+	return uint32_t(v);
+}
+
+// the lane i of the result is set if the bit i of bits is 1
+inline Vmask bitsToMask(uint32_t bits)
+{
+	return Vmask(bits);
+}
+
 /////
 
 inline VecA vmulL(const VecA& a, const VecA& b, const VecA& c)

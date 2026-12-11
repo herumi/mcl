@@ -10,6 +10,10 @@
 #include <mcl/bn.hpp>
 #include <vector>
 
+#if MCL_USE_GRUMPKIN == 0
+	#error "this code requires MCL_USE_GRUMPKIN=1 or 2; for example, make -j bin256/grumpkin_test.exe MCL_FP_BIT=256 MCL_FR_BIT=256 MCL_USE_GRUMPKIN=1 LIB_DIR=lib256 OBJ_DIR=obj256 EXE_DIR=bin256"
+#endif
+
 using namespace mcl;
 
 cybozu::XorShift g_rg;
@@ -108,11 +112,11 @@ CYBOZU_TEST_AUTO(init)
 	CYBOZU_TEST_EQUAL(mpz_class(para->n), Fp::getOp().mp);
 }
 
-// the AVX-512 IFMA kernels of G1 (BN_SNARK1 / BN382) and GG are registered at the same time (the two instances of src/msm_avx_impl.hpp)
+// the IFMA kernels of G1 (BN_SNARK1 / BN382) and GG are registered at the same time (the two instances of src/msm_avx_impl.hpp)
 CYBOZU_TEST_AUTO(msmKernel)
 {
-	const bool ifma = (mcl::bint::getCpuType() & mcl::bint::tAVX512_IFMA) != 0;
-	printf("AVX-512 IFMA=%d G1::msmKernel=%d GG::msmKernel=%d G1::mulEachOpti=%d GG::mulEachOpti=%d\n",
+	const bool ifma = (mcl::bint::getCpuType() & (mcl::bint::tAVX512_IFMA | mcl::bint::tAVX_IFMA)) != 0;
+	printf("IFMA=%d G1::msmKernel=%d GG::msmKernel=%d G1::mulEachOpti=%d GG::mulEachOpti=%d\n",
 		ifma, G1::msmKernel != 0, GG::msmKernel != 0, G1::mulEachOpti != 0, GG::mulEachOpti != 0);
 #if MCL_MSM == 1
 	CYBOZU_TEST_EQUAL(G1::msmKernel != 0, ifma);
@@ -355,6 +359,7 @@ CYBOZU_TEST_AUTO(serialize)
 	}
 }
 
+#ifdef NDEBUG
 CYBOZU_TEST_AUTO(bench)
 {
 	const GG& G = getGGbasePoint();
@@ -388,6 +393,7 @@ CYBOZU_TEST_AUTO(bench)
 		CYBOZU_BENCH_C("G1::mulVec", 3, G1::mulVec, Q1, xVec1.data(), yVec1.data(), n);
 	}
 }
+#endif
 
 // the initialization of another curve / modulus fails and does not break the current state
 CYBOZU_TEST_AUTO(otherCurve)

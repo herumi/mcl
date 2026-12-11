@@ -1154,13 +1154,17 @@ CYBOZU_TEST_AUTO(liftedElGamal)
 	PublicKey pub3;
 	sec2.getPublicKey(pub3);
 	CYBOZU_TEST_EQUAL(pub, pub3);
+	pub.enc(c1, 5);
+	ppub.enc(c2, 5);
+	CYBOZU_TEST_EQUAL(sec.dec(c1), sec.dec(c2));
+#ifdef NDEBUG
 	const int C = 500;
 	CYBOZU_BENCH_C("enc", C, pub.enc, c1, 5);
 	CYBOZU_BENCH_C("enc", C, ppub.enc, c2, 5);
-	CYBOZU_TEST_EQUAL(sec.dec(c1), sec.dec(c2));
 	CYBOZU_BENCH_C("add", C, add, c1, c1, c2);
 	Fr r;
 	r.setByCSPRNG();
 	CYBOZU_BENCH_C("mul", C, mul, c1, c1, r);
 	CYBOZU_BENCH_C("isZero", C, sec.isZero, c1);
+#endif
 }

@@ -1,7 +1,6 @@
 /**
 	@file
-	@brief multi scalar multiplication with AVX-512 IFMA
-	the kernel is in msm_avx_impl.hpp, included twice : for G1 (mcl::msm) and for GG (Grumpkin / Grumpkin382, mcl::msm_gg, only if MCL_USE_GRUMPKIN != 0)
+	@brief multi scalar multiplication with AVX-512 IFMA or AVX-IFMA
 	@author MITSUNARI Shigeo(@herumi)
 	@license modified new BSD license
 	http://opensource.org/licenses/BSD-3-Clause
@@ -9,12 +8,50 @@
 #define MCL_DLL_EXPORT
 #include <mcl/bn.hpp>
 #include <stdint.h>
+/*
+	the kernel is in msm_avx_impl.hpp, included twice: for G1 (mcl::msm) and for GG (Grumpkin / Grumpkin382, mcl::msm_gg, only if MCL_USE_GRUMPKIN != 0)
+	MCL_MSM_IFMA=1: the 256-bit version by AVX2 + AVX-IFMA (src/avx_ifma.hpp, 4 lanes) in mcl::msm_ifma (and mcl::msm_ifma_gg)
+	instead of the AVX-512 IFMA version (src/avx512.hpp, 8 lanes) in mcl::msm (and mcl::msm_gg).
+	This file is compiled twice (with and without MCL_MSM_IFMA=1) and the two kernels are selected by the CPU at runtime.
+*/
+
+#ifndef MCL_MSM_IFMA
+	#define MCL_MSM_IFMA 0
+#endif
+/*
+	AVX-IFMA: gcc 13, clang 16, VS2022 17.7 (_MSC_VER 1937).
+	MCL_MSM_IFMA=1 is changed to 2 (only a stub) for an older compiler.
+*/
+#if MCL_MSM_IFMA == 1
+	#if defined(_MSC_VER) && _MSC_VER < 1937
+		#undef MCL_MSM_IFMA
+	#elif defined(__clang__) && __clang_major__ < 16
+		#undef MCL_MSM_IFMA
+	#elif !defined(__clang__) && defined(__GNUC__) && __GNUC__ < 13
+		#undef MCL_MSM_IFMA
+	#endif
+	#ifndef MCL_MSM_IFMA
+		#define MCL_MSM_IFMA 2
+	#endif
+#endif
+
+#if MCL_MSM_IFMA == 1
+	// the namespaces of the kernels of G1 and GG
+	#define MCL_MSM_NS_G1 msm_ifma
+	#define MCL_MSM_NS_GG msm_ifma_gg
+#else
+	#define MCL_MSM_NS_G1 msm
+	#define MCL_MSM_NS_GG msm_gg
+#endif
+
 // the AVX-512 code generation is enabled only for the functions defined in the regions of MCL_MSM_AVX512_BEGIN / END
-// (not for the whole translation unit by -mavx512f) : an inline or template function instantiated in this file (the std and mcl headers)
-// is a COMDAT shared with the other objects, and the linker may pick this file's instance for the whole program,
-// then the program crashes on a CPU without AVX-512 before the CPU check (e.g. std::map of cybozu::Option, FpT::save, mcl::local::invVecWork).
-// (evex512 is not written in the target string : clang 18-21 enable it implicitly and clang 22 removed the feature name and ignores the whole attribute with it)
-#if defined(__clang__)
+#if MCL_MSM_IFMA == 1 && defined(__clang__)
+	#define MCL_MSM_AVX512_BEGIN _Pragma("clang attribute push(__attribute__((target(\"avx2,avxifma\"))), apply_to = function)")
+	#define MCL_MSM_AVX512_END _Pragma("clang attribute pop")
+#elif MCL_MSM_IFMA == 1 && defined(__GNUC__)
+	#define MCL_MSM_AVX512_BEGIN _Pragma("GCC push_options") _Pragma("GCC target(\"avx2,avxifma\")")
+	#define MCL_MSM_AVX512_END _Pragma("GCC pop_options")
+#elif defined(__clang__)
 	#define MCL_MSM_AVX512_BEGIN _Pragma("clang attribute push(__attribute__((target(\"avx512f,avx512ifma\"))), apply_to = function)")
 	#define MCL_MSM_AVX512_END _Pragma("clang attribute pop")
 #elif defined(__GNUC__)
@@ -24,8 +61,47 @@
 	#define MCL_MSM_AVX512_BEGIN
 	#define MCL_MSM_AVX512_END
 #endif
+#if MCL_MSM_IFMA == 2
+// a stub for an older compiler so that the library can be built (initMsm returns false)
+
+namespace mcl { namespace msm_ifma {
+
+bool initMsm(int, uint32_t (*)(Unit *a, Unit *b, const Unit *x))
+{
+	return false;
+}
+bool initMsmG2()
+{
+	return false;
+}
+#if MCL_USE_GRUMPKIN != 0
+bool initMsmGG(int, uint32_t (*)(Unit *a, Unit *b, const Unit *x))
+{
+	return false;
+}
+#endif
+
+} } // mcl::msm_ifma
+
+#ifdef MCL_MSM_TEST
+#include <stdio.h>
+int main()
+{
+	puts("skip : the compiler does not support AVX-IFMA");
+	puts("ctest:name=msm_ifma_test, module=0, total=0, ok=0, ng=0, exception=0, skipped=1");
+	return 0;
+}
+#endif
+
+#else // MCL_MSM_IFMA == 2
+
 MCL_MSM_AVX512_BEGIN
+#if MCL_MSM_IFMA == 1
+#include "avx_ifma.hpp"
+using namespace avx_ifma; // the same names as avx512.hpp
+#else
 #include "avx512.hpp"
+#endif
 MCL_MSM_AVX512_END
 #include "msm.hpp"
 #define MCL_GLV_ONLY_FUNC
@@ -53,7 +129,8 @@ namespace {
 #define MCL_MSM_FP mcl::Fp
 #define MCL_MSM_FR mcl::Fr
 #define MCL_MSM_G1 mcl::G1
-#define MCL_MSM_NS msm
+#define MCL_MSM_NS MCL_MSM_NS_G1
+#define MCL_MSM_G2 mcl::G2 // the kernel of G2 is in the namespace of G1 (the same base field Fp)
 #define MCL_MSM_FP_BIT MCL_FP_BIT
 #define MCL_MSM_FR_BIT MCL_FR_BIT
 #include "msm_avx_impl.hpp"
@@ -61,6 +138,7 @@ namespace {
 #undef MCL_MSM_FR
 #undef MCL_MSM_G1
 #undef MCL_MSM_NS
+#undef MCL_MSM_G2
 #undef MCL_MSM_FP_BIT
 #undef MCL_MSM_FR_BIT
 
@@ -69,7 +147,7 @@ namespace {
 #define MCL_MSM_FP mcl::Fr
 #define MCL_MSM_FR mcl::Fp
 #define MCL_MSM_G1 mcl::GG
-#define MCL_MSM_NS msm_gg
+#define MCL_MSM_NS MCL_MSM_NS_GG
 #define MCL_MSM_FP_BIT MCL_FR_BIT
 #define MCL_MSM_FR_BIT MCL_FP_BIT
 #include "msm_avx_impl.hpp"
@@ -80,11 +158,11 @@ namespace {
 #undef MCL_MSM_FP_BIT
 #undef MCL_MSM_FR_BIT
 
-namespace mcl { namespace msm {
+namespace mcl { namespace MCL_MSM_NS_G1 {
 
 bool initMsmGG(int curveType, uint32_t (*splitRaw)(Unit *a, Unit *b, const Unit *x))
 {
-	return msm_gg::initMsm(curveType, splitRaw);
+	return MCL_MSM_NS_GG::initMsm(curveType, splitRaw);
 }
 
 } } // mcl::msm
@@ -105,7 +183,7 @@ MCL_MSM_AVX512_END
 MCL_MSM_AVX512_BEGIN
 
 // in mcl::msm : Fp / Fr / G1 / FpM / EcM / g_rt are those of the G1 kernel (msm_avx_impl.hpp)
-namespace mcl { namespace msm {
+namespace mcl { namespace MCL_MSM_NS_G1 {
 
 using namespace mcl::bn;
 
@@ -198,10 +276,10 @@ static Montgomery g_mont;
 
 void dump(const FpM& x, const char *msg = nullptr, size_t pos = size_t(-1))
 {
-	CYBOZU_ALIGN(64) Fp T[8];
+	CYBOZU_ALIGN(64) Fp T[M];
 	x.getFpA((FpA*)T);
 	if (msg) printf("%s\n", msg);
-	for (size_t i = 0; i < 8; i++) {
+	for (size_t i = 0; i < M; i++) {
 		if (i == pos || pos == size_t(-1)) {
 			printf("  [%zd]=%s\n", i, T[i].getStr(16).c_str());
 		}
@@ -213,7 +291,7 @@ void FpM::set(const mpz_class& x, size_t i)
 	mpz_class r = g_mont.toMont(x);
 	Unit rv[N];
 	toArray<N>(rv, r);
-	mcl::msm::set(v, i, rv);
+	mcl::MCL_MSM_NS_G1::set(v, i, rv);
 }
 void FpM::set(const mpz_class& x)
 {
@@ -221,13 +299,13 @@ void FpM::set(const mpz_class& x)
 	Unit rv[N];
 	toArray<N>(rv, r);
 	for (size_t i = 0; i < M; i++) {
-		mcl::msm::set(v, i, rv);
+		mcl::MCL_MSM_NS_G1::set(v, i, rv);
 	}
 }
 mpz_class FpM::getRaw(size_t i) const
 {
 	Unit x[N];
-	mcl::msm::get(x, v, i);
+	mcl::MCL_MSM_NS_G1::get(x, v, i);
 	return fromArray<N>(x);
 }
 mpz_class FpM::get(size_t i) const
@@ -238,10 +316,10 @@ mpz_class FpM::get(size_t i) const
 
 void dump(const EcM& x, bool isProj, const char *msg = nullptr, size_t pos = size_t(-1))
 {
-	G1 T[8];
+	G1 T[M];
 	x.getG1A((G1A*)T, isProj);
 	if (msg) printf("%s\n", msg);
-	for (size_t i = 0; i < 8; i++) {
+	for (size_t i = 0; i < M; i++) {
 		if (i == pos || pos == size_t(-1)) {
 			printf("  [%zd]=%s\n", i, T[i].getStr(16|mcl::IoEcProj).c_str());
 		}
@@ -261,6 +339,7 @@ void putA(const uint64_t a[64], const char *msg)
 
 CYBOZU_TEST_AUTO(trans8x8)
 {
+	if (M != 8) return;
 	MIE_ALIGN(64) uint64_t sa[64], da[64];
 	for (size_t i = 0; i < 8; i++) {
 		for (size_t j = 0; j < 8; j++) {
@@ -307,7 +386,7 @@ CYBOZU_TEST_AUTO(glvParam)
 #if 0
 CYBOZU_TEST_AUTO(sqr)
 {
-	const size_t n = 8;
+	const size_t n = M;
 	cybozu::XorShift rg;
 	Vec v[n];
 	Vec z1[n], z2[n];
@@ -347,17 +426,17 @@ void setParam(G1 *P, Fr *x, size_t n, cybozu::XorShift& rg)
 
 CYBOZU_TEST_AUTO(cmp)
 {
-	const size_t n = 8;
+	const size_t n = M;
 	Vmask v;
 	FpM x, y;
 	x.clear();
 	v = x.isEqualAll(x);
-	CYBOZU_TEST_EQUAL(cvtToInt(v), 0xff);
+	CYBOZU_TEST_EQUAL(cvtToInt(v), ((1u << M) - 1));
 	for (size_t i = 0; i < n; i++) {
 		y.clear();
 		y.set(1, i);
 		v = x.isEqualAll(y);
-		CYBOZU_TEST_EQUAL(cvtToInt(v), 0xff ^ (1<<i));
+		CYBOZU_TEST_EQUAL(cvtToInt(v), ((1u << M) - 1) ^ (1<<i));
 	}
 	G1 P[n];
 	G1A *PA = (G1A*)P;
@@ -368,12 +447,12 @@ CYBOZU_TEST_AUTO(cmp)
 	PM.setG1A(PA);
 	QM.setG1A(PA);
 	v = PM.isEqualJacobiAll(QM);
-	CYBOZU_TEST_EQUAL(cvtToInt(v), 0xff);
+	CYBOZU_TEST_EQUAL(cvtToInt(v), ((1u << M) - 1));
 	for (size_t i = 0; i < n; i++) {
 		QM = PM;
 		QM.x.set(1, i);
 		v = PM.isEqualJacobiAll(QM);
-		CYBOZU_TEST_EQUAL(cvtToInt(v), 0xff ^ (1<<i));
+		CYBOZU_TEST_EQUAL(cvtToInt(v), ((1u << M) - 1) ^ (1<<i));
 	}
 #ifdef NDEBUG
 	CYBOZU_BENCH_C("setG1A", 1000, PM.setG1A, PA);
@@ -393,12 +472,12 @@ CYBOZU_TEST_AUTO(conv)
 {
 	const int C = 16;
 	FpM x1;
-	CYBOZU_ALIGN(64) mcl::Fp x2[8], x3[8];
+	CYBOZU_ALIGN(64) mcl::Fp x2[M], x3[M];
 	cybozu::XorShift rg;
 	for (int i = 0; i < C; i++) {
 		setRand(x1, rg, x2);
 		x1.getFpA((FpA*)x3);
-		CYBOZU_TEST_EQUAL_ARRAY(x2, x3, 8);
+		CYBOZU_TEST_EQUAL_ARRAY(x2, x3, M);
 	}
 	{
 		FpM x[vN], y[vN];
@@ -427,49 +506,49 @@ void forcedRead(const T& x)
 }
 
 // FpM::add/sub/mul/sqr (intrinsics) vs mcl::Fp
-void fpmTest(const mcl::Fp x[8], const mcl::Fp y[8])
+void fpmTest(const mcl::Fp x[M], const mcl::Fp y[M])
 {
-	CYBOZU_ALIGN(64) mcl::Fp z[8];
+	CYBOZU_ALIGN(64) mcl::Fp z[M];
 	FpM xm, ym, zm, wm;
 	xm.setFpA((const FpA*)x);
 	ym.setFpA((const FpA*)y);
 	// add
-	for (size_t i = 0; i < 8; i++) {
+	for (size_t i = 0; i < M; i++) {
 		mcl::Fp::add(z[i], x[i], y[i]);
 	}
 	FpM::add(zm, xm, ym);
 	wm.setFpA((const FpA*)z);
 	CYBOZU_TEST_ASSERT(zm == wm);
 	// sub
-	for (size_t i = 0; i < 8; i++) {
+	for (size_t i = 0; i < M; i++) {
 		mcl::Fp::sub(z[i], x[i], y[i]);
 	}
 	FpM::sub(zm, xm, ym);
 	wm.setFpA((const FpA*)z);
 	CYBOZU_TEST_ASSERT(zm == wm);
 	// mul
-	for (size_t i = 0; i < 8; i++) {
+	for (size_t i = 0; i < M; i++) {
 		mcl::Fp::mul(z[i], x[i], y[i]);
 	}
 	FpM::mul(zm, xm, ym);
 	wm.setFpA((const FpA*)z);
 	CYBOZU_TEST_ASSERT(zm == wm);
 	if (zm != wm) {
-		for (size_t i = 0; i < 8; i++) {
+		for (size_t i = 0; i < M; i++) {
 			printf("i=%zd\n", i);
 			dump(zm.v[i], "ok");
 			dump(wm.v[i], "ng");
 		}
 	}
 	// sqr
-	for (size_t i = 0; i < 8; i++) {
+	for (size_t i = 0; i < M; i++) {
 		mcl::Fp::sqr(z[i], x[i]);
 	}
 	FpM::sqr(zm, xm);
 	wm.setFpA((const FpA*)z);
 	CYBOZU_TEST_ASSERT(zm == wm);
 	if (zm != wm) {
-		for (size_t i = 0; i < 8; i++) {
+		for (size_t i = 0; i < M; i++) {
 			printf("i=%zd\n", i);
 			dump(zm.v[i], "ok");
 			dump(wm.v[i], "ng");
@@ -480,14 +559,14 @@ void fpmTest(const mcl::Fp x[8], const mcl::Fp y[8])
 CYBOZU_TEST_AUTO(fpm)
 {
 	cybozu::XorShift rg;
-	mcl::Fp x[8], y[8];
+	mcl::Fp x[M], y[M];
 	for (int i = 0; i < 30; i++) {
-		for (int k = 0; k < 8; k++) {
-			x[k] = i*8+k;
+		for (int k = 0; k < int(M); k++) {
+			x[k] = i*int(M)+k;
 		}
 		for (int j = 0; j < 30; j++) {
-			for (int k = 0; k < 8; k++) {
-				y[k] = j*8+k;
+			for (int k = 0; k < int(M); k++) {
+				y[k] = j*int(M)+k;
 			}
 		}
 		fpmTest(x, y);
@@ -589,9 +668,9 @@ CYBOZU_TEST_AUTO(vaddPre)
 	CYBOZU_BENCH_C("FpM::inv", C/100, FpM::inv, z[0], z[0]);
 	CYBOZU_BENCH_C("FpMA::inv", C/100, FpMA::inv, za, za);
 	{
-		CYBOZU_ALIGN(64) mcl::Fp vv[8*vN];
+		CYBOZU_ALIGN(64) mcl::Fp vv[M*vN];
 		za.getFpA((FpA*)vv);
-		CYBOZU_BENCH_C("Fp::inv(8)", C/100, mcl::invVec<mcl::Fp>, vv, vv, 8*vN);
+		CYBOZU_BENCH_C("Fp::inv(M)", C/100, mcl::invVec<mcl::Fp>, vv, vv, M*vN);
 	}
 	forcedRead(z);
 	forcedRead(za);
@@ -650,7 +729,7 @@ CYBOZU_TEST_AUTO(jacobiAdd)
 
 CYBOZU_TEST_AUTO(op)
 {
-	const size_t n = 8; // fixed
+	const size_t n = M; // fixed
 	G1 P[n];
 	G1 Q[n];
 	G1 R[n];
@@ -665,7 +744,7 @@ CYBOZU_TEST_AUTO(op)
 	setParam(P, x, n, rg);
 	setParam(Q, x, n, rg);
 	P[3].clear();
-	Q[4].clear();
+	Q[n / 2].clear();
 	for (size_t i = 0; i < n; i++) {
 		CYBOZU_TEST_ASSERT(!P[i].z.isOne());
 	}
@@ -822,6 +901,7 @@ CYBOZU_TEST_AUTO(opA)
 	for (size_t i = 0; i < n; i++) {
 		CYBOZU_TEST_EQUAL(R[i], T[i]);
 	}
+#ifdef NDEBUG
 	{
 		EcM PM2, QM2;
 		PM2.setG1A(PA);
@@ -836,6 +916,7 @@ CYBOZU_TEST_AUTO(opA)
 		CYBOZU_BENCH_C("EcMA::getG1A:proj", C, PM.getG1A, PA, true);
 		CYBOZU_BENCH_C("EcMA::getG1A:jacobi", C, PM.getG1A, PA, false);
 	}
+#endif
 }
 
 CYBOZU_TEST_AUTO(normalizeJacobiVec)
@@ -843,27 +924,29 @@ CYBOZU_TEST_AUTO(normalizeJacobiVec)
 	const bool isProj = false;
 	const size_t N = 64;
 	CYBOZU_ALIGN(64) G1 P[N], Q[N], R[N];
-	EcM PP[N/8];
-	for (size_t n = 8; n < N; n += 8) {
+	EcM PP[N/M];
+	for (size_t n = M; n < N; n += M) {
 		cybozu::XorShift rg;
 		setParam(P, 0, n, rg);
 		P[n/2].clear();
 		P[n/3].clear();
 		mcl::ec::normalizeVec(Q, P, n);
-		for (size_t i = 0; i < n/8; i++) {
-			PP[i].setG1A((G1A*)&P[i*8], isProj);
+		for (size_t i = 0; i < n/M; i++) {
+			PP[i].setG1A((G1A*)&P[i*M], isProj);
 		}
-		normalizeJacobiVec<EcM>(PP, n/8);
-		for (size_t i = 0; i < n/8; i++) {
-			PP[i].getG1A((G1A*)&R[i*8], isProj);
+		normalizeJacobiVec<EcM>(PP, n/M);
+		for (size_t i = 0; i < n/M; i++) {
+			PP[i].getG1A((G1A*)&R[i*M], isProj);
 		}
 		CYBOZU_TEST_EQUAL_ARRAY(P, R, n);
 	}
+#ifdef NDEBUG
 	const int C = 10000;
 	CYBOZU_BENCH_C("EcM::setG1A:proj", C, PP[0].setG1A, (G1A*)P, true);
 	CYBOZU_BENCH_C("EcM::setG1A:jacobi", C, PP[0].setG1A, (G1A*)P, false);
 	CYBOZU_BENCH_C("EcM::getG1A:proj", C, PP[0].getG1A, (G1A*)P, true);
 	CYBOZU_BENCH_C("EcM::getG1A:jacobi", C, PP[0].getG1A, (G1A*)P, false);
+#endif
 }
 
 CYBOZU_TEST_AUTO(mulEach_special)
@@ -1217,7 +1300,8 @@ mpz_class getGLVLambda()
 			lambda.getMpz(ret);
 			return ret;
 		}
-		lambda = -1 - lambda; // the other root
+		Fr::neg(lambda, lambda); // the other root (-1 - lambda)
+		lambda -= 1;
 	}
 	CYBOZU_TEST_ASSERT(false);
 	return 0;
@@ -1231,8 +1315,8 @@ CYBOZU_TEST_AUTO(kernelGG)
 	const int bnType = (MCL_USE_GRUMPKIN == 1) ? MCL_BN_SNARK1 : MCL_BN382;
 	initGrumpkin();
 	CYBOZU_TEST_EQUAL(G1::msmKernel, getMsmKernelAVX512());
-	CYBOZU_TEST_EQUAL(GG::msmKernel, mcl::msm_gg::getMsmKernelAVX512());
-	CYBOZU_TEST_ASSERT(GG::mulEachOpti == mcl::msm_gg::mulEachAVX512);
+	CYBOZU_TEST_EQUAL(GG::msmKernel, mcl::MCL_MSM_NS_GG::getMsmKernelAVX512());
+	CYBOZU_TEST_ASSERT(GG::mulEachOpti == mcl::MCL_MSM_NS_GG::mulEachAVX512);
 	CYBOZU_TEST_EQUAL(g_rt.curveType, bnType); // the constants of G1 are those of the BN curve
 	const size_t n = 4096 + 3;
 	std::vector<GG> P(n), P2(n), P3(n);
@@ -1260,7 +1344,7 @@ CYBOZU_TEST_AUTO(kernelGG)
 		GG::mulVecConstRef(R, P.data(), x.data(), m);
 		CYBOZU_TEST_EQUAL(Q, R);
 	}
-	// mulEach (mcl::msm_gg::mulEachAVX512) vs mul
+	// mulEach (mcl::MCL_MSM_NS_GG::mulEachAVX512) vs mul
 	P2 = P;
 	GG::mulEach(P2.data(), x.data(), n);
 	for (size_t i = 0; i < n; i++) {
@@ -1411,6 +1495,21 @@ MCL_MSM_AVX512_END // main runs before the CPU check, so it must not use AVX-512
 
 int main(int argc, char *argv[])
 {
+#if MCL_MSM_IFMA == 1
+	// use the 256-bit kernel even if the CPU supports AVX-512 IFMA (before the first getCpuType())
+#ifdef _WIN32
+	_putenv_s("MCL_CPU", "no512ifma");
+#else
+	setenv("MCL_CPU", "no512ifma", 1);
+#endif
+	const uint32_t cpuType = mcl::bint::tAVX_IFMA;
+	const char *cpuName = "AVX-IFMA";
+	const char *testName = "msm_ifma_test";
+#else
+	const uint32_t cpuType = mcl::bint::tAVX512_IFMA;
+	const char *cpuName = "AVX-512 IFMA";
+	const char *testName = "msm_test";
+#endif
 	cybozu::Option opt;
 	size_t db, de, d;
 	size_t b;
@@ -1429,7 +1528,7 @@ int main(int argc, char *argv[])
 		return 1;
 	}
 	if (show) {
-		mcl::msm::showParams();
+		mcl::MCL_MSM_NS_G1::showParams();
 		return 0;
 	}
 	if (db == 0) {
@@ -1451,20 +1550,22 @@ int main(int argc, char *argv[])
 	puts("BLS12_381");
 	mcl::initPairing(mcl::BLS12_381);
 #endif
-	if (mcl::G1::msmKernel == 0) {
-		if (!(mcl::bint::getCpuType() & mcl::bint::tAVX512_IFMA)) {
-			puts("skip : the CPU does not support AVX-512 IFMA");
-			puts("ctest:name=msm_test, module=0, total=0, ok=0, ng=0, exception=0, skipped=1");
-			return 0;
-		}
-		puts("ERR the AVX-512 MSM is not available");
+	if (!(mcl::bint::getCpuType() & cpuType)) {
+		printf("skip : the CPU does not support %s\n", cpuName);
+		printf("ctest:name=%s, module=0, total=0, ok=0, ng=0, exception=0, skipped=1\n", testName);
+		return 0;
+	}
+	if (mcl::G1::msmKernel != mcl::MCL_MSM_NS_G1::getMsmKernelAVX512()) {
+		printf("ERR the %s MSM is not available\n", cpuName);
 		return 1;
 	}
-	mcl::msm::g_mont.init(mcl::Fp::getOp().mp);
+	mcl::MCL_MSM_NS_G1::g_mont.init(mcl::Fp::getOp().mp);
 	if (msm) {
-		mcl::msm::msmBench(C, db, de, b);
+		mcl::MCL_MSM_NS_G1::msmBench(C, db, de, b);
 		return 0;
 	}
 	return cybozu::test::autoRun.run(argc, argv);
 }
 #endif
+
+#endif // MCL_MSM_IFMA == 2

@@ -342,6 +342,20 @@ void mulVecUpdateTable(G& win, G *tbl, size_t tblN, size_t b, const G *xVec, con
 #ifndef MCL_MSM_PAR_THREAD_WORK
 	#define MCL_MSM_PAR_THREAD_WORK 512
 #endif
+#ifndef MCL_MSM_PAR_SLOW_RATIO
+	/*
+		CPUs with performance and efficiency cores (bint::getCoreNum, only Apple M4 family now) only: a task of the parallel mulVec on an efficiency core takes about
+		MCL_MSM_PAR_SLOW_RATIO times as long as on a performance core (about 3 on M4 Pro), see msmParChunks. 0: the cores are not distinguished
+	*/
+	#define MCL_MSM_PAR_SLOW_RATIO 3
+#endif
+#ifndef MCL_MSM_PAR_SHORT_TASK
+	/*
+		CPUs with performance and efficiency cores only: a task of at most MCL_MSM_PAR_SHORT_TASK additions (n / C + 2^b) is short, see msmParChunks
+		(on M4 Pro, the model of the short tasks is good for the tasks of 320 and 1280 additions and bad for those of 60k (G2) and 590k (G1) additions)
+	*/
+	#define MCL_MSM_PAR_SHORT_TASK 8192
+#endif
 #ifndef MCL_MSM_BATCH_SUB
 	// the number of pairs sharing one inversion
 	#define MCL_MSM_BATCH_SUB 512
@@ -1376,10 +1390,39 @@ inline void msmMakePerm(uint32_t *perm, const uint16_t *bits, const uint32_t *hi
 	the C winN tasks of about (n / C + 2^b) additions each (the bucket additions and the reduction) are run in ceil(C winN / maxThreads) rounds,
 	so C minimizes rounds (n / C + 2^b) among 1 <= C <= min(n / MCL_MSM_PAR_MIN_CHUNK, 4 maxThreads)
 	(e.g. 2^17 scalars, 16 threads, 10 windows : C = 2 gives 20 tasks in 2 rounds, C = 3 gives 30 tasks in 2 rounds of smaller tasks)
+
+	pcoreN performance cores, ecoreN efficiency cores (bint::getCoreNum, both are 0 if the cores are not distinguished) and maxThreads > pcoreN
+	(r = MCL_MSM_PAR_SLOW_RATIO, slowN = min(maxThreads - pcoreN, ecoreN)):
+	the model above takes all the threads as equally fast, so it prefers many small tasks that the efficiency cores can not pay for.
+	Then the cost of each C is the smaller one of
+	- all the threads: rounds (n / C + 2^b) maxThreads r / (pcoreN r + slowN)
+	  (a thread has the speed (pcoreN + slowN / r) / maxThreads of a performance core because the threads move among the cores)
+	  or msmParHybridRounds(C winN) (n / C + 2^b) if it is smaller and the task is short (n / C + 2^b <= MCL_MSM_PAR_SHORT_TASK):
+	  the threads of short tasks stay on their cores and take the tasks one by one, so the efficiency cores can take
+	  the remainder of the rounds of the performance cores (e.g. 44 tasks = 10 x 4 + 4 x 1 in 4 rounds)
+	- only pcoreN threads: ceil(C winN / pcoreN) (n / C + 2^b)
+	and useThreads is the number of the threads of the chosen one (maxThreads if the cores are not distinguished).
 */
-template<class G>
-size_t msmParChunks(size_t n, size_t maxThreads, size_t& b, size_t bArg, size_t maxBitSize, bool tryBatch, const ec::MsmKernel *kernel, size_t batchMinN)
+/*
+	the time to run T equal tasks taken one by one by pcoreN fast threads (1 for a task) and slowN slow threads (r for a task):
+	a period of r consumes pcoreN r + slowN tasks, and the slow threads take the tasks of the last period if the fast ones do not take all of them at once
+*/
+inline uint64_t msmParHybridRounds(uint64_t T, size_t pcoreN, size_t slowN, size_t r)
 {
+	const uint64_t per = pcoreN * r + slowN;
+	const uint64_t t = T / per * r;
+	const uint64_t rem = T % per;
+	if (rem == 0) return t;
+	return rem <= pcoreN ? t + 1 : t + r;
+}
+
+template<class G>
+size_t msmParChunks(size_t n, size_t maxThreads, size_t pcoreN, size_t ecoreN, size_t& b, size_t& useThreads, size_t bArg, size_t maxBitSize, bool tryBatch, const ec::MsmKernel *kernel, size_t batchMinN)
+{
+	const size_t r = MCL_MSM_PAR_SLOW_RATIO;
+	const bool hybrid = r > 0 && 0 < pcoreN && pcoreN < maxThreads && ecoreN > 0;
+	const size_t slowN = hybrid ? (maxThreads - pcoreN < ecoreN ? maxThreads - pcoreN : ecoreN) : 0;
+	size_t bestUse = maxThreads;
 	size_t maxC = n / MCL_MSM_PAR_MIN_CHUNK;
 	if (tryBatch && maxC > n / batchMinN) maxC = n / batchMinN;
 	if (maxC > 4 * maxThreads) maxC = 4 * maxThreads;
@@ -1399,14 +1442,35 @@ size_t msmParChunks(size_t n, size_t maxThreads, size_t& b, size_t bArg, size_t 
 		}
 		const size_t winN = (maxBitSize + bC - 1) / bC;
 		const uint64_t rounds = (C * winN + maxThreads - 1) / maxThreads;
-		const uint64_t cost = rounds * (nc + (size_t(1) << bC));
+		uint64_t cost = rounds * (nc + (size_t(1) << bC));
+		size_t use = maxThreads;
+		if (hybrid) {
+			// both are multiplied by (pcoreN r + slowN) to compare them without a division
+			const uint64_t w = nc + (size_t(1) << bC);
+			const uint64_t d = pcoreN * r + slowN;
+			uint64_t all = rounds * (maxThreads * r);
+			if (w <= MCL_MSM_PAR_SHORT_TASK) {
+				const uint64_t all2 = msmParHybridRounds(C * winN, pcoreN, slowN, r) * d;
+				if (all2 < all) all = all2;
+			}
+			all *= w;
+			const uint64_t fast = uint64_t((C * winN + pcoreN - 1) / pcoreN) * w * d;
+			if (fast <= all) {
+				cost = fast;
+				use = pcoreN;
+			} else {
+				cost = all;
+			}
+		}
 		if (cost < bestCost) {
+			bestUse = use;
 			bestCost = cost;
 			bestC = C;
 			bestB = bC;
 		}
 	}
 	b = bestB;
+	useThreads = bestUse;
 	return bestC;
 }
 
@@ -1588,7 +1652,9 @@ size_t mulVecCorePar(G& z, G *xVec, const Unit *yVec, size_t yUnitSize, size_t n
 	typedef typename Ctx::ThreadWork ThreadWork;
 	Ctx ctx;
 	size_t bUniform = 0;
-	ctx.C = msmParChunks<G>(n, maxThreads, bUniform, bArg, maxBitSize, tryBatch, kernel, batchMinN);
+	size_t useThreads = maxThreads; // the number of the threads of the window tasks (<= maxThreads)
+	const bint::CoreNum coreNum = bint::getCoreNum();
+	ctx.C = msmParChunks<G>(n, maxThreads, coreNum.pcoreN, coreNum.ecoreN, bUniform, useThreads, bArg, maxBitSize, tryBatch, kernel, batchMinN);
 	if (bUniform == 0 || ctx.C * ((maxBitSize + bUniform - 1) / bUniform) < 2) return 0;
 	if (maxBitSize > MsmSchedule::maxBitSize || n >= msmIdxMask) return 0;
 	// the windows are made after the sort of the scalars (prepareTask), so the buffers are taken for the max number of the windows
@@ -1654,7 +1720,7 @@ size_t mulVecCorePar(G& z, G *xVec, const Unit *yVec, size_t yUnitSize, size_t n
 	const size_t numTasks = ctx.C * ctx.winN;
 	assert(numTasks <= maxTasks);
 	if (numTasks < 2) return 0;
-	ctx.workN = maxThreads < numTasks ? maxThreads : numTasks;
+	ctx.workN = useThreads < numTasks ? useThreads : numTasks;
 	// the work of a thread : the work of the batch affine addition or the bucket table of the generic path (the same parameters as windowTask)
 	{
 		const size_t nMax = (n + ctx.C - 1) / ctx.C;
@@ -1673,7 +1739,7 @@ size_t mulVecCorePar(G& z, G *xVec, const Unit *yVec, size_t yUnitSize, size_t n
 	ctx.workBuf = (char*)(((uintptr_t)ctx.workBuf + align - 1) & ~(uintptr_t)(align - 1));
 	memset(ctx.ok, 0, numTasks);
 	for (size_t i = 0; i < ctx.workN; i++) new(&ctx.works[i]) ThreadWork();
-	msmParRun(par, Ctx::windowTask, &ctx, numTasks, maxThreads);
+	msmParRun(par, Ctx::windowTask, &ctx, numTasks, useThreads);
 	bool ok = true;
 	for (size_t i = 0; i < numTasks; i++) {
 		if (!ctx.ok[i]) {

@@ -36,22 +36,22 @@ Include `<mcl/bls12_381.hpp>` and link `libmcl.{a,so}`.
 
 The elliptic curve equation is `E: y^2 = x^3 + b`.
 
-- `Fp` : a finite field of prime order `p`, over which the curve is defined.
-- `Fr` : a finite field of prime order `r`.
-- `Fp2` : field extension over Fp of degree 2. Fp[i] / (i^2 + u).
-- `Fp6` : field extension over Fp2 of degree 3. Fp2[v] / (v^3 - Xi) where Xi = i + xi_a.
-- `Fp12` : field extension over Fp6 of degree 2. Fp6[w] / (w^2 - v).
-- `G1` : the cyclic subgroup of E(Fp).
-- `G2` : the cyclic subgroup of E'(Fp^2), where E' is a twist of E.
-- `GT` : the cyclic subgroup of Fp12.
+- `Fp`: a finite field of prime order `p`, over which the curve is defined.
+- `Fr`: a finite field of prime order `r`.
+- `Fp2`: field extension over Fp of degree 2. Fp[i] / (i^2 + u).
+- `Fp6`: field extension over Fp2 of degree 3. Fp2[v] / (v^3 - Xi) where Xi = i + xi_a.
+- `Fp12`: field extension over Fp6 of degree 2. Fp6[w] / (w^2 - v).
+- `G1`: the cyclic subgroup of E(Fp).
+- `G2`: the cyclic subgroup of E'(Fp^2), where E' is a twist of E.
+- `GT`: the cyclic subgroup of Fp12.
   - `G1`, `G2`, and `GT` have the order `r`.
 
 The pairing e: G1 x G2 -> GT is the optimal ate pairing.
 
 mcl treats `G1` and `G2` as additive groups and `GT` as a multiplicative group.
 
-- `mclSize` ; `unsigned int` if WebAssembly, otherwise `size_t`
-- `mclInt` ; `int` if WebAssembly, otherwise `int64_t`
+- `mclSize`: `unsigned int` if WebAssembly, otherwise `size_t`
+- `mclInt`: `int` if WebAssembly, otherwise `int64_t`
 
 ### Curve Parameters
 r = |G1| = |G2| = |GT|
@@ -144,15 +144,15 @@ MCL_FP_BIT|MCL_FR_BIT|sizeof Fr|sizeof Fp|supported curves
 
 `MCL_BN382` is the BN curve with z = -(2^94 + 2^76 + 2^72 + 1); `p` and `r` are 382 bits. `MCL_BN381_1` is the old name of the same value.
 
-`MCL_USE_GRUMPKIN` defines the class `GG` (the 2-cycle partner of a BN curve : the base field is `Fr` and the scalar field is `Fp`) and fixes the curve.
+`MCL_USE_GRUMPKIN` defines the class `GG` (the 2-cycle partner of a BN curve: the base field is `Fr` and the scalar field is `Fp`) and fixes the curve.
 
 MCL_USE_GRUMPKIN|MCL_FP_BIT|MCL_FR_BIT|pairing curve|GG
 -|-|-|-|-
-1|256|256|BN\_SNARK1|Grumpkin (`MCL_GRUMPKIN`) : y^2 = x^3 - 17, the generator is (1, sqrt(-16))
-2|384|384|BN382|Grumpkin382 (`MCL_GRUMPKIN382`) : y^2 = x^3 + 2, the generator is (-1, 1)
+1|256|256|BN\_SNARK1|Grumpkin (`MCL_GRUMPKIN`): y^2 = x^3 - 17, the generator is (1, sqrt(-16))
+2|384|384|BN382|Grumpkin382 (`MCL_GRUMPKIN382`): y^2 = x^3 + 2, the generator is (-1, 1)
 
 - `initGrumpkin()` initializes both the pairing and `GG` (it calls `initPairing` of the fixed curve). `getGGbasePoint()` returns the generator.
-- `getG1basePoint()` returns the generator of G1 after `initPairing` / `initGrumpkin` : (1, 2) for BN\_SNARK1 and (-1, 1) for BN382 (it is zero after `initPairing` if `MCL_USE_GRUMPKIN=0`).
+- `getG1basePoint()` returns the generator of G1 after `initPairing` / `initGrumpkin`: (1, 2) for BN\_SNARK1 and (-1, 1) for BN382 (it is zero after `initPairing` if `MCL_USE_GRUMPKIN=0`).
 - `initGrumpkin` passes the `MCL_USE_GRUMPKIN` of the caller as the default argument `mode`. It fails without changing anything if `mode` is not equal to the `MCL_USE_GRUMPKIN` of the library, so don't specify `mode` explicitly.
 - Only the `p` and the `r` of the fixed curve are accepted as the modulus of `Fp` / `Fr` (and the other `FpT`).
 - The initialization of another curve or modulus fails (`*pb = false`, a nonzero return value or an exception) and does not change the current state: `initPairing(BN254)`, `initCurve<G1>(MCL_SECP256K1)`, `Fp::init(p)`, `mclBn_init(MCL_BN254, ...)`, ...
@@ -162,7 +162,7 @@ MCL_USE_GRUMPKIN|MCL_FP_BIT|MCL_FR_BIT|pairing curve|GG
 
 ## Thread safety
 All functions except initialization and global setting changes are thread-safe.
-`mcl::ec::setParallelFor` is a global setting : call it before `mulVec` / `millerLoopVec` run on other threads (typically once after `initPairing`).
+`mcl::ec::setParallelFor` is a global setting: call it before `mulVec` / `millerLoopVec` run on other threads (typically once after `initPairing`).
 
 ## Initialization
 
@@ -174,8 +174,8 @@ Initialize the mcl library. Call this function first before calling other functi
 int mclBn_init(int curve, int compiledTimeVar);
 ```
 
-- `curve` ; specify the curve type
-- `compiledTimeVar` ; set `MCLBN_COMPILED_TIME_VAR`, a macro used to ensure that
+- `curve`: specify the curve type
+- `compiledTimeVar`: set `MCLBN_COMPILED_TIME_VAR`, a macro used to ensure that
 the values are consistent between library build time and usage.
 - return 0 on success.
 - This is not thread safe.
@@ -201,8 +201,8 @@ The curve parameters are defined in `mcl/curve_type.hpp`.
 ```c
 int mclBn_setMapToMode(int mode);
 ```
-- `mode = MCL_MAP_TO_MODE_ORIGINAL` : the old hash-to-curve (for backward compatibility)
-- `mode = MCL_MAP_TO_MODE_HASH_TO_CURVE` : the hash-to-curve defined in [RFC 9380 (Hashing to Elliptic Curves)](https://www.rfc-editor.org/rfc/rfc9380)
+- `mode = MCL_MAP_TO_MODE_ORIGINAL`: the old hash-to-curve (for backward compatibility)
+- `mode = MCL_MAP_TO_MODE_HASH_TO_CURVE`: the hash-to-curve defined in [RFC 9380 (Hashing to Elliptic Curves)](https://www.rfc-editor.org/rfc/rfc9380)
 
 ### Control to verify that a point of the elliptic curve has the order `r`.
 
@@ -243,8 +243,8 @@ return true if success else false
 
 - set `dst[0, dstSize)` to the DST for hash functions
 - The default value:
-  - G1 : `BLS_SIG_BLS12381G1_XMD:SHA-256_SSWU_RO_POP_`
-  - G2 : `BLS_SIG_BLS12381G2_XMD:SHA-256_SSWU_RO_POP_`
+  - G1: `BLS_SIG_BLS12381G1_XMD:SHA-256_SSWU_RO_POP_`
+  - G2: `BLS_SIG_BLS12381G2_XMD:SHA-256_SSWU_RO_POP_`
 
 ## Setter / Getter
 
@@ -344,11 +344,11 @@ mclSize T::serialize(void *buf, mclSize maxBufSize) const;
 - return written byte size on success, otherwise 0
 
 ### Serialization Format
-- `Fp` (resp. `Fr`) ; a little-endian byte sequence with a fixed size
+- `Fp` (resp. `Fr`): a little-endian byte sequence with a fixed size
   - the size is the return value of `mclBn_getFpByteSize()` (resp. `mclBn_getFrByteSize()`).
-- `G1` ; compressed with a fixed size
+- `G1`: compressed with a fixed size
   - the size is equal to `mclBn_getG1ByteSize()` (=`mclBn_getFpByteSize()`).
-- `G2` ; compressed with a fixed size
+- `G2`: compressed with a fixed size
   - the size is equal to `mclBn_getG2ByteSize()`.
 
 A pseudo-code to serialize `P` of `G1` (resp. `G2`):
@@ -411,18 +411,18 @@ size_t T::getStr(char *buf, size_t maxBufSize, int iMode = 0) const
 
 - write `x` to `buf` according to `ioMode`
 - `ioMode`
-  - 2 ; binary number
-  - 10 ; decimal number
-  - 16 ; hexadecimal number
-  - `MCLBN_IO_EC_PROJ` ; output in Jacobian coordinates
+  - 2: binary number
+  - 10: decimal number
+  - 16: hexadecimal number
+  - `MCLBN_IO_EC_PROJ`: output in Jacobian coordinates
 - return `strlen(buf)` on success, otherwise 0.
 - `buf` is terminated by `'\0'`. `maxBufSize` contains the terminator, so `strlen(buf) < maxBufSize` is necessary.
   - e.g., `maxBufSize` >= 65 is necessary for a hex string of 64 characters.
 
 The meaning of the output of `G1`:
-- `0` ; infinity
-- `1 <x> <y>` ; affine coordinate
-- `4 <x> <y> <z>` ; Jacobian coordinates
+- `0`: infinity
+- `1 <x> <y>`: affine coordinate
+- `4 <x> <y> <z>`: Jacobian coordinates
 - the element `<x>` of `G2` outputs `d[0] d[1]`.
 
 ### Set string
@@ -489,8 +489,8 @@ void mclBn_setRandFunc(
   unsigned int (*readFunc)(void *self, void *buf, unsigned int bufSize)
 );
 ```
-- `self` ; user-defined pointer
-- `readFunc` ; user-defined function, which writes random `bufSize` bytes to `buf` and returns `bufSize` if success else returns 0.
+- `self`: user-defined pointer
+- `readFunc`: user-defined function, which writes random `bufSize` bytes to `buf` and returns `bufSize` if success else returns 0.
   - `readFunc` must be thread-safe.
 - Set the default random function if `self == 0` and `readFunc == 0`.
 - This is not thread-safe.
@@ -671,7 +671,7 @@ T::mulVec(T& z, T* x, const Fr *y, size_t n);
 - z = prod_{i=0}^{n-1} pow(x[i], y[i]) for GT.
 - `x[]` is not const because the points may be normalized (the values they represent do not change).
 
-`mulVec` runs in parallel by a parallel-for : it splits the windows and the point chunks into tasks. The library owns no thread if a parallel-for is registered by `setParallelFor` ; otherwise the MT functions use `parallelForThread`, which uses a thread pool (see below).
+`mulVec` runs in parallel by a parallel-for: it splits the windows and the point chunks into tasks. The library owns no thread if a parallel-for is registered by `setParallelFor`: otherwise the MT functions use `parallelForThread`, which uses a thread pool (see below).
 ```cpp
 namespace mcl { namespace ec { // mcl/op.hpp
 typedef void (*ParallelForTask)(size_t begin, size_t end, size_t tid, void *arg);
@@ -682,17 +682,17 @@ void parallelForThread(ParallelForTask task, void *arg, size_t n);
 void parallelForThreadN(ParallelForTask task, void *arg, size_t n, size_t nt);
 } }
 ```
-The rule : the functions use the parallel-for registered by `setParallelFor` if any, otherwise `parallelForThread` (the threads of the OS) with `cpuN` threads, where `cpuN` is the argument of the MT functions (`mulVecMT`, `millerLoopVecMT`) and 1 (sequential) for the others (`mulVec`, `mulVecConstRef`, `millerLoopVec`, `powVec`). So `mulVec` is `mulVecMT` with `cpuN = 1`, the MT functions are parallel without any setting, and no function changes the registration.
+The rule: the functions use the parallel-for registered by `setParallelFor` if any, otherwise `parallelForThread` (the threads of the OS) with `cpuN` threads, where `cpuN` is the argument of the MT functions (`mulVecMT`, `millerLoopVecMT`) and 1 (sequential) for the others (`mulVec`, `mulVecConstRef`, `millerLoopVec`, `powVec`). So `mulVec` is `mulVecMT` with `cpuN = 1`, the MT functions are parallel without any setting, and no function changes the registration.
 - `f(task, arg, n)` calls `task(begin, end, tid, arg)` for a partition `[begin, end)` of `[0, n)` (`begin < end`) on at most `maxThreads` threads (`tid` < the number of the parts <= `maxThreads`) and returns after all the parts are done. The tasks do not call `f` (not reentrant). The tasks of `mulVec` are the windows and the point chunks (see `mulVecCore` in src/glv.hpp), those of `millerLoopVec` are chunks of at least 16 pairs.
-- `setParallelFor(f, maxThreads)` registers `f` (`f = 0` or `maxThreads <= 1` : sequential, `maxThreads = 0` is treated as 1). It is a global setting and not thread-safe : call it before `mulVec` etc. run on other threads (typically once after `initPairing`).
+- `setParallelFor(f, maxThreads)` registers `f` (`f = 0` or `maxThreads <= 1`: sequential, `maxThreads = 0` is treated as 1). It is a global setting and not thread-safe: call it before `mulVec` etc. run on other threads (typically once after `initPairing`).
 - `f` is implemented by the caller (a thread pool, std::thread, ...) or is `parallelForThread`. `setParallelFor(0, 1)` removes the registration. Register one when you have your own thread pool (so that the library does not create threads of its own), or when you want `mulVec` / `powVec` / `millerLoopVec` to be parallel without changing the call sites.
 - `getParallelFor` returns the registered function (0 if none) and its `maxThreads`.
 - `parallelForThread` is the `ParallelForFunc` of the library by the threads of the OS (pthread or the Windows threads): `nt = min(maxThreads, n)` threads with the `maxThreads` of `setParallelFor`, `nt - 1` threads and the caller as the last one (the caller works in place of a thread which can not be created). The threads come from the thread pool below; they are created at each call and joined if `MCL_THREAD_POOL=0` is defined (`MCL_THREAD_POOL`: 0 no pool, 1 own worker threads (default), 2 the thread pool of the OS (Windows only, the same as 1 on the other OSes); include/mcl/config.hpp). The threads take the `n` tasks one by one (`task(i, i + 1, tid, arg)`) from a shared counter (cybozu::AtomicAdd) instead of equal shares decided in advance, so a slow thread (an efficiency core of a hybrid CPU) takes fewer tasks and the others do not wait for it. If `nt <= 1`, `task(0, n, 0, arg)` runs on the caller. `parallelForThreadN` is the same with `nt` given. They are sequential if `MCL_DONT_USE_THREAD` is defined (always for wasm and `MCL_STANDALONE`).
 - The thread pool of `parallelForThread` (Linux / macOS, pthread; `MCL_THREAD_POOL` is not 0): the worker threads are created at the first parallel call (more are added if a later call requires more, at most 1024), wait for the next call and are joined at `exit`. A call costs tens of microseconds instead of about 26 microseconds per created thread, so the parallel `mulVec` starts from 128 (split) scalars (`MCL_MSM_PAR_MIN_N` in src/glv.hpp). The pool runs one call at a time: a call during another one (from another thread) creates and joins its own threads as before.
-  - `fork` : the workers do not exist in the child process, so the pool is cleared in the child (`pthread_atfork`) and created again by its first parallel call. `fork` waits for the end of a call of `parallelForThread` running on another thread. If `fork` is called while `mulVec` is running on another thread, the set of the kept work buffers of that `mulVec` stays busy in the child (it is neither reused nor freed there ; `mulVec` of the child uses the other sets).
+  - `fork`: the workers do not exist in the child process, so the pool is cleared in the child (`pthread_atfork`) and created again by its first parallel call. `fork` waits for the end of a call of `parallelForThread` running on another thread. If `fork` is called while `mulVec` is running on another thread, the set of the kept work buffers of that `mulVec` stays busy in the child (it is neither reused nor freed there: `mulVec` of the child uses the other sets).
 - The thread pool of `parallelForThread` on Windows: the pool has its own workers as on Linux / macOS (one condition variable per worker, one call at a time; a call during another one creates and joins its own threads) by default (`MCL_THREAD_POOL=1`). The workers are not joined (the OS terminates them at exit); the module (exe or DLL) which contains the pool is pinned at the first parallel call (`GetModuleHandleEx` with `GET_MODULE_HANDLE_EX_FLAG_PIN`), so a DLL remains loaded after `FreeLibrary` (which succeeds) until the process exits. The thresholds of the parallel `mulVec` are the same as those of Linux / macOS.
   - If `MCL_THREAD_POOL=2` is defined, a call submits its tasks to the default thread pool of the process (`CreateThreadpoolWork`, Windows Vista or later) and waits for them. The library owns no thread, so nothing remains when the DLL is unloaded and nothing is done at exit, and the calls from several threads run at the same time. An empty call costs about 1 microsecond (tens of microseconds for the own workers), but the pool of the OS starts its callbacks one after another, so a call of many threads is slower than the own workers (`mulVec` of 2^6 to 2^11 points by about 5% and a caller with many small parallel calls by up to about 10% for 14-20 threads on i9-13900H).
-- `mcl::ec::ParallelFor` (the pair of `f` and `maxThreads`) and `getParallelForOrThread(cpuN)` are how the library passes the chosen parallel-for to the MSM backends ; they are not needed by the caller.
+- `mcl::ec::ParallelFor` (the pair of `f` and `maxThreads`) and `getParallelForOrThread(cpuN)` are how the library passes the chosen parallel-for to the MSM backends: they are not needed by the caller.
 
 ### multi-threaded multi-scalar multiplication
 ```c
@@ -731,6 +731,8 @@ G1::mulEach(G1 *xVec, const Fr *yVec, size_t n);
 
 - xVec[i] *= yVec[i]
 - `G1::mulVec` and `G1::mulEach` for BLS12-381 use AVX-512 IFMA if possible
+- `G2::mulVec` uses the AVX-512 IFMA kernel if `G1::mulVec` uses it, except for the curves whose G2 is not supported by the kernel (a != 0 or i^2 != -1 such as BLS12-377)
+- AVX-IFMA (256-bit, without AVX-512 IFMA) on the `MCL_FP_BIT=384` build: `G1::mulVec` and `G2::mulVec` of the curves whose p is 256 bits or less (BN254, ...) do not use the kernel, because it is slower than the generic one (`G1::mulEach` uses it)
 
 ## hash-to-curve function
 ### Set hash of `buf[0..bufSize-1]` to `x`
@@ -839,7 +841,7 @@ void millerLoopVec(GT& z, const G1 *x, const G2 *y, size_t n);
 ```c
 void mclBn_millerLoopVecMT(mclBnGT *z, const mclBnG1 *x, const mclBnG2 *y, mclSize n, mclSize cpuN);
 ```
-- multi-threaded version of `mclBn_millerLoopVec` with `cpuN` threads : the points are split into chunks of at least 16 pairs and the chunks are the tasks of the parallel-for. The rule of `cpuN` is the same as `mulVecMT` (ignored if a parallel-for is registered by `mcl::ec::setParallelFor`, otherwise the threads of the library). `millerLoopVec` is `millerLoopVecMT` with `cpuN = 1` (parallel only if a parallel-for is registered).
+- multi-threaded version of `mclBn_millerLoopVec` with `cpuN` threads: the points are split into chunks of at least 16 pairs and the chunks are the tasks of the parallel-for. The rule of `cpuN` is the same as `mulVecMT` (ignored if a parallel-for is registered by `mcl::ec::setParallelFor`, otherwise the threads of the library). `millerLoopVec` is `millerLoopVecMT` with `cpuN = 1` (parallel only if a parallel-for is registered).
 
 ### pairing for a fixed point of G2
 ```c
@@ -980,6 +982,23 @@ int mclBn_G2EvaluatePolynomial(mclBnG2 *out, const mclBnG2 *cVec, mclSize cSize,
 The value set by Fp::setStr is masked and truncated if it is greater than p (resp. r).
 See [Set string](api.md#set-string)
 
+### How do I set the hash value to Fr?
+The behavior of the `setHashOf` function may be a little different from what you want.
+  - [hash-to-curve function](#hash-to-curve-function)
+  - [Set `bufSize` bytes from `buf` to `x` with masking](#set-bufsize-bytes-from-buf-to-x-with-masking-according-to-the-following-method)
+
+Please use the following code:
+```cpp
+template<class F>
+void setHash(F& x, const void *msg, size_t msgSize)
+{
+    uint8_t md[32];
+    mcl::fp::sha256(md, sizeof(md), msg, msgSize);
+    x.setBigEndianMod(md, sizeof(md));
+    // or x.setLittleEndianMod(md, sizeof(md));
+}
+```
+
 ### What parameters of configuration are for Ethereum?
 mcl supports various modes of the hash-to-curve function, serialize/deserialize, and getStr/setStr
 for historical reasons and backward compatibility.
@@ -1018,10 +1037,10 @@ Serialization of Fp/Fr
 - Fr
   - 32 bytes data in big-endian format
 - G1
-  - zero : `[0xc0 : (47 bytes zero)]`
-  - (x, y) : `d = [48 bytes x]`, then `d[0] |= 0x80`, and `d[0] |= 0x20` if `y >= (p+1)/2`.
+  - zero: `[0xc0: (47 bytes zero)]`
+  - (x, y): `d = [48 bytes x]`, then `d[0] |= 0x80`, and `d[0] |= 0x20` if `y >= (p+1)/2`.
 - G2
-  - zero : `[0xc0 : (95 bytes zero)]`
-  - (x, y) : `d = [96 bytes x]`, then `d[0] |= 0x80`, and `d[0] |= 0x20` if `b >= (p+1)/2` where `y = a + bi`.
+  - zero: `[0xc0: (95 bytes zero)]`
+  - (x, y): `d = [96 bytes x]`, then `d[0] |= 0x80`, and `d[0] |= 0x20` if `b >= (p+1)/2` where `y = a + bi`.
 
 See [Point Serialization Procedure](https://www.ietf.org/archive/id/draft-irtf-cfrg-pairing-friendly-curves-11.html#name-point-serialization-procedu) for details.

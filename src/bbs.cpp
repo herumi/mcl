@@ -46,6 +46,12 @@ static const Str s_mapDst = BBS_STR(BBS_API_ID "MAP_MSG_TO_SCALAR_AS_HASH_");
 static const Str s_comDisApiId = BBS_STR("COM_DIS_" BBS_API_ID);
 // prefix of the extended presentation header
 static const Str s_extTag = BBS_STR("BBS_EXT_V1_");
+// dst of hash_to_scalar for e of a signature on a commitment
+static const Str s_comSignDst = BBS_STR(BBS_API_ID "COM_SIGN_H2S_");
+// prefix of the presentation header of a proof with a commitment
+static const Str s_comTag = BBS_STR("BBS_COM_V1_");
+// commX, t^
+static const size_t COM_EXT_SIZE = G1_SIZE + FR_SIZE;
 static const size_t MAX_PRED_BIT = 64;
 static const size_t MAX_PRED_N = 4096;
 static const size_t MAX_PRED_TERM = BBS_PRED_MAX_TERM;
@@ -380,6 +386,71 @@ static bool coreVerify(const G1& A, const Fr& e, const G2& W, const uint8_t *hea
 	G1::mul(T, A, e);
 	T -= B;
 	return isPairingProductOne(A, W, T, s_BP2);
+}
+
+/*
+	sign a commitment C of the holder and the messages msgs[0..n) of the signer at idxs (not defined in the spec)
+	domain = calculate_domain(PK, Q_1, (H_1, ..., H_L), header, api_id)
+	e = hash_to_scalar(SK || C || I2OSP(n, 8) || (I2OSP(idxs[k], 8) || msgs[k]) * n || domain, api_id || "COM_SIGN_H2S_")
+	B = P1 + Q_1 * domain + C + sum_k H_(idxs[k]+1) * msgs[k]
+	A = B * (1 / (SK + e))
+	(A, e) is a signature of the spec for the L messages if C = sum_{j not in idxs} H_(j+1) * msg_j.
+	The dst of e is different from that of CoreSign, so e is not shared with a signature of CoreSign.
+*/
+static bool coreSignCommitment(G1& A, Fr& e, const Fr& sk, const G2& W, const uint8_t *header, size_t headerSize, const G1& C, size_t L, const Fr *msgs, const uint32_t *idxs, size_t n)
+{
+	if (!isValidMsgN(L)) return false;
+	if (n > L || !isValidDiscIdx(L, idxs, n)) return false;
+	if (sk.isZero() || W.isZero()) return false;
+	if (!C.isValid()) return false;
+
+	Fr domain;
+	if (!calcDomain(domain, W, L, header, headerSize)) return false;
+	{
+		Octets os;
+		if (!os.init(FR_SIZE + G1_SIZE + 8 + (8 + FR_SIZE) * n + FR_SIZE)) return false;
+		os.put(sk);
+		os.put(C);
+		os.putInt(n);
+		for (size_t i = 0; i < n; i++) {
+			os.putInt(idxs[i]);
+			os.put(msgs[i]);
+		}
+		os.put(domain);
+		bbs::local::hashToScalar(e, os.data(), os.size(), s_comSignDst.p, s_comSignDst.size);
+	}
+	if (e.isZero()) return false;
+	G1 B = s_P1 + s_gen[0] * domain + C;
+	if (!addSelectedMulVec(B, idxs, n, msgs)) return false;
+	Fr t;
+	Fr::add(t, sk, e);
+	if (t.isZero()) return false;
+	Fr::inv(t, t);
+	G1::mulCT(A, B, t);
+	secureZero(&t, sizeof(t));
+	return !A.isZero();
+}
+
+/*
+	ph' of a proof with a commitment
+	ph' = tag || comN || (I2OSP(comIdxs[k], 8) || comGens[k]) * comN || comGens[comN] || commX || C~ || I2OSP(phSize, 8) || ph
+	where C~ is the first message of the sigma protocol for commX
+*/
+static bool makePhCom(Octets& os, const G1 *comGens, const uint32_t *comIdxs, size_t comN, const G1& commX, const G1& Ct, const uint8_t *ph, size_t phSize)
+{
+	if (!os.init(s_comTag.size + 8 + (8 + G1_SIZE) * comN + G1_SIZE * 3 + 8 + phSize)) return false;
+	os.put(s_comTag.p, s_comTag.size);
+	os.putInt(comN);
+	for (size_t k = 0; k < comN; k++) {
+		os.putInt(comIdxs[k]);
+		os.put(comGens[k]);
+	}
+	os.put(comGens[comN]);
+	os.put(commX);
+	os.put(Ct);
+	os.putInt(phSize);
+	os.put(ph, phSize);
+	return true;
 }
 
 /*
@@ -1201,6 +1272,140 @@ bool proofVerifyEx(const PublicKey& pub, const uint8_t *proof, size_t proofSize,
 	return coreProofVerify(pub.get_v(), proof, baseSize, header, headerSize, phEx.data(), phEx.size(), discMsgs, discIdxs, discN);
 }
 
+bool Signature::signCommitment(const SecretKey& sec, const PublicKey& pub, const uint8_t *header, size_t headerSize, const G1& C, size_t msgN, const Fr *msgs, const uint32_t *idxs, size_t n)
+{
+	G1 A;
+	Fr e;
+	if (!coreSignCommitment(A, e, sec.get_v(), pub.get_v(), header, headerSize, C, msgN, msgs, idxs, n)) return false;
+	*cast(&v.A) = A;
+	*cast(&v.e) = e;
+	return true;
+}
+
+bool getGenerators(G1 *Q1, G1 *H, size_t msgN)
+{
+	if (!isValidMsgN(msgN)) return false;
+	if (Q1) *Q1 = s_gen[0];
+	for (size_t i = 0; i < msgN; i++) H[i] = s_gen[1 + i];
+	return true;
+}
+
+size_t getProofComSize(size_t undiscN)
+{
+	return getProofSize(undiscN) + COM_EXT_SIZE;
+}
+
+/*
+	the proof is
+	(BBS proof with ph') || commX || t^
+	see makePhCom for ph'
+	commX = sum_k comGens[k] * m_k + comGens[comN] * t, C~ = sum_k comGens[k] * m~_k + comGens[comN] * t~ and t^ = t~ + t * c
+	where m_k = msgs[comIdxs[k]], and m~_k and the challenge c are those of the BBS proof
+*/
+size_t proofGenCom(uint8_t *proof, size_t maxProofSize, const PublicKey& pub, const Signature& sig, const uint8_t *header, size_t headerSize, const uint8_t *ph, size_t phSize, const Fr *msgs, size_t msgN, const uint32_t *discIdxs, size_t discN, const G1 *comGens, const uint32_t *comIdxs, size_t comN, const Fr& t)
+{
+	if (!isValidMsgN(msgN)) return 0;
+	if (discN > msgN) return 0;
+	const size_t L = msgN;
+	const size_t U = L - discN;
+	const size_t baseSize = getProofSize(U);
+	const size_t proofSize = baseSize + COM_EXT_SIZE;
+	if (maxProofSize < proofSize) return 0;
+	if (!isValidDiscIdx(L, discIdxs, discN)) return 0;
+	if (comN == 0 || comN > U || !isValidDiscIdx(L, comIdxs, comN)) return 0;
+	Array<uint32_t> js;
+	if (!js.resize(U)) return 0;
+	local::setJs(js.data(), U, discIdxs, discN);
+
+	// random scalars of the BBS proof. m~ is shared with the commitment
+	Array<Fr, true> rs;
+	if (!setRandomScalars(rs, FIXED_RANDOM_SCALAR_N + U)) return 0;
+	const Fr *m_tilde = rs.data() + FIXED_RANDOM_SCALAR_N;
+	// x = (m_0, ..., m_(comN-1), t), xt = (m~_0, ..., m~_(comN-1), t~)
+	Array<Fr, true> x, xt;
+	Array<G1> gens; // mulVec may normalize the points
+	if (!x.resize(comN + 1) || !xt.resize(comN + 1) || !gens.resize(comN + 1)) return 0;
+	for (size_t k = 0; k < comN; k++) {
+		const size_t rank = findIdx(js.data(), U, comIdxs[k]);
+		if (rank == U) return 0; // not an undisclosed message
+		x[k] = msgs[comIdxs[k]];
+		xt[k] = m_tilde[rank];
+	}
+	x[comN] = t;
+	if (!setRandomScalar(xt[comN])) return 0;
+	for (size_t k = 0; k < comN + 1; k++) gens[k] = comGens[k];
+	G1 commX, Ct;
+	G1::mulVec(commX, gens.data(), x.data(), comN + 1);
+	G1::mulVec(Ct, gens.data(), xt.data(), comN + 1);
+
+	Octets phEx;
+	if (!makePhCom(phEx, comGens, comIdxs, comN, commX, Ct, ph, phSize)) return 0;
+	if (coreProofGen(proof, baseSize, pub.get_v(), sig.get_A(), sig.get_e(), header, headerSize, phEx.data(), phEx.size(), msgs, L, discIdxs, discN, rs.data()) != baseSize) return 0;
+	// the challenge is the last scalar of the BBS proof
+	Fr c;
+	if (!getFr(c, proof + baseSize - FR_SIZE)) return 0;
+
+	uint8_t *out = proof + baseSize;
+	if (commX.serialize(out, G1_SIZE) != G1_SIZE) return 0;
+	out += G1_SIZE;
+	const Fr t_hat = xt[comN] + c * t;
+	if (t_hat.serialize(out, FR_SIZE) != FR_SIZE) return 0;
+	return proofSize;
+}
+
+bool proofVerifyCom(const PublicKey& pub, const uint8_t *proof, size_t proofSize, const uint8_t *header, size_t headerSize, const uint8_t *ph, size_t phSize, const Fr *discMsgs, const uint32_t *discIdxs, size_t discN, const G1 *comGens, const uint32_t *comIdxs, size_t comN)
+{
+	if (!isInitialized()) return false;
+	if (proofSize < FIXED_PROOF_SIZE || proofSize - FIXED_PROOF_SIZE < COM_EXT_SIZE) return false;
+	const size_t baseSize = proofSize - COM_EXT_SIZE;
+	if ((baseSize - FIXED_PROOF_SIZE) % FR_SIZE) return false;
+	const size_t U = (baseSize - FIXED_PROOF_SIZE) / FR_SIZE;
+	const size_t R = discN;
+	if (U > s_maxMsgN || R > s_maxMsgN - U) return false;
+	const size_t L = U + R;
+	if (!isValidDiscIdx(L, discIdxs, R)) return false;
+	if (comN == 0 || comN > U || !isValidDiscIdx(L, comIdxs, comN)) return false;
+	Array<uint32_t> js;
+	if (!js.resize(U)) return false;
+	local::setJs(js.data(), U, discIdxs, R);
+
+	// the challenge and the responses m^ of the BBS proof
+	Fr c;
+	if (!getFr(c, proof + baseSize - FR_SIZE)) return false;
+	const uint8_t *const m_hat_top = proof + G1_SIZE * 3 + FR_SIZE * 3;
+
+	const uint8_t *in = proof + baseSize;
+	G1 commX;
+	if (commX.deserialize(in, G1_SIZE) != G1_SIZE) return false; // commX may be the identity
+	in += G1_SIZE;
+	// x^ = (m^_0, ..., m^_(comN-1), t^)
+	Array<Fr> x_hat;
+	Array<G1> gens;
+	if (!x_hat.resize(comN + 1) || !gens.resize(comN + 1)) return false;
+	for (size_t k = 0; k < comN; k++) {
+		const size_t rank = findIdx(js.data(), U, comIdxs[k]);
+		if (rank == U) return false; // not an undisclosed message
+		if (!getFr(x_hat[k], m_hat_top + FR_SIZE * rank)) return false;
+	}
+	if (x_hat[comN].deserialize(in, FR_SIZE) != FR_SIZE) return false;
+	for (size_t k = 0; k < comN + 1; k++) gens[k] = comGens[k];
+	// C~ = sum_k comGens[k] * m^_k + comGens[comN] * t^ - commX * c
+	G1 Ct;
+	G1::mulVec(Ct, gens.data(), x_hat.data(), comN + 1);
+	Ct -= commX * c;
+
+	Octets phEx;
+	if (!makePhCom(phEx, comGens, comIdxs, comN, commX, Ct, ph, phSize)) return false;
+	// the challenge recomputed with ph' must be equal to c
+	return coreProofVerify(pub.get_v(), proof, baseSize, header, headerSize, phEx.data(), phEx.size(), discMsgs, discIdxs, discN);
+}
+
+bool getProofComCommitment(G1& commX, const uint8_t *proof, size_t proofSize)
+{
+	if (proofSize < FIXED_PROOF_SIZE + COM_EXT_SIZE) return false;
+	return commX.deserialize(proof + proofSize - COM_EXT_SIZE, G1_SIZE) == G1_SIZE; // commX may be the identity
+}
+
 } // bbs
 
 mclSize bbsSizeofSecretKey() { return sizeof(bbsSecretKey); }
@@ -1364,4 +1569,34 @@ mclSize bbsProofGenEx(uint8_t *proof, mclSize maxProofSize, const bbsPublicKey *
 bool bbsProofVerifyEx(const bbsPublicKey *pub, const uint8_t *proof, mclSize proofSize, const uint8_t *header, mclSize headerSize, const uint8_t *ph, mclSize phSize, const mclBnFr *discMsgs, const uint32_t *discIdxs, uint32_t discN, const bbsPredicate *preds, uint32_t predN)
 {
 	return bbs::proofVerifyEx(*cast(pub), proof, proofSize, header, headerSize, ph, phSize, cast(discMsgs), discIdxs, discN, preds, predN);
+}
+
+bool bbsGetGenerators(mclBnG1 *Q1, mclBnG1 *H, uint32_t msgN)
+{
+	return bbs::getGenerators(cast(Q1), cast(H), msgN);
+}
+
+bool bbsSignCommitment(bbsSignature *sig, const bbsSecretKey *sec, const bbsPublicKey *pub, const uint8_t *header, mclSize headerSize, const mclBnG1 *C, uint32_t msgN, const mclBnFr *msgs, const uint32_t *idxs, uint32_t n)
+{
+	return cast(sig)->signCommitment(*cast(sec), *cast(pub), header, headerSize, *cast(C), msgN, cast(msgs), idxs, n);
+}
+
+mclSize bbsGetProofComSize(uint32_t undiscN)
+{
+	return bbs::getProofComSize(undiscN);
+}
+
+mclSize bbsProofGenCom(uint8_t *proof, mclSize maxProofSize, const bbsPublicKey *pub, const bbsSignature *sig, const uint8_t *header, mclSize headerSize, const uint8_t *ph, mclSize phSize, const mclBnFr *msgs, uint32_t msgN, const uint32_t *discIdxs, uint32_t discN, const mclBnG1 *comGens, const uint32_t *comIdxs, uint32_t comN, const mclBnFr *t)
+{
+	return bbs::proofGenCom(proof, maxProofSize, *cast(pub), *cast(sig), header, headerSize, ph, phSize, cast(msgs), msgN, discIdxs, discN, cast(comGens), comIdxs, comN, *cast(t));
+}
+
+bool bbsProofVerifyCom(const bbsPublicKey *pub, const uint8_t *proof, mclSize proofSize, const uint8_t *header, mclSize headerSize, const uint8_t *ph, mclSize phSize, const mclBnFr *discMsgs, const uint32_t *discIdxs, uint32_t discN, const mclBnG1 *comGens, const uint32_t *comIdxs, uint32_t comN)
+{
+	return bbs::proofVerifyCom(*cast(pub), proof, proofSize, header, headerSize, ph, phSize, cast(discMsgs), discIdxs, discN, cast(comGens), comIdxs, comN);
+}
+
+bool bbsGetProofComCommitment(mclBnG1 *commX, const uint8_t *proof, mclSize proofSize)
+{
+	return bbs::getProofComCommitment(*cast(commX), proof, proofSize);
 }

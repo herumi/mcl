@@ -99,7 +99,6 @@ void bench(const char *name, const char *pStr)
 	puts("------------------");
 	printf("bench name=%s\n", name);
 	Fp::init(pStr);
-	const int C = 10000;
 	cybozu::XorShift rg;
 	Fp x, y, x0;
 	for (int i = 0; i < 100; i++) {
@@ -110,6 +109,8 @@ void bench(const char *name, const char *pStr)
 		pow3(t2, x, y.getMpz());
 		CYBOZU_TEST_EQUAL(t1, t2);
 	}
+#ifdef NDEBUG
+	const int C = 10000;
 	CYBOZU_BENCH_C("Fp::add", C, Fp::add, x, x, y);
 	CYBOZU_BENCH_C("Fp::sub", C, Fp::sub, x, x, y);
 	CYBOZU_BENCH_C("Fp::mul", C, Fp::mul, x, x, y);
@@ -122,6 +123,7 @@ void bench(const char *name, const char *pStr)
 	mpz_class mx = x.getMpz();
 	CYBOZU_BENCH_C("getBinary:4", C, getBinary, bin, sizeof(bin), mx, 4);
 	CYBOZU_BENCH_C("getBinary:5", C, getBinary, bin, sizeof(bin), mx, 5);
+#endif
 }
 
 CYBOZU_TEST_AUTO(main)

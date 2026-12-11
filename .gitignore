@@ -15,3 +15,7 @@ build/
 external/
 Testing/
 misc/she
+*.lib
+*.user
+*.exp
+*.obj

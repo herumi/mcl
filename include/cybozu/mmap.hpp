@@ -32,7 +32,7 @@ class Mmap {
 	HANDLE hFile_;
 	HANDLE hMap_;
 	template<class T>
-	void subOpen(const T& fileName)
+	void subOpen(const T *fileName)
 	{
 		const char *errMsg = 0;
 		if (hFile_ == INVALID_HANDLE_VALUE) {
@@ -80,37 +80,38 @@ ERR_EXIT:
 	uint64_t size_;
 	bool valid_;
 public:
+	explicit Mmap(const std::string& fileName) : Mmap(fileName.c_str()) {}
 #ifdef _WIN32
-	explicit Mmap(const std::string& fileName)
+	explicit Mmap(const char *fileName)
 		: map_(0)
 		, hFile_(INVALID_HANDLE_VALUE)
 		, hMap_(0)
 		, size_(0)
 		, valid_(false)
 	{
-		hFile_ = CreateFileA(fileName.c_str(), GENERIC_READ, FILE_SHARE_READ | FILE_SHARE_WRITE, NULL,
+		hFile_ = CreateFileA(fileName, GENERIC_READ, FILE_SHARE_READ | FILE_SHARE_WRITE, NULL,
 					OPEN_EXISTING, FILE_ATTRIBUTE_NORMAL, NULL);
 		subOpen(fileName);
 	}
-	explicit Mmap(const std::wstring& fileName)
+	explicit Mmap(const wchar_t *fileName)
 		: map_(0)
 		, hFile_(INVALID_HANDLE_VALUE)
 		, hMap_(0)
 		, size_(0)
 		, valid_(false)
 	{
-		hFile_ = CreateFileW(fileName.c_str(), GENERIC_READ, FILE_SHARE_READ | FILE_SHARE_WRITE, NULL,
+		hFile_ = CreateFileW(fileName, GENERIC_READ, FILE_SHARE_READ | FILE_SHARE_WRITE, NULL,
 					OPEN_EXISTING, FILE_ATTRIBUTE_NORMAL, NULL);
 		subOpen(fileName);
 	}
 #else
-	explicit Mmap(const std::string& fileName)
+	explicit Mmap(const char *fileName)
 		: map_(static_cast<const char*>(MAP_FAILED))
 		, size_(0)
 		, valid_(false)
 	{
 		const char *errMsg = 0;
-		int fd = ::open(fileName.c_str(), O_RDONLY);
+		int fd = ::open(fileName, O_RDONLY);
 		if (fd == -1) {
 			errMsg = "open"; goto ERR_EXIT;
 		}

@@ -3,7 +3,7 @@
 # Author : MITSUNARI Shigeo(@herumi)
 # License : modified new BSD license (http://opensource.org/licenses/BSD-3-Clause)
 
-VERSION="0.9.6"
+VERSION="0.9.7"
 
 VOID_TYPE = 0
 INT_TYPE = 1
@@ -13,7 +13,7 @@ VAR_TYPE = 4
 STR_VAR_TYPE = 5
 
 eq = 'eq'
-neq = 'neq'
+ne = 'ne'
 ugt = 'ugt'
 uge = 'uge'
 ult = 'ult'
@@ -31,6 +31,8 @@ g_undefLabelN = 1
 g_globalIdx = 0
 g_labelIdx = 0
 g_phiIdx = 0
+# (name, bit) of llvm.{name}.with.overflow.i{bit} used by adc/sbb
+g_overflowTbl = []
 
 def output(s):
   g_text.append(s)
@@ -48,8 +50,9 @@ def getUndefLabel(n):
   return f'L{n}_undef'
 
 def init():
-  global g_text
+  global g_text, g_overflowTbl
   g_text = []
+  g_overflowTbl = []
 
 def showPrototype():
   global g_showPrototype
@@ -314,6 +317,8 @@ def term():
     s = g_text[i]
     print(s)
     i += 1
+  for (name, bit) in g_overflowTbl:
+    print(f'declare {{i{bit}, i1}} @llvm.{name}.with.overflow.i{bit}(i{bit}, i{bit})')
 
 # r = op x, v
 
@@ -330,6 +335,40 @@ tbl = ['lshr', 'ashr', 'shl', 'add', 'sub', 'mul', 'and_', 'or_']
 for name in tbl:
   llvmName = name.strip('_')
   globals()[name] = genOp_r_x_v(llvmName)
+
+# (r, c) = llvm.{name}.with.overflow(x, y), r: Int(x.bit), c: Int(1)
+def _overflowOp(name, x, y):
+  bit = x.bit
+  if type(y) == int:
+    y = Imm(y, bit)
+  if (name, bit) not in g_overflowTbl:
+    g_overflowTbl.append((name, bit))
+  st = f'{{i{bit}, i1}}'
+  t = Int(bit) # only the name is used for the struct value
+  r = Int(bit)
+  c = Int(1)
+  output(f'{t.getName()} = call {st} @llvm.{name}.with.overflow.i{bit}({x.getFullName()}, i{bit} {y.getName()})')
+  output(f'{r.getName()} = extractvalue {st} {t.getName()}, 0')
+  output(f'{c.getName()} = extractvalue {st} {t.getName()}, 1')
+  return (r, c)
+
+def _overflowOpC(name, x, y, c):
+  (r, c1) = _overflowOp(name, x, y)
+  if c is None:
+    return (r, c1)
+  (r, c2) = _overflowOp(name, r, zext(c, x.bit))
+  return (r, or_(c1, c2))
+
+# like adc/sbb of x64 with the carry as a value: c is Int(1) or None (no carry-in).
+# A sequence of them through c is compiled to add/adc/adc... (adds/adcs/adcs... on aarch64).
+# The declarations of the intrinsics are output by term().
+# return (x + y + c, carry)
+def adc(x, y, c=None):
+  return _overflowOpC('uadd', x, y, c)
+
+# return (x - y - c, borrow)
+def sbb(x, y, c=None):
+  return _overflowOpC('usub', x, y, c)
 
 def select(cond, x, y):
   r = Int(x.bit)
@@ -438,7 +477,7 @@ def phi(*args):
 def icmp(cond, v1, v2):
   v = Int(1)
   if isinstance(v2, int):
-    v2 = Imm(v2, v.bit)
+    v2 = Imm(v2, v1.bit)
   output(f'{v.getName()} = icmp {cond} i{v1.bit} {v1.getName()}, {v2.getName()}')
   return v
 

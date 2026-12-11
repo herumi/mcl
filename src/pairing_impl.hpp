@@ -1323,7 +1323,9 @@ MCL_CXX_API void init(bool *pb, const mcl::CurveParam& cp)
 	G1::setFoldVecOpti(mcl::ec::foldVecGLV1T<G1>);
 #if MCL_MSM == 1
 	if (bint::getCpuType() & bint::tAVX512_IFMA) {
-		mcl::msm::initMsm(cp.curveType, GLV1::splitRaw);
+		if (mcl::msm::initMsm(cp.curveType, GLV1::splitRaw)) mcl::msm::initMsmG2();
+	} else if (bint::getCpuType() & bint::tAVX_IFMA) {
+		if (mcl::msm_ifma::initMsm(cp.curveType, GLV1::splitRaw)) mcl::msm_ifma::initMsmG2();
 	}
 #endif
 	Fp12::setPowVecGLV(powVecGLV);

@@ -202,10 +202,7 @@ def emit_fp_add(unit, x, y, p, isFullBit):
     x = select(c, x, y)
     x = trunc(x, bit)
   else:
-    x = add(x, y)
-    y = sub(x, p)
-    c = trunc(lshr(y, bit - 1), 1)
-    x = select(c, x, y)
+    x = emit_condSubP(unit, add(x, y), p)
   return x
 
 
@@ -223,6 +220,49 @@ def emit_fp_sub_raw(unit, x, y, isFullBit):
     v = sub(x, y)
     c = trunc(lshr(v, bit - 1), 1)
   return v, c
+
+
+# returns t < p ? t : t - p for t < 2p < 2^bit (t, p: i{bit}, bit = unit N):
+# the last step of the not-full-bit functions. t - p is a chain of sbb and
+# its last borrow (= t < p) selects each unit, which is compiled to
+# subs/sbcs...; csel lo on aarch64 and sub/sbb...; cmovb on x64.
+# cf. sub i{bit} and select by the sign bit of t - p: aarch64 needs
+# asr; cmp between sbc and csel.
+def emit_condSubP(unit, t, p):
+  N = t.bit // unit
+  if N == 1:
+    (v, b) = sbb(t, p)
+    return select(b, t, v)
+  ts = []
+  vs = []
+  b = None
+  for i in range(N):
+    if i == 0:
+      ti = trunc(t, unit)
+      pi = trunc(p, unit)
+    else:
+      ti = trunc(lshr(t, unit * i), unit)
+      pi = trunc(lshr(p, unit * i), unit)
+    (v, b) = sbb(ti, pi, b)
+    ts.append(ti)
+    vs.append(v)
+  return pack([select(b, ts[i], vs[i]) for i in range(N)])
+
+
+# returns (t + pq) >> unit for a Montgomery reduction step: pq = p q with
+# q = -t / p mod 2^unit, so the bottom unit of t + pq is 0 and its carry is
+# (bottom unit of t) != 0. The bottom unit of pq is replaced by 2^unit - 1,
+# which gives the same carry without q p[0]; then the multiplication is not
+# on the dependency chain t -> q -> p q -> the next t.
+def emit_montAddShr(t, pq, unit):
+  if False:
+    # the original form: add t and pq as they are
+    # slightly faster on x64 (but this code is only used without Xbyak or on old CPUs)
+    return lshr(add(t, pq), unit)
+  else:
+    # faster on aarch64: mul + cmn -> cmp t0, #1
+    pq = or_(pq, Imm((1 << unit) - 1, pq.bit))
+    return lshr(add(t, pq), unit)
 
 
 # emit pz[N] = px[N] * py[N] R^-1 mod p (fused Montgomery multiplication)
@@ -250,8 +290,7 @@ def emit_mont(unit, N, pz, px, py, pp, rp, mulPv, isFullBit, reduce=True):
       q = mul(at, rp)
       pq = call(mulPv, pp, q)
       pq = zext(pq, bu2)
-      t = add(a, pq)
-      s = lshr(t, unit)
+      s = emit_montAddShr(a, pq, unit)
     s = trunc(s, bu)
     p = zext(loadN(pp, N), bu)
     vc = sub(s, p)
@@ -265,8 +304,7 @@ def emit_mont(unit, N, pz, px, py, pp, rp, mulPv, isFullBit, reduce=True):
     c0 = trunc(xy, unit)
     q = mul(c0, rp)
     pq = call(mulPv, pp, q)
-    t = add(xy, pq)
-    t = lshr(t, unit)
+    t = emit_montAddShr(xy, pq, unit)
     for i in range(1, N):
       y = load(getelementptr(py, i))
       xy = call(mulPv, px, y)
@@ -274,15 +312,12 @@ def emit_mont(unit, N, pz, px, py, pp, rp, mulPv, isFullBit, reduce=True):
       c0 = trunc(t, unit)
       q = mul(c0, rp)
       pq = call(mulPv, pp, q)
-      t = add(t, pq)
-      t = lshr(t, unit)
+      t = emit_montAddShr(t, pq, unit)
     t = trunc(t, bit)
     if not reduce:
       storeN(t, pz)
       return
-    vc = sub(t, loadN(pp, N))
-    c = trunc(lshr(vc, bit - 1), 1)
-    z = select(c, t, vc)
+    z = emit_condSubP(unit, t, loadN(pp, N))
     storeN(z, pz)
 
 
@@ -311,8 +346,7 @@ def emit_montRed(unit, N, lo, getHi, pp, p, rp, mulPv, isFullBit):
     t = pack([t, nxt])
     t = zext(t, bu2)
     pq = zext(pq, bu2)
-    t = add(t, pq)
-    t = lshr(t, unit)
+    t = emit_montAddShr(t, pq, unit)
     t = trunc(t, bu)
     H, t = split(t, bit)
   if isFullBit:
@@ -323,9 +357,7 @@ def emit_montRed(unit, N, lo, getHi, pp, p, rp, mulPv, isFullBit):
     z = select(c, t, vc)
     z = trunc(z, bit)
   else:
-    vc = sub(t, p)
-    c = trunc(lshr(vc, bit - 1), 1)
-    z = select(c, t, vc)
+    z = emit_condSubP(unit, t, p)
   return z
 
 
@@ -1315,9 +1347,7 @@ def gen_fp_sqrLoop(name, unit, N, mulPv):
     br(icmp('ne', i, 0), lpL, exitL)
     L(exitL)
     t = loadN(buf, N)
-    vc = sub(t, loadN(pp, N))
-    c = trunc(lshr(vc, bit - 1), 1)
-    z = select(c, t, vc)
+    z = emit_condSubP(unit, t, loadN(pp, N))
     storeN(z, pz)
     ret(Void)
   return f
