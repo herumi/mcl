@@ -28,7 +28,7 @@
 
 	G is Fr or a group whose elements are multiplied by Fr (G::add(G, G, G), G::sub(G, G, G), G::mul(G, G, Fr)) such as G1.
 
-	the previous implementation (BLS12-381 only, single thread) is mcl/ntt-old.hpp.
+	the previous implementation (BLS12-381 only, single thread) is mcl/ntt_old.hpp.
 */
 #include <mcl/op.hpp>
 #include <mcl/gmp_util.hpp>

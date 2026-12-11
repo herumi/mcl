@@ -10,6 +10,15 @@ mcl is a library for pairing-based cryptography,
 which supports the optimal Ate pairing over BN254 (a.k.a. alt_bn128; `BN_SNARK1` in mcl), BLS12-381, and other BN / BLS12 curves.
 It also supports the group operations of the Grumpkin curves (the 2-cycle partners of BN curves).
 
+# News
+- v4.47
+  - improve the performance of Fp::mul on aarch64 and on Intel E-cores
+  - improve the performance of mulVec (MSM) on Apple M4 by considering P/E cores
+  - add AVX-IFMA kernel of G1::mulVec (e.g., for Arrow Lake)
+  - add {AVX-,AVX-512} IFMA kernel of G2::mulVec
+  - new multi-threaded NTT (`mcl/ntt.hpp`), which supports BN_SNARK1 and BLS12-381
+    - The previous implementation is renamed to `mcl/ntt_old.hpp`
+
 # Performance
 
 - Xeon: Intel Xeon w9-3495X (56 cores / 112 threads, AVX-512 IFMA), Linux, clang 21.1.8.
