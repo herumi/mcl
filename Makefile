@@ -347,8 +347,10 @@ $(ECDSA_LIB): $(ECDSA_OBJ)
 src/base64m.ll: src/gen.py src/common.py src/primetbl.py src/s_xbyak_llvm.py
 	$(GEN) $(GEN_EXE_OPT) -wasm > $@
 
+# dump_code runs on the host to generate the code for x64, so it may be built for a non-x64 host (e.g. M1 mac).
+# MCL_USE_LLVM=0 because it is linked without base$(BIT).ll (MCL_USE_LLVM=1 is the default on aarch64).
 src/dump_code: src/dump_code.cpp src/fp.cpp src/fp_generator.hpp
-	$(CXX) -o $@ src/dump_code.cpp src/fp.cpp -g -I include -DMCL_DUMP_JIT -DMCL_SIZEOF_UNIT=8 -DNDEBUG -DMCL_MSM=0
+	$(CXX) -o $@ src/dump_code.cpp src/fp.cpp -g -I include -DMCL_DUMP_JIT -DMCL_SIZEOF_UNIT=8 -DNDEBUG -DMCL_MSM=0 -DMCL_USE_LLVM=0
 
 src/static_code.asm: src/dump_code
 	$< > $@
