@@ -2441,28 +2441,350 @@ ret
 mclb_sqr_fast1 endp
 align 16
 mclb_sqr_fast2 proc export
-mov r8, rdx
-jmp mclb_mul_fast2
+mov r11, rdx
+mov rdx, [r11]
+mulx r9, r8, [r11+8]
+xor eax, eax
+mov rdx, [r11]
+mulx r10, rax, rdx
+mov [rcx], rax
+adcx r8, r8
+adox r8, r10
+mov [rcx+8], r8
+mov rdx, [r11+8]
+mulx r10, rax, rdx
+adcx r9, r9
+adox r9, rax
+mov [rcx+16], r9
+mov eax, 0
+adcx r10, rax
+adox r10, rax
+mov [rcx+24], r10
+ret
 mclb_sqr_fast2 endp
 align 16
 mclb_sqr_fast3 proc export
-mov r8, rdx
-jmp mclb_mul_fast3
+push rdi
+push rsi
+mov r11, rdx
+mov rdx, [r11]
+mulx r9, r8, [r11+8]
+mulx r10, rax, [r11+16]
+add r9, rax
+adc r10, 0
+mov rdx, [r11+8]
+mulx rdi, rax, [r11+16]
+add r10, rax
+adc rdi, 0
+xor eax, eax
+mov rdx, [r11]
+mulx rsi, rax, rdx
+mov [rcx], rax
+adcx r8, r8
+adox r8, rsi
+mov [rcx+8], r8
+mov rdx, [r11+8]
+mulx rsi, rax, rdx
+adcx r9, r9
+adox r9, rax
+mov [rcx+16], r9
+adcx r10, r10
+adox r10, rsi
+mov [rcx+24], r10
+mov rdx, [r11+16]
+mulx rsi, rax, rdx
+adcx rdi, rdi
+adox rdi, rax
+mov [rcx+32], rdi
+mov eax, 0
+adcx rsi, rax
+adox rsi, rax
+mov [rcx+40], rsi
+pop rsi
+pop rdi
+ret
 mclb_sqr_fast3 endp
 align 16
 mclb_sqr_fast4 proc export
-mov r8, rdx
-jmp mclb_mul_fast4
+push rdi
+push rsi
+push rbx
+push rbp
+mov r11, rdx
+mov rdx, [r11]
+mulx r9, r8, [r11+8]
+mulx r10, rax, [r11+16]
+add r9, rax
+mulx rdi, rax, [r11+24]
+adc r10, rax
+adc rdi, 0
+mov rdx, [r11+8]
+xor eax, eax
+mulx rsi, rax, [r11+16]
+adox r10, rax
+adcx rdi, rsi
+mulx rsi, rax, [r11+24]
+adox rdi, rax
+mov eax, 0
+adox rsi, rax
+adc rsi, rax
+mov rdx, [r11+16]
+mulx rbx, rax, [r11+24]
+add rsi, rax
+adc rbx, 0
+xor eax, eax
+mov rdx, [r11]
+mulx rbp, rax, rdx
+mov [rcx], rax
+adcx r8, r8
+adox r8, rbp
+mov [rcx+8], r8
+mov rdx, [r11+8]
+mulx rbp, rax, rdx
+adcx r9, r9
+adox r9, rax
+mov [rcx+16], r9
+adcx r10, r10
+adox r10, rbp
+mov [rcx+24], r10
+mov rdx, [r11+16]
+mulx rbp, rax, rdx
+adcx rdi, rdi
+adox rdi, rax
+mov [rcx+32], rdi
+adcx rsi, rsi
+adox rsi, rbp
+mov [rcx+40], rsi
+mov rdx, [r11+24]
+mulx rbp, rax, rdx
+adcx rbx, rbx
+adox rbx, rax
+mov [rcx+48], rbx
+mov eax, 0
+adcx rbp, rax
+adox rbp, rax
+mov [rcx+56], rbp
+pop rbp
+pop rbx
+pop rsi
+pop rdi
+ret
 mclb_sqr_fast4 endp
 align 16
 mclb_sqr_fast5 proc export
-mov r8, rdx
-jmp mclb_mul_fast5
+push rdi
+push rsi
+push rbx
+push rbp
+push r12
+push r13
+mov r11, rdx
+mov rdx, [r11]
+mulx r9, r8, [r11+8]
+mulx r10, rax, [r11+16]
+add r9, rax
+mulx rdi, rax, [r11+24]
+adc r10, rax
+mulx rsi, rax, [r11+32]
+adc rdi, rax
+adc rsi, 0
+mov rdx, [r11+8]
+xor eax, eax
+mulx rbx, rax, [r11+16]
+adox r10, rax
+adcx rdi, rbx
+mulx rbx, rax, [r11+24]
+adox rdi, rax
+adcx rsi, rbx
+mulx rbx, rax, [r11+32]
+adox rsi, rax
+mov eax, 0
+adox rbx, rax
+adc rbx, rax
+mov rdx, [r11+16]
+xor eax, eax
+mulx rbp, rax, [r11+24]
+adox rsi, rax
+adcx rbx, rbp
+mulx rbp, rax, [r11+32]
+adox rbx, rax
+mov eax, 0
+adox rbp, rax
+adc rbp, rax
+mov rdx, [r11+24]
+mulx r12, rax, [r11+32]
+add rbp, rax
+adc r12, 0
+xor eax, eax
+mov rdx, [r11]
+mulx r13, rax, rdx
+mov [rcx], rax
+adcx r8, r8
+adox r8, r13
+mov [rcx+8], r8
+mov rdx, [r11+8]
+mulx r13, rax, rdx
+adcx r9, r9
+adox r9, rax
+mov [rcx+16], r9
+adcx r10, r10
+adox r10, r13
+mov [rcx+24], r10
+mov rdx, [r11+16]
+mulx r13, rax, rdx
+adcx rdi, rdi
+adox rdi, rax
+mov [rcx+32], rdi
+adcx rsi, rsi
+adox rsi, r13
+mov [rcx+40], rsi
+mov rdx, [r11+24]
+mulx r13, rax, rdx
+adcx rbx, rbx
+adox rbx, rax
+mov [rcx+48], rbx
+adcx rbp, rbp
+adox rbp, r13
+mov [rcx+56], rbp
+mov rdx, [r11+32]
+mulx r13, rax, rdx
+adcx r12, r12
+adox r12, rax
+mov [rcx+64], r12
+mov eax, 0
+adcx r13, rax
+adox r13, rax
+mov [rcx+72], r13
+pop r13
+pop r12
+pop rbp
+pop rbx
+pop rsi
+pop rdi
+ret
 mclb_sqr_fast5 endp
 align 16
 mclb_sqr_fast6 proc export
-mov r8, rdx
-jmp mclb_mul_fast6
+push rdi
+push rsi
+push rbx
+push rbp
+push r12
+push r13
+push r14
+push r15
+mov r11, rdx
+mov rdx, [r11]
+mulx r9, r8, [r11+8]
+mulx r10, rax, [r11+16]
+add r9, rax
+mulx rdi, rax, [r11+24]
+adc r10, rax
+mulx rsi, rax, [r11+32]
+adc rdi, rax
+mulx rbx, rax, [r11+40]
+adc rsi, rax
+adc rbx, 0
+mov rdx, [r11+8]
+xor eax, eax
+mulx rbp, rax, [r11+16]
+adox r10, rax
+adcx rdi, rbp
+mulx rbp, rax, [r11+24]
+adox rdi, rax
+adcx rsi, rbp
+mulx rbp, rax, [r11+32]
+adox rsi, rax
+adcx rbx, rbp
+mulx rbp, rax, [r11+40]
+adox rbx, rax
+mov eax, 0
+adox rbp, rax
+adc rbp, rax
+mov rdx, [r11+16]
+xor eax, eax
+mulx r12, rax, [r11+24]
+adox rsi, rax
+adcx rbx, r12
+mulx r12, rax, [r11+32]
+adox rbx, rax
+adcx rbp, r12
+mulx r12, rax, [r11+40]
+adox rbp, rax
+mov eax, 0
+adox r12, rax
+adc r12, rax
+mov rdx, [r11+24]
+xor eax, eax
+mulx r13, rax, [r11+32]
+adox rbp, rax
+adcx r12, r13
+mulx r13, rax, [r11+40]
+adox r12, rax
+mov eax, 0
+adox r13, rax
+adc r13, rax
+mov rdx, [r11+32]
+mulx r14, rax, [r11+40]
+add r13, rax
+adc r14, 0
+xor eax, eax
+mov rdx, [r11]
+mulx r15, rax, rdx
+mov [rcx], rax
+adcx r8, r8
+adox r8, r15
+mov [rcx+8], r8
+mov rdx, [r11+8]
+mulx r15, rax, rdx
+adcx r9, r9
+adox r9, rax
+mov [rcx+16], r9
+adcx r10, r10
+adox r10, r15
+mov [rcx+24], r10
+mov rdx, [r11+16]
+mulx r15, rax, rdx
+adcx rdi, rdi
+adox rdi, rax
+mov [rcx+32], rdi
+adcx rsi, rsi
+adox rsi, r15
+mov [rcx+40], rsi
+mov rdx, [r11+24]
+mulx r15, rax, rdx
+adcx rbx, rbx
+adox rbx, rax
+mov [rcx+48], rbx
+adcx rbp, rbp
+adox rbp, r15
+mov [rcx+56], rbp
+mov rdx, [r11+32]
+mulx r15, rax, rdx
+adcx r12, r12
+adox r12, rax
+mov [rcx+64], r12
+adcx r13, r13
+adox r13, r15
+mov [rcx+72], r13
+mov rdx, [r11+40]
+mulx r15, rax, rdx
+adcx r14, r14
+adox r14, rax
+mov [rcx+80], r14
+mov eax, 0
+adcx r15, rax
+adox r15, rax
+mov [rcx+88], r15
+pop r15
+pop r14
+pop r13
+pop r12
+pop rbp
+pop rbx
+pop rsi
+pop rdi
+ret
 mclb_sqr_fast6 endp
 align 16
 mclb_mulUnit_slow1 proc export

@@ -2614,36 +2614,358 @@ SIZE(mclb_sqr_fast1)
 .global PRE(mclb_sqr_fast2)
 PRE(mclb_sqr_fast2):
 TYPE(mclb_sqr_fast2)
-mov %rdx, %r8
-jmp PRE(mclb_mul_fast2)
+mov %rdx, %r11
+mov (%r11), %rdx
+mulx 8(%r11), %r8, %r9
+xor %eax, %eax
+mov (%r11), %rdx
+mulx %rdx, %rax, %r10
+mov %rax, (%rcx)
+adcx %r8, %r8
+adox %r10, %r8
+mov %r8, 8(%rcx)
+mov 8(%r11), %rdx
+mulx %rdx, %rax, %r10
+adcx %r9, %r9
+adox %rax, %r9
+mov %r9, 16(%rcx)
+mov $0, %eax
+adcx %rax, %r10
+adox %rax, %r10
+mov %r10, 24(%rcx)
+ret
 SIZE(mclb_sqr_fast2)
 .balign 16
 .global PRE(mclb_sqr_fast3)
 PRE(mclb_sqr_fast3):
 TYPE(mclb_sqr_fast3)
-mov %rdx, %r8
-jmp PRE(mclb_mul_fast3)
+push %rdi
+push %rsi
+mov %rdx, %r11
+mov (%r11), %rdx
+mulx 8(%r11), %r8, %r9
+mulx 16(%r11), %rax, %r10
+add %rax, %r9
+adc $0, %r10
+mov 8(%r11), %rdx
+mulx 16(%r11), %rax, %rdi
+add %rax, %r10
+adc $0, %rdi
+xor %eax, %eax
+mov (%r11), %rdx
+mulx %rdx, %rax, %rsi
+mov %rax, (%rcx)
+adcx %r8, %r8
+adox %rsi, %r8
+mov %r8, 8(%rcx)
+mov 8(%r11), %rdx
+mulx %rdx, %rax, %rsi
+adcx %r9, %r9
+adox %rax, %r9
+mov %r9, 16(%rcx)
+adcx %r10, %r10
+adox %rsi, %r10
+mov %r10, 24(%rcx)
+mov 16(%r11), %rdx
+mulx %rdx, %rax, %rsi
+adcx %rdi, %rdi
+adox %rax, %rdi
+mov %rdi, 32(%rcx)
+mov $0, %eax
+adcx %rax, %rsi
+adox %rax, %rsi
+mov %rsi, 40(%rcx)
+pop %rsi
+pop %rdi
+ret
 SIZE(mclb_sqr_fast3)
 .balign 16
 .global PRE(mclb_sqr_fast4)
 PRE(mclb_sqr_fast4):
 TYPE(mclb_sqr_fast4)
-mov %rdx, %r8
-jmp PRE(mclb_mul_fast4)
+push %rdi
+push %rsi
+push %rbx
+push %rbp
+mov %rdx, %r11
+mov (%r11), %rdx
+mulx 8(%r11), %r8, %r9
+mulx 16(%r11), %rax, %r10
+add %rax, %r9
+mulx 24(%r11), %rax, %rdi
+adc %rax, %r10
+adc $0, %rdi
+mov 8(%r11), %rdx
+xor %eax, %eax
+mulx 16(%r11), %rax, %rsi
+adox %rax, %r10
+adcx %rsi, %rdi
+mulx 24(%r11), %rax, %rsi
+adox %rax, %rdi
+mov $0, %eax
+adox %rax, %rsi
+adc %rax, %rsi
+mov 16(%r11), %rdx
+mulx 24(%r11), %rax, %rbx
+add %rax, %rsi
+adc $0, %rbx
+xor %eax, %eax
+mov (%r11), %rdx
+mulx %rdx, %rax, %rbp
+mov %rax, (%rcx)
+adcx %r8, %r8
+adox %rbp, %r8
+mov %r8, 8(%rcx)
+mov 8(%r11), %rdx
+mulx %rdx, %rax, %rbp
+adcx %r9, %r9
+adox %rax, %r9
+mov %r9, 16(%rcx)
+adcx %r10, %r10
+adox %rbp, %r10
+mov %r10, 24(%rcx)
+mov 16(%r11), %rdx
+mulx %rdx, %rax, %rbp
+adcx %rdi, %rdi
+adox %rax, %rdi
+mov %rdi, 32(%rcx)
+adcx %rsi, %rsi
+adox %rbp, %rsi
+mov %rsi, 40(%rcx)
+mov 24(%r11), %rdx
+mulx %rdx, %rax, %rbp
+adcx %rbx, %rbx
+adox %rax, %rbx
+mov %rbx, 48(%rcx)
+mov $0, %eax
+adcx %rax, %rbp
+adox %rax, %rbp
+mov %rbp, 56(%rcx)
+pop %rbp
+pop %rbx
+pop %rsi
+pop %rdi
+ret
 SIZE(mclb_sqr_fast4)
 .balign 16
 .global PRE(mclb_sqr_fast5)
 PRE(mclb_sqr_fast5):
 TYPE(mclb_sqr_fast5)
-mov %rdx, %r8
-jmp PRE(mclb_mul_fast5)
+push %rdi
+push %rsi
+push %rbx
+push %rbp
+push %r12
+push %r13
+mov %rdx, %r11
+mov (%r11), %rdx
+mulx 8(%r11), %r8, %r9
+mulx 16(%r11), %rax, %r10
+add %rax, %r9
+mulx 24(%r11), %rax, %rdi
+adc %rax, %r10
+mulx 32(%r11), %rax, %rsi
+adc %rax, %rdi
+adc $0, %rsi
+mov 8(%r11), %rdx
+xor %eax, %eax
+mulx 16(%r11), %rax, %rbx
+adox %rax, %r10
+adcx %rbx, %rdi
+mulx 24(%r11), %rax, %rbx
+adox %rax, %rdi
+adcx %rbx, %rsi
+mulx 32(%r11), %rax, %rbx
+adox %rax, %rsi
+mov $0, %eax
+adox %rax, %rbx
+adc %rax, %rbx
+mov 16(%r11), %rdx
+xor %eax, %eax
+mulx 24(%r11), %rax, %rbp
+adox %rax, %rsi
+adcx %rbp, %rbx
+mulx 32(%r11), %rax, %rbp
+adox %rax, %rbx
+mov $0, %eax
+adox %rax, %rbp
+adc %rax, %rbp
+mov 24(%r11), %rdx
+mulx 32(%r11), %rax, %r12
+add %rax, %rbp
+adc $0, %r12
+xor %eax, %eax
+mov (%r11), %rdx
+mulx %rdx, %rax, %r13
+mov %rax, (%rcx)
+adcx %r8, %r8
+adox %r13, %r8
+mov %r8, 8(%rcx)
+mov 8(%r11), %rdx
+mulx %rdx, %rax, %r13
+adcx %r9, %r9
+adox %rax, %r9
+mov %r9, 16(%rcx)
+adcx %r10, %r10
+adox %r13, %r10
+mov %r10, 24(%rcx)
+mov 16(%r11), %rdx
+mulx %rdx, %rax, %r13
+adcx %rdi, %rdi
+adox %rax, %rdi
+mov %rdi, 32(%rcx)
+adcx %rsi, %rsi
+adox %r13, %rsi
+mov %rsi, 40(%rcx)
+mov 24(%r11), %rdx
+mulx %rdx, %rax, %r13
+adcx %rbx, %rbx
+adox %rax, %rbx
+mov %rbx, 48(%rcx)
+adcx %rbp, %rbp
+adox %r13, %rbp
+mov %rbp, 56(%rcx)
+mov 32(%r11), %rdx
+mulx %rdx, %rax, %r13
+adcx %r12, %r12
+adox %rax, %r12
+mov %r12, 64(%rcx)
+mov $0, %eax
+adcx %rax, %r13
+adox %rax, %r13
+mov %r13, 72(%rcx)
+pop %r13
+pop %r12
+pop %rbp
+pop %rbx
+pop %rsi
+pop %rdi
+ret
 SIZE(mclb_sqr_fast5)
 .balign 16
 .global PRE(mclb_sqr_fast6)
 PRE(mclb_sqr_fast6):
 TYPE(mclb_sqr_fast6)
-mov %rdx, %r8
-jmp PRE(mclb_mul_fast6)
+push %rdi
+push %rsi
+push %rbx
+push %rbp
+push %r12
+push %r13
+push %r14
+push %r15
+mov %rdx, %r11
+mov (%r11), %rdx
+mulx 8(%r11), %r8, %r9
+mulx 16(%r11), %rax, %r10
+add %rax, %r9
+mulx 24(%r11), %rax, %rdi
+adc %rax, %r10
+mulx 32(%r11), %rax, %rsi
+adc %rax, %rdi
+mulx 40(%r11), %rax, %rbx
+adc %rax, %rsi
+adc $0, %rbx
+mov 8(%r11), %rdx
+xor %eax, %eax
+mulx 16(%r11), %rax, %rbp
+adox %rax, %r10
+adcx %rbp, %rdi
+mulx 24(%r11), %rax, %rbp
+adox %rax, %rdi
+adcx %rbp, %rsi
+mulx 32(%r11), %rax, %rbp
+adox %rax, %rsi
+adcx %rbp, %rbx
+mulx 40(%r11), %rax, %rbp
+adox %rax, %rbx
+mov $0, %eax
+adox %rax, %rbp
+adc %rax, %rbp
+mov 16(%r11), %rdx
+xor %eax, %eax
+mulx 24(%r11), %rax, %r12
+adox %rax, %rsi
+adcx %r12, %rbx
+mulx 32(%r11), %rax, %r12
+adox %rax, %rbx
+adcx %r12, %rbp
+mulx 40(%r11), %rax, %r12
+adox %rax, %rbp
+mov $0, %eax
+adox %rax, %r12
+adc %rax, %r12
+mov 24(%r11), %rdx
+xor %eax, %eax
+mulx 32(%r11), %rax, %r13
+adox %rax, %rbp
+adcx %r13, %r12
+mulx 40(%r11), %rax, %r13
+adox %rax, %r12
+mov $0, %eax
+adox %rax, %r13
+adc %rax, %r13
+mov 32(%r11), %rdx
+mulx 40(%r11), %rax, %r14
+add %rax, %r13
+adc $0, %r14
+xor %eax, %eax
+mov (%r11), %rdx
+mulx %rdx, %rax, %r15
+mov %rax, (%rcx)
+adcx %r8, %r8
+adox %r15, %r8
+mov %r8, 8(%rcx)
+mov 8(%r11), %rdx
+mulx %rdx, %rax, %r15
+adcx %r9, %r9
+adox %rax, %r9
+mov %r9, 16(%rcx)
+adcx %r10, %r10
+adox %r15, %r10
+mov %r10, 24(%rcx)
+mov 16(%r11), %rdx
+mulx %rdx, %rax, %r15
+adcx %rdi, %rdi
+adox %rax, %rdi
+mov %rdi, 32(%rcx)
+adcx %rsi, %rsi
+adox %r15, %rsi
+mov %rsi, 40(%rcx)
+mov 24(%r11), %rdx
+mulx %rdx, %rax, %r15
+adcx %rbx, %rbx
+adox %rax, %rbx
+mov %rbx, 48(%rcx)
+adcx %rbp, %rbp
+adox %r15, %rbp
+mov %rbp, 56(%rcx)
+mov 32(%r11), %rdx
+mulx %rdx, %rax, %r15
+adcx %r12, %r12
+adox %rax, %r12
+mov %r12, 64(%rcx)
+adcx %r13, %r13
+adox %r15, %r13
+mov %r13, 72(%rcx)
+mov 40(%r11), %rdx
+mulx %rdx, %rax, %r15
+adcx %r14, %r14
+adox %rax, %r14
+mov %r14, 80(%rcx)
+mov $0, %eax
+adcx %rax, %r15
+adox %rax, %r15
+mov %r15, 88(%rcx)
+pop %r15
+pop %r14
+pop %r13
+pop %r12
+pop %rbp
+pop %rbx
+pop %rsi
+pop %rdi
+ret
 SIZE(mclb_sqr_fast6)
 .balign 16
 .global PRE(mclb_mulUnit_slow1)
