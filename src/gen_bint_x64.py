@@ -336,8 +336,64 @@ def gen_mul(N, mode):
       pk = sf.t[0:N]
       gen_mulPreN(pz, px, py, pk, sf.t[N], N)
 
+# pz[2N] = px[N]^2 with mulx/adox/adcx for 2 <= N <= 6
+# w[2N-2]: the registers of the words 1, ..., 2N-2 of S = sum_{i<j} x[i] x[j] 2^(64(i+j)); hi: a temporary
+# x^2 = 2 S + sum_i x[i]^2 2^(128 i): N(N-1)/2 + N mulx instead of N^2 of mul
+def sqr_fast_body(pz, px, w, hi, N):
+  assert len(w) == 2 * N - 2
+  def W(k):
+    return w[k - 1]
+  # row 0: x[0] * x[1..N-1] -> words 1, ..., N
+  mov(rdx, ptr(px))
+  mulx(W(2), W(1), ptr(px + 8))
+  for j in range(2, N):
+    mulx(W(j + 1), rax, ptr(px + 8 * j))
+    add_ex(W(j), rax, j == 2)
+  if N > 2:
+    adc(W(N), 0)
+  # row i: add x[i] * x[i+1..N-1] to the words 2i+1, ..., i+N-1; the word i+N is new
+  for i in range(1, N - 1):
+    mov(rdx, ptr(px + 8 * i))
+    h = W(i + N)
+    if i == N - 2:
+      mulx(h, rax, ptr(px + 8 * (N - 1)))
+      add(W(2 * N - 3), rax)
+      adc(h, 0)
+      break
+    xor_(eax, eax) # clear CF and OF
+    for j in range(i + 1, N):
+      mulx(h, rax, ptr(px + 8 * j))
+      adox(W(i + j), rax)
+      if j == N - 1:
+        break
+      adcx(W(i + j + 1), h)
+    mov(eax, 0)
+    adox(h, rax)
+    adc(h, rax)
+  # z = 2 S + sum_i x[i]^2 2^(128 i): the doubling on the CF chain and the squares on the OF chain
+  xor_(eax, eax) # clear CF and OF
+  for i in range(N):
+    mov(rdx, ptr(px + 8 * i))
+    mulx(hi, rax, rdx)
+    if i == 0:
+      mov(ptr(pz), rax)
+    else:
+      adcx(W(2 * i), W(2 * i))
+      adox(W(2 * i), rax)
+      mov(ptr(pz + 8 * (2 * i)), W(2 * i))
+    if i < N - 1:
+      adcx(W(2 * i + 1), W(2 * i + 1))
+      adox(W(2 * i + 1), hi)
+      mov(ptr(pz + 8 * (2 * i + 1)), W(2 * i + 1))
+  mov(eax, 0)
+  adcx(hi, rax)
+  adox(hi, rax)
+  mov(ptr(pz + 8 * (2 * N - 1)), hi)
+
+# max N of sqr_fast_body (pz, px, rax, rdx and 2N-1 temporary registers)
+SQR_FAST_MAX_N = 6
+
 # y[2N] = x[N]^2
-# optimize this later
 def gen_sqr(N, mode):
   align(16)
   with FuncProc(f'mclb_sqr_{mode}{N}'):
@@ -349,6 +405,11 @@ def gen_sqr(N, mode):
         mul(rax)
         store_mp(py, Pack(rdx, rax))
         return
+    if mode == 'fast' and N <= SQR_FAST_MAX_N:
+      with StackFrame(2, 2 * N - 1, useRDX=True) as sf:
+        sqr_fast_body(sf.p[0], sf.p[1], sf.t[0:2 * N - 2], sf.t[2 * N - 2], N)
+      return
+    # the slow mode and N > SQR_FAST_MAX_N call mul
     if param.win:
       mov(r8, rdx)
     else:
