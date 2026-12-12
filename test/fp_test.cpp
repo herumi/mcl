@@ -1108,6 +1108,40 @@ void mainTest()
 //	setArrayMaskTest2(mode);
 }
 
+CYBOZU_TEST_AUTO(powRecipSqrt)
+{
+	const char *tbl[] = {
+		"0x30644e72e131a029b85045b68181585d97816a916871ca8d3c208c16d87cfd47", // BN254.p (BN_SNARK1)
+		"0xfffffffffffffffffffffffffffffffffffffffffffffffffffffffefffffc2f", // secp256k1
+#if MCL_FP_BIT >= 384
+		"0x1a0111ea397fe69a4b1ba7b6434bacd764774b84f38512bf6730d2a0f6b0f6241eabfffeb153ffffb9feffffffffaaab", // BLS12-381.p
+#endif
+	};
+	for (size_t i = 0; i < CYBOZU_NUM_OF_ARRAY(tbl); i++) {
+		Fp::init(tbl[i]);
+		const mcl::SquareRoot& sq = Fp::getOp().sq;
+		CYBOZU_TEST_ASSERT(sq.is3mod4());
+		const mpz_class e = (Fp::getOp().mp - 3) / 4;
+		Fp a, x, y;
+		for (int j = 0; j < 100; j++) {
+			switch (j) {
+			case 0: a = 1; break;
+			case 1: a = -1; break;
+			default: a.setHashOf(&j, sizeof(j)); break;
+			}
+			sq.powRecipSqrt(x, a);
+			Fp::pow(y, a, e);
+			CYBOZU_TEST_EQUAL(x, y);
+			x = a;
+			sq.powRecipSqrt(x, x);
+			CYBOZU_TEST_EQUAL(x, y);
+			Fp::sqr(y, a);
+			CYBOZU_TEST_ASSERT(Fp::squareRoot(x, y));
+			CYBOZU_TEST_ASSERT(x == a || x == -a);
+		}
+	}
+}
+
 std::string g_mode;
 
 CYBOZU_TEST_AUTO(main)

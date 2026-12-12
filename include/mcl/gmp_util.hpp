@@ -741,12 +741,23 @@ class SquareRoot {
 	size_t planSize_; // 0 if not available
 	size_t planTail_;
 	size_t planW_;
+	enum { chainNone, chainBLS12_381, chainBN254 };
+	int fixedChain_; // dedicated addition chain for (p-3)/4 if not chainNone
 	void initPlan()
 	{
 		planSize_ = 0;
 		planTail_ = 0;
 		planW_ = 0;
+		fixedChain_ = chainNone;
 		if (r != 1) return;
+		{
+			mpz_class t;
+			bool b;
+			gmp::setStr(&b, t, "1a0111ea397fe69a4b1ba7b6434bacd764774b84f38512bf6730d2a0f6b0f6241eabfffeb153ffffb9feffffffffaaab", 16);
+			if (b && p == t) fixedChain_ = chainBLS12_381;
+			gmp::setStr(&b, t, "30644e72e131a029b85045b68181585d97816a916871ca8d3c208c16d87cfd47", 16);
+			if (b && p == t) fixedChain_ = chainBN254;
+		}
 		const mpz_class& e = q_sub_1_div_2;
 		const size_t bitSize = gmp::getBitSize(e);
 		if (e <= 0 || bitSize > MCL_FP_BIT) return;
@@ -847,6 +858,87 @@ class SquareRoot {
 		}
 		return false;
 	}
+	template<class Fp>
+	static void sqrMul(Fp& t, size_t n, const Fp& y)
+	{
+		Fp::sqrLoop(t, t, n);
+		t *= y;
+	}
+	/*
+		x = a^((p-3)/4) for BLS12-381.p (375S + 62M)
+		https://github.com/verifyhash/bls12-381-addition-chains (doi:10.5281/zenodo.25039706)
+	*/
+	template<class Fp>
+	static void powRecipSqrtBLS12_381(Fp& x, const Fp& a)
+	{
+		Fp x3, x6, x7, x14, x21, x42, x43, x85, x170, x255, x261, x783, x1566;
+		Fp x3153, x3323, x825, x173, x1827, t;
+		Fp::sqr(x3, a); x3 *= a;
+		Fp::sqr(x6, x3);
+		Fp::mul(x7, x6, a);
+		Fp::sqr(x14, x7);
+		Fp::mul(x21, x14, x7);
+		Fp::sqr(x42, x21);
+		Fp::mul(x43, x42, a);
+		Fp::mul(x85, x43, x42);
+		Fp::sqr(x170, x85);
+		Fp::mul(x255, x170, x85);
+		Fp::mul(x261, x255, x6);
+		Fp::sqr(x783, x261); x783 *= x261;
+		Fp::sqr(x1566, x783);
+		Fp::sqr(x3153, x1566); x3153 *= x21;
+		Fp::mul(x3323, x3153, x170);
+		Fp::mul(x825, x783, x42);
+		Fp::mul(x173, x170, x3);
+		Fp::mul(x1827, x1566, x261);
+		t = x3323;
+		sqrMul(t, 5, x173); sqrMul(t, 6, x261); sqrMul(t, 5, x85); sqrMul(t, 14, x1827);
+		sqrMul(t, 6, x825); sqrMul(t, 9, x3153); sqrMul(t, 7, x3153); sqrMul(t, 4, x21);
+		sqrMul(t, 9, x255); sqrMul(t, 6, x1827); sqrMul(t, 9, x3153); sqrMul(t, 3, x3153);
+		sqrMul(t, 16, x3153); sqrMul(t, 4, x3153); sqrMul(t, 3, x3153); sqrMul(t, 8, x173);
+		sqrMul(t, 10, x1827); sqrMul(t, 7, x85); sqrMul(t, 5, x261); sqrMul(t, 7, x85);
+		sqrMul(t, 6, x783); sqrMul(t, 8, x7); sqrMul(t, 6, x3153); sqrMul(t, 10, x3323);
+		sqrMul(t, 4, x783); sqrMul(t, 11, x825); sqrMul(t, 9, x261); sqrMul(t, 5, x261);
+		sqrMul(t, 10, x261); sqrMul(t, 6, x173); sqrMul(t, 11, x783); sqrMul(t, 11, x783);
+		sqrMul(t, 8, x783); sqrMul(t, 6, x21); sqrMul(t, 9, x255); sqrMul(t, 8, x255);
+		sqrMul(t, 6, x43); sqrMul(t, 8, x21); sqrMul(t, 10, x255); sqrMul(t, 3, x7);
+		sqrMul(t, 8, x255); sqrMul(t, 4, x7); sqrMul(t, 10, x255); sqrMul(t, 9, x255);
+		sqrMul(t, 8, x255); sqrMul(t, 8, x255); sqrMul(t, 8, x255); sqrMul(t, 5, x21);
+		sqrMul(t, 8, x85);
+		Fp::sqr(x, t);
+	}
+	/*
+		x = a^((p-3)/4) for BN254.p of Ethereum (BN_SNARK1) (250S + 41M)
+		https://github.com/verifyhash/bn254-addition-chains (doi:10.5281/zenodo.25039920)
+	*/
+	template<class Fp>
+	static void powRecipSqrtBN254(Fp& x, const Fp& a)
+	{
+		Fp x2, x3, x4, x7, x9, x18, x36, x45, x2881, x2917, x2921, x2925, x2957, t;
+		Fp::sqr(x2, a);
+		Fp::sqr(x4, x2);
+		Fp::mul(x3, x2, a);
+		Fp::mul(x7, x4, x3);
+		Fp::mul(x9, x7, x2);
+		Fp::sqr(x18, x9);
+		Fp::sqr(x36, x18);
+		Fp::mul(x45, x36, x9);
+		Fp::sqrLoop(x2881, x45, 6); x2881 *= a;
+		Fp::mul(x2917, x2881, x36);
+		Fp::mul(x2921, x2917, x4);
+		Fp::mul(x2925, x2921, x4);
+		Fp::mul(x2957, x2921, x36);
+		t = x2917;
+		sqrMul(t, 4, x2881); sqrMul(t, 5, x7); sqrMul(t, 5, x7); sqrMul(t, 13, x9);
+		sqrMul(t, 1, x2925); sqrMul(t, 9, x2957); sqrMul(t, 11, x9); sqrMul(t, 10, a);
+		sqrMul(t, 1, x2921); sqrMul(t, 9, x2881); sqrMul(t, 15, x2925); sqrMul(t, 8, x3);
+		sqrMul(t, 10, x9); sqrMul(t, 2, x7); sqrMul(t, 7, x3); sqrMul(t, 10, x2917);
+		sqrMul(t, 3, x7); sqrMul(t, 13, x45); sqrMul(t, 6, x2921); sqrMul(t, 9, x45);
+		sqrMul(t, 12, x45); sqrMul(t, 4, x2921); sqrMul(t, 6, x9); sqrMul(t, 8, x2921);
+		sqrMul(t, 6, x45); sqrMul(t, 8, x2881); sqrMul(t, 5, x3); sqrMul(t, 17, x2921);
+		sqrMul(t, 10, x2957); sqrMul(t, 3, x2917); sqrMul(t, 6, a); sqrMul(t, 4, x2881);
+		x = t;
+	}
 	/*
 		solve x^2 = a in Fp
 	*/
@@ -927,6 +1019,14 @@ public:
 	void powRecipSqrt(Fp& x, const Fp& a) const
 	{
 		assert(r == 1);
+		if (fixedChain_ == chainBLS12_381) {
+			powRecipSqrtBLS12_381(x, a);
+			return;
+		}
+		if (fixedChain_ == chainBN254) {
+			powRecipSqrtBN254(x, a);
+			return;
+		}
 		if (planSize_ == 0) {
 			Fp::pow(x, a, q_sub_1_div_2);
 			return;
@@ -964,6 +1064,7 @@ public:
 		planSize_ = 0;
 		planTail_ = 0;
 		planW_ = 0;
+		fixedChain_ = chainNone;
 	}
 #if !defined(CYBOZU_DONT_USE_STRING) && !defined(CYBOZU_DONT_USE_EXCEPTION)
 	void dump() const
