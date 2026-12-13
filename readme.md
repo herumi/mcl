@@ -28,9 +28,12 @@ It also supports the group operations of the Grumpkin curves (the 2-cycle partne
 
 "ratio" is (the time of the other library) / (the time of mcl v4.47), so mcl is faster if it is greater than 1.
 
+mcl is built with the default `MCL_FP_BIT=384` and `MCL_FR_BIT=256`. "BN254 (256)" is the value of mcl built with `MCL_FP_BIT=256`.
+
 ## Pairing
 
 The comparison with [blst](https://github.com/supranational/blst) (2176dbe) on BLS12-381 and with [gnark-crypto](https://github.com/Consensys/gnark-crypto) (f708dfb8e, go 1.27.4) on BN254 (BN_SNARK1) on a single thread (usec).
+The values of mcl built with `MCL_FP_BIT=256` are omitted because they are almost the same as those of `MCL_FP_BIT=384`.
 
 Xeon
 
@@ -62,7 +65,9 @@ Xeon: 1 thread (56 threads)
 | | n | mcl | gnark | ratio |
 |---|---|--:|--:|--:|
 | BN254 | 2^8 | 1.168 (0.208) | 2.130 (0.256) | 1.82 (1.23) |
+| BN254 (256) | 2^8 | 0.878 (0.168) | 2.130 (0.256) | 2.43 (1.52) |
 | BN254 | 2^16 | 107.6 (5.015) | 204.5 (11.43) | 1.90 (2.28) |
+| BN254 (256) | 2^16 | 70.43 (3.386) | 204.5 (11.43) | 2.90 (3.38) |
 | BLS12-381 | 2^8 | 1.554 (0.208) | 3.881 (0.398) | 2.50 (1.91) |
 | BLS12-381 | 2^16 | 109.8 (5.187) | 335.7 (19.27) | 3.06 (3.71) |
 
@@ -71,7 +76,9 @@ M4: 1 thread (14 threads)
 | | n | mcl | gnark | ratio |
 |---|---|--:|--:|--:|
 | BN254 | 2^8 | 0.916 (0.183) | 1.560 (0.255) | 1.70 (1.39) |
+| BN254 (256) | 2^8 | 0.907 (0.182) | 1.560 (0.255) | 1.72 (1.40) |
 | BN254 | 2^16 | 97.75 (13.27) | 161.5 (19.05) | 1.65 (1.44) |
+| BN254 (256) | 2^16 | 91.99 (12.52) | 161.5 (19.05) | 1.76 (1.52) |
 | BLS12-381 | 2^8 | 1.510 (0.271) | 2.521 (0.378) | 1.67 (1.39) |
 | BLS12-381 | 2^16 | 157.0 (18.99) | 235.1 (27.69) | 1.50 (1.46) |
 
@@ -80,7 +87,9 @@ Core Ultra: 1 thread on a P-core (16 threads)
 | | n | mcl | gnark | ratio |
 |---|---|--:|--:|--:|
 | BN254 | 2^8 | 1.348 (0.473) | 2.112 (0.604) | 1.57 (1.28) |
+| BN254 (256) | 2^8 | 1.120 (0.436) | 2.112 (0.604) | 1.89 (1.39) |
 | BN254 | 2^16 | 146.4 (36.18) | 198.6 (45.35) | 1.36 (1.25) |
+| BN254 (256) | 2^16 | 100.5 (27.78) | 198.6 (45.35) | 1.98 (1.63) |
 | BLS12-381 | 2^8 | 2.306 (0.755) | 3.660 (0.942) | 1.59 (1.25) |
 | BLS12-381 | 2^16 | 211.1 (54.50) | 316.8 (74.66) | 1.50 (1.37) |
 
@@ -416,7 +425,7 @@ K. Shimizu, and T. Teruya. ASIACCS 2018
   Pairing 2010, ([preprint](http://eprint.iacr.org/2010/354))
 * [_Faster hashing to G2_](https://link.springer.com/chapter/10.1007/978-3-642-28496-0_25),Laura Fuentes-Castañeda,  Edward Knapp,  Francisco Rodríguez-Henríquez,
   SAC 2011, ([PDF](http://cacr.uwaterloo.ca/techreports/2011/cacr2011-26.pdf))
-* [_Skew Frobenius Map and Efficient Scalar Multiplication for Pairing–Based Cryptography_](https://www.researchgate.net/publication/221282560_Skew_Frobenius_Map_and_Efficient_Scalar_Multiplication_for_Pairing-Based_Cryptography),
+* [_Skew Frobenius Map and Efficient Scalar Multiplication for Pairing-Based Cryptography_](https://www.researchgate.net/publication/221282560_Skew_Frobenius_Map_and_Efficient_Scalar_Multiplication_for_Pairing-Based_Cryptography),
 Y. Sakemi, Y. Nogami, K. Okeya, Y. Morikawa, CANS 2008.
 
 # Compatibility
