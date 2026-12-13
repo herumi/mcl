@@ -347,8 +347,10 @@ $(ECDSA_LIB): $(ECDSA_OBJ)
 src/base64m.ll: src/gen.py src/common.py src/primetbl.py src/s_xbyak_llvm.py
 	$(GEN) $(GEN_EXE_OPT) -wasm > $@
 
+# dump_code runs on the host to generate the code for x64, so it may be built for a non-x64 host (e.g. M1 mac).
+# MCL_USE_LLVM=0 because it is linked without base$(BIT).ll (MCL_USE_LLVM=1 is the default on aarch64).
 src/dump_code: src/dump_code.cpp src/fp.cpp src/fp_generator.hpp
-	$(CXX) -o $@ src/dump_code.cpp src/fp.cpp -g -I include -DMCL_DUMP_JIT -DMCL_SIZEOF_UNIT=8 -DNDEBUG -DMCL_MSM=0
+	$(CXX) -o $@ src/dump_code.cpp src/fp.cpp -g -I include -DMCL_DUMP_JIT -DMCL_SIZEOF_UNIT=8 -DNDEBUG -DMCL_MSM=0 -DMCL_USE_LLVM=0
 
 src/static_code.asm: src/dump_code
 	$< > $@
@@ -559,6 +561,10 @@ ALL_SRC=$(SRC_SRC) $(TEST_SRC) $(SAMPLE_SRC)
 DEPEND_FILE=$(addprefix $(OBJ_DIR)/, $(addsuffix .d,$(basename $(ALL_SRC))))
 -include $(DEPEND_FILE)
 
+# print the -D options with which the library is built (see use_mcl.mk)
+print_defs:
+	@echo $(filter-out $(MCL_DEFS_EXCLUDE),$(filter -D%,$(CFLAGS)))
+
 PREFIX?=/usr/local
 install: lib/libmcl.a lib/libmcl.$(LIB_SUF)
 	$(MKDIR) $(PREFIX)/include/mcl
@@ -567,7 +573,7 @@ install: lib/libmcl.a lib/libmcl.$(LIB_SUF)
 	$(MKDIR) $(PREFIX)/lib
 	cp -a lib/libmcl.a lib/libmcl.$(LIB_SUF) $(PREFIX)/lib/
 
-.PHONY: test she-wasm bin/emu android update_bint_x64_asm update_all_asm
+.PHONY: test she-wasm bin/emu android update_bint_x64_asm update_all_asm print_defs
 
 # don't remove these files automatically
 .SECONDARY: $(addprefix $(OBJ_DIR)/, $(ALL_SRC:.cpp=.o))

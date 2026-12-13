@@ -31,11 +31,11 @@ namespace mcl { namespace ec { namespace local {
 inline void* mallocLarge(size_t size)
 {
 #if defined(__linux__) && defined(MADV_HUGEPAGE) && !defined(MCL_MSM_NO_HUGEPAGE)
-	const size_t HUGE = size_t(2) << 20;
-	if (size >= HUGE) {
-		const size_t roundSize = (size + HUGE - 1) / HUGE * HUGE;
+	const size_t hugeSize = size_t(2) << 20;
+	if (size >= hugeSize) {
+		const size_t roundSize = (size + hugeSize - 1) / hugeSize * hugeSize;
 		void *p = 0;
-		if (posix_memalign(&p, HUGE, roundSize) == 0) {
+		if (posix_memalign(&p, hugeSize, roundSize) == 0) {
 			madvise(p, roundSize, MADV_HUGEPAGE);
 			return p;
 		}

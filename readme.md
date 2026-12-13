@@ -23,6 +23,8 @@ It also supports the group operations of the Grumpkin curves (the 2-cycle partne
 
 - Xeon: Intel Xeon w9-3495X (56 cores / 112 threads, AVX-512 IFMA), Linux, clang 21.1.8.
 - M4: Apple M4 Pro (10 P-cores + 4 E-cores), macOS, Apple clang 21.0.0.
+- Core Ultra: Intel Core Ultra 7 255H (6 P-cores + 8 E-cores + 2 LP E-cores, AVX-IFMA), Windows 11, Visual Studio 2026 (cl 19.51) + clang 22.1.3 (`mklib.bat`).
+  - The CPU frequency is 4.6-4.9 GHz with 1 thread on a P-core and drops to 2.0-2.7 GHz with 16 threads, so the values of 16 threads (the median of 8 runs) vary from run to run.
 
 "ratio" is (the time of the other library) / (the time of mcl v4.47), so mcl is faster if it is greater than 1.
 
@@ -43,6 +45,13 @@ M4
 |---|--:|--:|--:|
 | BLS12-381 | 253.2 | 291.8 (blst) | 1.15 |
 | BN254 | 154.7 | 244.7 (gnark) | 1.58 |
+
+Core Ultra (pinned to a P-core)
+
+| curve | mcl | other | ratio |
+|---|--:|--:|--:|
+| BLS12-381 | 335.1 | 381.5 (gnark) | 1.14 |
+| BN254 | 229.9 | 249.2 (gnark) | 1.08 |
 
 ## MSM (multi-scalar multiplication)
 
@@ -65,6 +74,15 @@ M4: 1 thread (14 threads)
 | BN254 | 2^16 | 97.75 (13.27) | 161.5 (19.05) | 1.65 (1.44) |
 | BLS12-381 | 2^8 | 1.510 (0.271) | 2.521 (0.378) | 1.67 (1.39) |
 | BLS12-381 | 2^16 | 157.0 (18.99) | 235.1 (27.69) | 1.50 (1.46) |
+
+Core Ultra: 1 thread on a P-core (16 threads)
+
+| | n | mcl | gnark | ratio |
+|---|---|--:|--:|--:|
+| BN254 | 2^8 | 1.348 (0.473) | 2.112 (0.604) | 1.57 (1.28) |
+| BN254 | 2^16 | 146.4 (36.18) | 198.6 (45.35) | 1.36 (1.25) |
+| BLS12-381 | 2^8 | 2.306 (0.755) | 3.660 (0.942) | 1.59 (1.25) |
+| BLS12-381 | 2^16 | 211.1 (54.50) | 316.8 (74.66) | 1.50 (1.37) |
 
 # Supported architectures
 
