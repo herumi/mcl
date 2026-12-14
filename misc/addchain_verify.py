@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """
-verify the output of addchain_search and count the operations
+verify the output of addchain_search / addchain_ht / addchain_zpoly.py and count the operations
 
   ./addchain_search <hex of e> ... > chain.txt
   python3 addchain_verify.py chain.txt
@@ -12,6 +12,7 @@ def main():
 	v = {1}
 	S = M = 0
 	t = None
+	steps = [1] # v_k of 'step i n [j]'
 	for line in open(sys.argv[1]):
 		a = line.split()
 		if not a:
@@ -35,10 +36,33 @@ def main():
 			t = (t << n) + d
 			S += n
 			M += 1
+		elif a[0] == 'selfmul':
+			n = int(a[1])
+			assert n >= 1, line
+			t = (t << n) + t
+			S += n
+			M += 1
 		elif a[0] == 'sqr':
 			n = int(a[1])
 			t <<= n
 			S += n
+		elif a[0] == 'step':
+			# v_k = (v_i << n) + v_j
+			i, n = int(a[1]), int(a[2])
+			assert 0 <= i < len(steps) and n >= 0, line
+			t = steps[i] << n
+			S += n
+			if len(a) > 3:
+				j = int(a[3])
+				assert 0 <= j < len(steps), line
+				t += steps[j]
+				M += 1
+			else:
+				assert n > 0, line
+			steps.append(t)
+	if len(steps) > 1:
+		print('ok' if t == e else 'NG', f'{S}S + {M}M = {S + M}', f'steps={len(steps) - 1}')
+		return 0 if t == e else 1
 	print('ok' if t == e else 'NG', f'{S}S + {M}M = {S + M}', f'tbl={len(v) - 1}')
 	return 0 if t == e else 1
 
