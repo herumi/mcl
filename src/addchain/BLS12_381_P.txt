@@ -1,70 +1,61 @@
 e 680447a8e5ff9a692c6e9ed90d2eb35d91dd2e13ce144afd9cc34a83dac3d8907aaffffac54ffffee7fbfffffffeaaa
-cost 433
-tbl 2 1 1
-tbl 3 1 2
-tbl 5 2 3
-tbl 10 5 5
-tbl 20 10 10
-tbl 40 20 20
-tbl 80 40 40
-tbl 160 80 80
-tbl 320 160 160
-tbl 640 320 320
-tbl 1280 640 640
-tbl 1285 5 1280
-tbl 1365 80 1285
-tbl 1367 2 1365
-tbl 1687 320 1367
-tbl 2005 640 1365
-tbl 2045 40 2005
-tbl 2047 2 2045
-tbl 2205 160 2045
-tbl 2525 320 2205
-tbl 2647 1280 1367
-first 2005
-sqrmul 1 2647
-sqrmul 15 2205
-sqrmul 4 1367
-sqrmul 5 1367
-sqrmul 1 3
-sqrmul 10 2047
-sqrmul 13 1687
-sqrmul 10 2525
-sqrmul 1 1687
-sqrmul 8 2005
-sqrmul 8 2047
-sqrmul 5 2005
-sqrmul 2 5
-sqrmul 15 1687
-sqrmul 12 1365
-sqrmul 5 2205
-sqrmul 6 2045
-sqrmul 6 2525
-sqrmul 11 1687
-sqrmul 16 2525
-sqrmul 7 1285
-sqrmul 9 3
-sqrmul 6 2205
-sqrmul 9 1367
-sqrmul 7 2047
-sqrmul 6 1285
-sqrmul 2 1365
-sqrmul 12 1285
-sqrmul 7 5
-sqrmul 2 1367
-sqrmul 15 1285
-sqrmul 1 1367
-sqrmul 10 1285
-sqrmul 9 1365
-sqrmul 11 2047
-sqrmul 11 2005
-sqrmul 11 1365
-sqrmul 1 2045
-sqrmul 11 2047
-sqrmul 11 2005
-sqrmul 8 2047
-sqrmul 12 2047
-sqrmul 11 2047
-sqrmul 11 2047
-sqrmul 12 1365
-sqr 1
+cost 415
+note Copyright (c) 2026 VerifyHash, MIT, https://doi.org/10.5281/zenodo.25173360
+step 0 2
+step 1 1 0
+step 1 0 2
+step 3 2 2
+step 2 0 4
+step 5 2
+step 4 0 6
+step 6 16 7
+step 8 10 7
+step 9 10 7
+step 10 5 3
+step 11 10 7
+step 12 1
+step 13 1 0
+step 14 1 0
+step 15 10
+step 16 2
+step 16 0 17
+step 17 0 18
+step 19 1
+step 18 0 20
+step 20 0 21
+step 15 0 22
+step 21 0 23
+step 23 0 24
+step 25 47 24
+step 26 2 26
+step 27 3
+step 28 1 27
+step 29 1
+step 28 0 30
+step 29 0 30
+step 31 8 26
+step 33 40 32
+step 34 8 32
+step 35 10
+step 36 2
+step 36 0 37
+step 37 0 38
+step 39 1
+step 38 0 40
+step 40 0 41
+step 35 0 42
+step 41 0 43
+step 43 0 44
+step 45 47 44
+step 46 2 46
+step 47 2 46
+step 48 2 48
+step 49 9 46
+step 50 32 46
+step 51 15 14
+step 52 2 52
+step 53 2 52
+step 54 2 54
+step 55 9 52
+step 56 32 52
+step 57 15 13

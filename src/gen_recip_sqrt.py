@@ -6,6 +6,7 @@
 #   first d    : t = d
 #   sqrmul n d : t = (t << n) + d
 #   sqr n      : t <<= n
+#   step i n [j] : v[k] = (v[i] << n) [+ v[j]] (general chain, v[0] = 1)
 # The operations to be written are evaluated here and the result must be (p-3)/4,
 # so the C++ code has no check.
 # Author : MITSUNARI Shigeo(@herumi)
@@ -32,6 +33,8 @@ def load(fname):
   tbl = []  # (y, a, b)
   first = None
   seq = []  # (n, d) : d = None means no multiplication
+  steps = []  # (i, n, j) : general chain steps (j = None means no mul)
+  note = None
   for line in open(fname):
     a = line.split()
     if not a:
@@ -44,7 +47,11 @@ def load(fname):
       seq.append((int(a[1]), int(a[2])))
     elif a[0] == 'sqr':
       seq.append((int(a[1]), None))
-  return tbl, first, seq
+    elif a[0] == 'step':
+      steps.append((int(a[1]), int(a[2]), int(a[3]) if len(a) == 4 else None))
+    elif a[0] == 'note':
+      note = line.split(None, 1)[1].strip()
+  return tbl, first, seq, steps, note
 
 """
   make the list of the operations
@@ -191,6 +198,74 @@ def putFunc(name, p, ops, S, M):
         print(f'\tFp::sqrLoop(x, t, {n});')
   print('}')
 
+def makeStepOps(steps):
+  lastUse = {}
+  for idx, (i, n, j) in enumerate(steps):
+    lastUse[i] = idx
+    if j is not None:
+      lastUse[j] = idx
+  regOf, free, nRegs, ops = {0: 'a'}, [], 0, []
+  for idx, (i, n, j) in enumerate(steps):
+    ri, rj = regOf[i], None if j is None else regOf[j]
+    if i != 0 and lastUse[i] == idx:
+      free.append(ri)
+    if j not in (None, 0, i) and n == 0 and lastUse[j] == idx:
+      free.append(rj)
+    if idx == len(steps) - 1:
+      dst = 'x'
+    elif ri in free and ri != rj:
+      free.remove(ri); dst = ri
+    elif n == 0 and rj in free:
+      free.remove(rj); dst = rj
+    else:
+      cands = sorted([r for r in free if n == 0 or r != rj], key=lambda r: int(r[1:]))
+      if cands:
+        dst = cands[0]; free.remove(dst)
+      else:
+        dst = f't{nRegs}'; nRegs += 1
+    if j not in (None, 0, i) and n > 0 and lastUse[j] == idx and rj not in free and rj != dst:
+      free.append(rj)
+    regOf[idx + 1] = dst
+    ops.append((dst, ri, n, rj))
+  return ops, nRegs
+
+def evalStepOps(ops):
+  S = M = 0
+  regs = {'a': 1}
+  for idx, (dst, ri, n, rj) in enumerate(ops):
+    assert dst != 'a' and (dst == 'x') == (idx == len(ops) - 1)
+    assert not (n > 0 and rj is not None and (dst == rj or (dst == 'x' and rj == 'a')))
+    val = regs[ri] << n
+    S += n
+    if rj is not None:
+      val += regs[rj]
+      M += 1
+    regs[dst] = val
+  return regs['x'], S, M
+
+def putStepFunc(name, p, ops, nRegs, S, M, note=None):
+  suffix = f' ({note})' if note else ''
+  print(f'/*\n\tx = a^((p-3)/4) for p = 0x{p:x}\n\t{S}S + {M}M = {S + M}{suffix}\n*/')
+  print(f'template<class Fp>\nvoid pow{name}(Fp& x, const Fp& a)\n{{')
+  print('\tFp ' + ', '.join(f't{i}' for i in range(nRegs)) + ';')
+  cur = []
+  for (dst, ri, n, rj) in ops:
+    if rj is None:
+      s = f'Fp::sqr({dst}, {ri});' if n == 1 else f'Fp::sqrLoop({dst}, {ri}, {n});'
+    elif n == 0:
+      s = f'{dst} *= {rj};' if dst == ri else (f'{dst} *= {ri};' if dst == rj else f'Fp::mul({dst}, {ri}, {rj});')
+    elif dst == ri and n >= 2:
+      s = f'sqrMul({dst}, {n}, {rj});'
+    else:
+      s = (f'Fp::sqr({dst}, {ri});' if n == 1 else f'Fp::sqrLoop({dst}, {ri}, {n});') + f' {dst} *= {rj};'
+    if cur and (len(' '.join(cur)) + 1 + len(s) > 96 or len(cur) >= 4):
+      print('\t' + ' '.join(cur))
+      cur = []
+    cur.append(s)
+  if cur:
+    print('\t' + ' '.join(cur))
+  print('}')
+
 def main():
   srcDir = os.path.dirname(os.path.abspath(__file__))
   print('#pragma once')
@@ -221,12 +296,21 @@ def main():
   for (prime, name) in chains:
     p = primeTbl[prime].v
     assert p % 4 == 3
-    ops = makeOps(*load(os.path.join(srcDir, 'addchain', prime + '.txt')))
-    e, S, M = evalOps(ops)
-    if e != (p - 3) // 4:
-      raise Exception(f'bad chain {prime}')
-    print()
-    putFunc(name, p, ops, S, M)
+    tbl, first, seq, steps, note = load(os.path.join(srcDir, 'addchain', prime + '.txt'))
+    if steps:
+      ops, nRegs = makeStepOps(steps)
+      e, S, M = evalStepOps(ops)
+      if e != (p - 3) // 4:
+        raise Exception(f'bad chain {prime}')
+      print()
+      putStepFunc(name, p, ops, nRegs, S, M, note)
+    else:
+      ops = makeOps(tbl, first, seq)
+      e, S, M = evalOps(ops)
+      if e != (p - 3) // 4:
+        raise Exception(f'bad chain {prime}')
+      print()
+      putFunc(name, p, ops, S, M)
     print(f'{prime}: {S}S + {M}M = {S + M}', file=sys.stderr)
   print()
   print('/*')
