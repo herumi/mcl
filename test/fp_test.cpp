@@ -1181,7 +1181,7 @@ CYBOZU_TEST_AUTO(primeTbl)
 		CYBOZU_TEST_ASSERT(b);
 		okNum++;
 		const Op& op = Fp::getOp();
-		CYBOZU_TEST_EQUAL(op.primeId, id);
+		CYBOZU_TEST_EQUAL(op.pId, id);
 		const mcl::SquareRoot& sq = op.sq;
 		CYBOZU_TEST_ASSERT(sq.isPrecomputed());
 		CYBOZU_TEST_EQUAL(sq.hasFixedChain(), info.recipSqrtChain != mcl::recip_sqrt::chainNone);
@@ -1192,6 +1192,16 @@ CYBOZU_TEST_AUTO(primeTbl)
 		CYBOZU_TEST_ASSERT(!sq2.isPrecomputed());
 		CYBOZU_TEST_ASSERT(sq == sq2);
 		Fp a, x, y;
+		// sqrtM3 is the value which squareRoot returns
+		a = -3;
+		if (info.sqrtM3) {
+			mpz_class t;
+			mcl::gmp::setArray(t, info.sqrtM3, (info.bitSize + 63) / 64);
+			CYBOZU_TEST_ASSERT(sq2.get(x, a));
+			CYBOZU_TEST_EQUAL(x.getMpz(), t);
+		} else {
+			CYBOZU_TEST_ASSERT(!sq2.get(x, a));
+		}
 		for (int j = 0; j < 100; j++) {
 			a.setHashOf(&j, sizeof(j));
 			Fp::sqr(y, a);
@@ -1217,7 +1227,7 @@ CYBOZU_TEST_AUTO(primeTbl)
 	};
 	for (size_t i = 0; i < CYBOZU_NUM_OF_ARRAY(tbl); i++) {
 		Fp::init(tbl[i].p);
-		CYBOZU_TEST_EQUAL(Fp::getOp().primeId != PRIME_UNKNOWN, tbl[i].inTbl);
+		CYBOZU_TEST_EQUAL(Fp::getOp().pId != PRIME_UNKNOWN, tbl[i].inTbl);
 		CYBOZU_TEST_EQUAL(Fp::getOp().sq.isPrecomputed(), tbl[i].inTbl);
 	}
 	// not a prime

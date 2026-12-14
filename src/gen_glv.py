@@ -121,7 +121,8 @@ def makeParam(name, kind, z, b, wide=False):
   p, r = cv.p.v, cv.r.v
   prm = Param()
   prm.name = name
-  prm.curveType = cv.c
+  # the key of the table : the parameters are determined by (p, r) (see GLV1T::useParamTbl)
+  prm.ids = f'fp::PRIME_{cv.p.name}, fp::PRIME_{cv.r.name}'
   prm.isBLS12 = kind == 'BLS12'
   prm.wide = wide
   assert not (wide and prm.isBLS12)
@@ -297,7 +298,7 @@ def putParamBN(prm):
         neg |= 1 << (i * 2 + j)
   print('\t{')
   print(f'\t\t// {prm.name}')
-  print(f'\t\t{prm.curveType}, "{prm.rw:x}", {prm.s},')
+  print(f'\t\t{prm.ids}, "{prm.rw:x}", {prm.s},')
   print(f'\t\t{hexArray(toArray(prm.v0, 4))},')
   print(f'\t\t{hexArray(toArray(prm.v1, 4))},')
   print('\t\t{')
@@ -316,7 +317,7 @@ def putParamWide(prm):
         neg |= 1 << (i * 2 + j)
   print('\t{')
   print(f'\t\t// {prm.name}')
-  print(f'\t\t{prm.curveType}, "{prm.rw:x}", {prm.s},')
+  print(f'\t\t{prm.ids}, "{prm.rw:x}", {prm.s},')
   print(f'\t\t{hexArray(toArray(prm.v0, 6))},')
   print(f'\t\t{hexArray(toArray(prm.v1, 6))},')
   print('\t\t{')
@@ -329,7 +330,7 @@ def putParamWide(prm):
 def putParamBLS12(prm):
   print('\t{')
   print(f'\t\t// {prm.name}')
-  print(f'\t\t{prm.curveType}, "{prm.rw:x}", {prm.s},')
+  print(f'\t\t{prm.ids}, "{prm.rw:x}", {prm.s},')
   print(f'\t\t{hexArray(toArray(prm.B[0][0], 2))},')
   print(f'\t\t{hexArray(toArray(prm.v0, 2))},')
   print('\t},')
@@ -348,7 +349,8 @@ def main():
 	|a|, |b| < 2^128 for all x in [0, r)
 */
 struct GLV1ParamBN {
-	int curveType;
+	int pId;
+	int rId;
 	const char *rw; // hex
 	uint32_t shift;
 	uint64_t v0[4];
@@ -367,7 +369,8 @@ static const GLV1ParamBN glv1ParamBNTbl[] = {''')
 	0 <= a < 2L for all x in [0, r), so one correction (a -= L, b += 1 if a >= L) gives 0 <= a < L, 0 <= b <= L + 1
 */
 struct GLV1ParamBLS12 {
-	int curveType;
+	int pId;
+	int rId;
 	const char *rw; // hex
 	uint32_t rBitSize;
 	uint64_t L[2];
@@ -387,7 +390,8 @@ static const GLV1ParamBLS12 glv1ParamBLS12Tbl[] = {''')
 	|a|, |b| < 2^193 for all x in [0, r)
 */
 struct GLV1ParamWide {
-	int curveType;
+	int pId;
+	int rId;
 	const char *rw; // hex
 	uint32_t shift;
 	uint64_t v0[6];

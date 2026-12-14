@@ -1,4 +1,4 @@
-# generate src/msm_avx_para.h : the constants of the curves for the AVX-512 IFMA MSM (src/msm_avx.cpp)
+# generate src/msm_avx_para.h: the constants of the curves for the AVX-512 IFMA MSM (src/msm_avx.cpp)
 # Fp is represented by N = ceil(MCL_FP_BIT / 52) limbs of 52 bits in the Montgomery form with R = 2^(52 N).
 # The table has the curves whose p satisfies bits(p) <= 52 N - 2 (one conditional subtraction in vmul).
 import sys
@@ -25,7 +25,7 @@ def toArray(x, n, w):
 def hexList(a):
   return ', '.join(map(hex, a))
 
-# the two primitive cube roots of unity mod p (rw^2 + rw + 1 = 0) : (-1 +- sqrt(-3)) / 2
+# the two primitive cube roots of unity mod p (rw^2 + rw + 1 = 0): (-1 +- sqrt(-3)) / 2
 def cubeRootsOfUnity(p):
   s = sqrtMod(-3, p) # Tonelli-Shanks (p = 1 mod 4 for Grumpkin)
   assert s is not None and (s * s + 3) % p == 0
@@ -67,9 +67,8 @@ class Para:
     assert rw in cubeRootsOfUnity(p), cv.name
     self.rw = toArray(toMont(rw), N, W)
     assert cv.b != 0, cv.name
-    self.b3 = toArray(toMont(3 * cv.b % p), N, W) # b may be negative (Grumpkin : b = -17)
-    self.p = toArray(p, self.pN, 64)
-    # verify the conversions : x R64 (Fp) -> x R52 (FpM) -> x R64
+    self.b3 = toArray(toMont(3 * cv.b % p), N, W) # b may be negative (Grumpkin: b = -17)
+    # verify the conversions: x R64 (Fp) -> x R52 (FpM) -> x R64
     rng = random.Random(1)
     for _ in range(100):
       x = rng.randrange(p)
@@ -80,7 +79,7 @@ class Para:
       assert b == a
       c = m * (pow(2, -s, p) * R64 % p) * pow(R64, -1, p) % p # Fp::mul(m, m52to64s)
       assert c == a
-      # Fp not in the Montgomery form (secp256k1) : x -> x R52 by FpM::mul(x, R2), x R52 -> x by FpM::mul(x, 1) and by Fp::mul(x, invR52)
+      # Fp not in the Montgomery form (secp256k1): x -> x R52 by FpM::mul(x, R2), x R52 -> x by FpM::mul(x, 1) and by Fp::mul(x, invR52)
       m = x * mont.R2 % p * pow(R52, -1, p) % p
       assert m == x * R52 % p
       assert m * 1 * pow(R52, -1, p) % p == x
@@ -92,8 +91,7 @@ class Para:
     N = self.N
     pad = lambda a, n: a + [0] * (n - len(a))
     print(f'\t{{ // {cv.name}')
-    print(f'\t\t{cv.c}, {self.pN}, {cv.b},')
-    print(f'\t\t{{ {hexList(pad(self.p, 6))} }}, // p')
+    print(f'\t\t{cv.c}, mcl::fp::PRIME_{cv.p.name}, {cv.b},')
     print(f'\t\t{hex(self.rp)}, // rp')
     print(f'\t\t{{ {hexList(self.ap)} }}, // ap')
     print(f'\t\t{{ {hexList(self.R)} }}, // R')
@@ -125,22 +123,21 @@ def main():
 	the constants of the curves for the AVX-512 IFMA MSM (src/msm_avx.cpp)
 	Fp is represented by MSM_N limbs of 52 bits in the Montgomery form with R52 = 2^(52 MSM_N) (FpM),
 	while the Montgomery form of Fp uses R64 = 2^(64 pN). The curves with bits(p) <= 52 MSM_N - 2 are listed.
-	initMsm selects the entry by p and expands the constants to the SIMD lanes.
+	initMsm selects the entry by the curve type and the id of p, and expands the constants to the SIMD lanes.
 */
 struct MsmCurvePara {
 	int curveType; // MCL_BN254, MCL_BLS12_381, ...
-	size_t pN; // the number of 64-bit limbs of p (= Fp::getOp().N)
-	int b; // y^2 = x^3 + b (EcMT::specialB_ : Plus1 / Plus4 / GenericB ; may be negative)
-	uint64_t p[6]; // p in 64-bit limbs
+	int pId;
+	int b; // y^2 = x^3 + b (EcMT::specialB_: Plus1 / Plus4 / GenericB; may be negative)
 	uint64_t rp; // -p^-1 mod 2^52
 	uint64_t ap[8]; // p in 52-bit limbs
 	uint64_t R[8]; // R52 mod p (one)
 	uint64_t R2[8]; // R52^2 mod p
 	uint64_t rawOne[8]; // 1
-	uint64_t m64to52[8]; // R52 (R52 / R64) mod p : Fp -> FpM by FpM::mul
-	uint64_t m52to64[8]; // R52 (R64 / R52) mod p : FpM -> Fp by FpM::mul
-	uint64_t m52to64s[6]; // R64 (R64 / R52) mod p in 64-bit limbs : FpM -> Fp by Fp::mul
-	uint64_t invR52[6]; // R52^-1 mod p in 64-bit limbs : FpM -> Fp by Fp::mul if Fp is not in the Montgomery form (secp256k1)
+	uint64_t m64to52[8]; // R52 (R52 / R64) mod p: Fp -> FpM by FpM::mul
+	uint64_t m52to64[8]; // R52 (R64 / R52) mod p: FpM -> Fp by FpM::mul
+	uint64_t m52to64s[6]; // R64 (R64 / R52) mod p in 64-bit limbs: FpM -> Fp by Fp::mul
+	uint64_t invR52[6]; // R52^-1 mod p in 64-bit limbs: FpM -> Fp by Fp::mul if Fp is not in the Montgomery form (secp256k1)
 	uint64_t rw[8]; // a primitive cube root of unity (for mulLambda)
 	uint64_t b3[8]; // 3 b of y^2 = x^3 + b
 };''')

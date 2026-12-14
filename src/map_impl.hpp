@@ -1,5 +1,7 @@
 #pragma once
 
+#include "glv.hpp" // getSqrtMinus3
+
 namespace mcl {
 
 struct MapTo {
@@ -149,47 +151,30 @@ struct MapTo {
 	/*
 		cofactor_ is for G2(not used now)
 	*/
-	void initBN(const mpz_class& cofactor, const mpz_class &z, int curveType)
+	// c1_ = sqrt(-3), c2_ = (c1_ - 1) / 2 (c1_ is in the table of the primes for the known primes)
+	void initC1C2()
 	{
-		z_ = z;
-		cofactor_ = cofactor;
-		if (curveType == MCL_BN254) {
-			const char *c1 = "252364824000000126cd890000000003cf0f0000000000060c00000000000004";
-			const char *c2 = "25236482400000017080eb4000000006181800000000000cd98000000000000b";
-			bool b;
-			c1_.setStr(&b, c1, 16);
-			c2_.setStr(&b, c2, 16);
-			(void)b;
-			return;
-		}
-		bool b = Fp::squareRoot(c1_, -3);
+		bool b = getSqrtMinus3(c1_);
 		assert(b);
 		(void)b;
 		c2_ = (c1_ - 1) / 2;
 	}
+	void initBN(const mpz_class& cofactor, const mpz_class &z)
+	{
+		z_ = z;
+		cofactor_ = cofactor;
+		initC1C2();
+	}
 	void initBLS12(const mpz_class& z, int curveType)
 	{
 		z_ = z;
-		if (curveType == MCL_BLS12_381) {
-			const char *z2 = "396c8c005555e1560000000055555555";
-			const char *cofactor = "396c8c005555e1568c00aaab0000aaab";
-			const char *c1 = "be32ce5fbeed9ca374d38c0ed41eefd5bb675277cdf12d11bc2fb026c41400045c03fffffffdfffd";
-			const char *c2 = "5f19672fdf76ce51ba69c6076a0f77eaddb3a93be6f89688de17d813620a00022e01fffffffefffe";
-			bool b;
-			gmp::setStr(&b, z2_, z2, 16); assert(b); (void)b;
-			gmp::setStr(&b, cofactor_, cofactor, 16); assert(b); (void)b;
-			c1_.setStr(&b, c1, 16); assert(b); (void)b;
-			c2_.setStr(&b, c2, 16); assert(b); (void)b;
-			mapTo_WB19_.init();
-			return;
-		}
 		z2_ = (z_ * z_ - 1) / 3;
 		// cofactor for G1
 		cofactor_ = (z - 1) * (z - 1) / 3;
-		bool b = Fp::squareRoot(c1_, -3);
-		assert(b);
-		(void)b;
-		c2_ = (c1_ - 1) / 2;
+		initC1C2();
+		if (curveType == MCL_BLS12_381) {
+			mapTo_WB19_.init();
+		}
 	}
 	/*
 		change mapTo function to mode
@@ -229,7 +214,7 @@ struct MapTo {
 		}
 		setMapToMode(MCL_MAP_TO_MODE_ORIGINAL);
 		if (type_ == BNtype) {
-			initBN(cofactor, z, curveType);
+			initBN(cofactor, z);
 		} else if (type_ == BLS12type) {
 			initBLS12(z, curveType);
 		}

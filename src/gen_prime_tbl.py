@@ -3,7 +3,7 @@
 #   python3 src/gen_prime_tbl.py > src/prime_tbl.hpp
 # The id of a prime is its position in primeList of src/primetbl.py (1, 2, ...; 0 means unknown).
 # The values are verified here (p is a prime, g is the smallest quadratic non-residue,
-# p - 1 = 2^r q where q is odd, s = g^q mod p), so the C++ code uses them without any check.
+# p - 1 = 2^r q where q is odd, s = g^q mod p, sqrtM3^2 = -3), so the C++ code uses them without any check.
 # Author : MITSUNARI Shigeo(@herumi)
 # License : modified new BSD license http://opensource.org/licenses/BSD-3-Clause
 import random
@@ -52,6 +52,45 @@ def getSqrtParam(p):
   assert pow(s, 1 << r, p) == 1 and pow(s, 1 << (r - 1), p) == p - 1
   return (g, r, s)
 
+# return the square root of a mod p which SquareRoot::get of include/mcl/gmp_util.hpp returns
+# (the same algorithm, so the same one of the two roots), None if a is not a square
+def mclSqrt(a, p):
+  a %= p
+  if a in (0, 1):
+    return a
+  if pow(a, (p - 1) // 2, p) != 1:
+    return None
+  (g, r, s) = getSqrtParam(p)
+  q = (p - 1) >> r
+  if r == 1:
+    x = pow(a, (p + 1) // 4, p)
+  else:
+    # Tonelli-Shanks (SquareRoot::getCandidate)
+    c = s
+    e = r
+    d = pow(a, q, p)
+    x = pow(a, (q + 1) // 2, p)
+    while d != 1:
+      i = 1
+      dd = d * d % p
+      while dd != 1:
+        dd = dd * dd % p
+        i += 1
+      assert i < e
+      b = pow(c, 1 << (e - i - 1), p)
+      x = x * b % p
+      c = b * b % p
+      d = d * c % p
+      e = i
+  assert x * x % p == a
+  return x
+
+# the values of the old tables of src/map_impl.hpp (MapTo::initBN, initBLS12)
+sqrtM3Check = {
+  'BN254_P': 0x252364824000000126cd890000000003cf0f0000000000060c00000000000004,
+  'BLS12_381_P': 0xbe32ce5fbeed9ca374d38c0ed41eefd5bb675277cdf12d11bc2fb026c41400045c03fffffffdfffd,
+}
+
 def toArray(x, n):
   return ', '.join(f'0x{(x >> (64 * i)) & 0xffffffffffffffff:016x}' for i in range(n))
 
@@ -64,6 +103,9 @@ def main():
   print('\tThe id of a prime is fixed by Op::init and the other tables are referred by the id.')
   print('\tThe primes which are not in this table (PRIME_UNKNOWN) are initialized by the generic way.')
   print('*/')
+  print('#pragma once')
+  print('#include <mcl/op.hpp>')
+  print()
   print('namespace mcl { namespace fp {')
   print()
   print('enum PrimeId {')
@@ -76,6 +118,7 @@ def main():
   print('struct PrimeInfo {')
   print('\tconst uint64_t *p; // the prime (little endian, (bitSize + 63) / 64 words)')
   print('\tconst uint64_t *s; // g^q mod p where p - 1 = 2^r q and q is odd (the same size as p)')
+  print('\tconst uint64_t *sqrtM3; // sqrt(-3) mod p which Fp::squareRoot returns (the same size as p), 0 if -3 is not a square')
   print('\tconst char *name;')
   print('\tuint32_t bitSize; // the bit size of p')
   print('\tuint32_t g; // the smallest quadratic non-residue')
@@ -97,10 +140,18 @@ def main():
       assert p % 4 == 3, pr.name
     print(f'static const uint64_t primeTbl_{pr.name}_p[] = {{ {toArray(p, n)} }};')
     print(f'static const uint64_t primeTbl_{pr.name}_s[] = {{ {toArray(s, n)} }};')
-    rows.append(f'\t{{ primeTbl_{pr.name}_p, primeTbl_{pr.name}_s, "{pr.name}", {bitSize}, {g}, {r}, {pr.primeMode}, mcl::recip_sqrt::{chain} }},')
+    sqrtM3 = mclSqrt(-3, p)
+    if pr.name in sqrtM3Check:
+      assert sqrtM3 == sqrtM3Check[pr.name], pr.name
+    sqrtM3Name = '0'
+    if sqrtM3 is not None:
+      assert p % 3 == 1 and (sqrtM3 * sqrtM3 + 3) % p == 0
+      sqrtM3Name = f'primeTbl_{pr.name}_sqrtM3'
+      print(f'static const uint64_t {sqrtM3Name}[] = {{ {toArray(sqrtM3, n)} }};')
+    rows.append(f'\t{{ primeTbl_{pr.name}_p, primeTbl_{pr.name}_s, {sqrtM3Name}, "{pr.name}", {bitSize}, {g}, {r}, {pr.primeMode}, mcl::recip_sqrt::{chain} }},')
   print()
   print('static const PrimeInfo primeInfoTbl[PRIME_NUM] = {')
-  print('\t{ 0, 0, "", 0, 0, 0, PM_GENERIC, mcl::recip_sqrt::chainNone }, // PRIME_UNKNOWN')
+  print('\t{ 0, 0, 0, "", 0, 0, 0, PM_GENERIC, mcl::recip_sqrt::chainNone }, // PRIME_UNKNOWN')
   for row in rows:
     print(row)
   print('};')

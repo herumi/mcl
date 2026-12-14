@@ -269,7 +269,7 @@ struct Op {
 	uint32_t (*hash)(void *out, uint32_t maxOutSize, const void *msg, size_t msgSize);
 
 	PrimeMode primeMode;
-	int primeId; // the id of p in src/prime_tbl.hpp, 0 if p is not in it
+	int pId; // the id of p in src/prime_tbl.hpp, 0 if p is not in it
 	int ioMode_;
 	bool isFullBit; // true if bitSize % unitSize == 0
 	bool isLtQuad; // true if (bitSize % unitSize) <= unitSize - 2
@@ -354,7 +354,7 @@ struct Op {
 		hash = 0;
 
 		primeMode = PM_GENERIC;
-		primeId = 0;
+		pId = 0;
 		ioMode_ = IoAuto;
 		isFullBit = false;
 		isLtQuad = false;

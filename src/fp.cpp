@@ -625,8 +625,8 @@ bool Op::init(const mpz_class& _p, int _u, int _xi_a, int tag, size_t sizeofF)
 		if (!b) return false;
 	}
 	mp = _p;
-	primeId = findPrimeId(p, N, bitSize);
-	const PrimeInfo& primeInfo = primeInfoTbl[primeId];
+	pId = findPrimeId(p, N, bitSize);
+	const PrimeInfo& primeInfo = primeInfoTbl[pId];
 	modp.init(mp);
 	pmod4 = gmp::getUnit(mp, 0) % 4;
 	this->u = _u;
@@ -733,7 +733,7 @@ bool Op::init(const mpz_class& _p, int _u, int _xi_a, int tag, size_t sizeofF)
 	} else {
 		hash = sha512;
 	}
-	if (primeId != PRIME_UNKNOWN) {
+	if (pId != PRIME_UNKNOWN) {
 		// the values of the table are verified by src/gen_prime_tbl.py
 		bool b;
 		mpz_class s;
@@ -824,7 +824,7 @@ namespace mcl {
 void initG1onlyGLV(int curveType)
 {
 	typedef GLV1T<G1> GLV1;
-	if (!GLV1::useParamTbl(curveType)) return;
+	if (!GLV1::useParamTbl()) return; // by the id of the primes of Fp and Fr
 	G1::setMulVecGLV(mcl::ec::mulVecGLVT<GLV1, G1>);
 	G1::setFoldVecOpti(mcl::ec::foldVecGLV1T<G1>);
 #if MCL_MSM == 1
@@ -875,7 +875,7 @@ void initGrumpkin(bool *pb, int mode)
 	}
 	// #E = p is prime (cofactor 1), so every point on the curve is in the group : no setOrder
 	typedef GLV1T<GG> GLVGG;
-	*pb = GLVGG::useParamTbl(MCL_FIXED_GG_TYPE);
+	*pb = GLVGG::useParamTbl();
 	if (!*pb) return;
 	GG::setMulVecGLV(mcl::ec::mulVecGLVT<GLVGG, GG>);
 	GG::setFoldVecOpti(mcl::ec::foldVecGLV1T<GG>);

@@ -245,10 +245,10 @@ void testBench(const G1& P, const G2& Q)
 #include "../src/prime_tbl.hpp"
 
 // the precomputed values of the prime table are the same as the computed ones
-inline void SquareRootPrecomputeTest(const mcl::fp::Op& op, int primeId)
+inline void SquareRootPrecomputeTest(const mcl::fp::Op& op, int pId)
 {
 	const mcl::SquareRoot& sq1 = op.sq;
-	CYBOZU_TEST_EQUAL(op.primeId, primeId);
+	CYBOZU_TEST_EQUAL(op.pId, pId);
 	CYBOZU_TEST_ASSERT(sq1.isPrecomputed());
 	mcl::SquareRoot sq2;
 	bool b;
@@ -273,8 +273,8 @@ void testSquareRoot()
 	const int rId = mcl::fp::getPrimeIdOfCurve(curveType, true);
 	if (pId == mcl::fp::PRIME_UNKNOWN) {
 		// not in the table of the supported primes
-		CYBOZU_TEST_EQUAL(Fp::getOp().primeId, 0);
-		CYBOZU_TEST_EQUAL(Fr::getOp().primeId, 0);
+		CYBOZU_TEST_EQUAL(Fp::getOp().pId, 0);
+		CYBOZU_TEST_EQUAL(Fr::getOp().pId, 0);
 		CYBOZU_TEST_ASSERT(!Fp::getOp().sq.isPrecomputed());
 		return;
 	}

@@ -182,7 +182,7 @@ struct Param {
 		} else {
 			mapToInit(2 * p - r, z, cp.curveType);
 		}
-		GLV1::init(z, isBLS12, cp.curveType);
+		GLV1::init(z, isBLS12);
 		GLV2::init(z, isBLS12);
 #if MCL_USE_GRUMPKIN == 1
 		basePoint.set(pb, Fp(1), Fp(2)); // the generator of alt_bn128
