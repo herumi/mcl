@@ -24,7 +24,7 @@
 #ifdef CYBOZU_AES_NI
 	#include <wmmintrin.h>
 	#include <string.h> // memcpy
-	#ifdef __GNUC__
+	#if defined(__GNUC__) || defined(__clang__)
 		#define CYBOZU_AES_NI_TARGET __attribute__((target("aes,sse2")))
 	#else
 		#define CYBOZU_AES_NI_TARGET
