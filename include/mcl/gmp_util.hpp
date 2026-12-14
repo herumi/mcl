@@ -14,6 +14,7 @@
 #endif
 #include <mcl/randgen.hpp>
 #include <mcl/conversion.hpp>
+#include <mcl/recip_sqrt.hpp>
 
 #ifdef _MSC_VER
 	#pragma warning(push)
@@ -741,12 +742,23 @@ class SquareRoot {
 	size_t planSize_; // 0 if not available
 	size_t planTail_;
 	size_t planW_;
+	int fixedChain_; // the id of the fixed addition chain of include/mcl/recip_sqrt.hpp (recip_sqrt::chainNone if none)
 	void initPlan()
 	{
 		planSize_ = 0;
 		planTail_ = 0;
 		planW_ = 0;
+		fixedChain_ = recip_sqrt::chainNone;
 		if (r != 1) return;
+		for (int id = 1; id < recip_sqrt::chainNum; id++) {
+			mpz_class t;
+			bool b;
+			gmp::setStr(&b, t, recip_sqrt::getPrimeStr(id), 16);
+			if (b && t == p) {
+				fixedChain_ = id;
+				break;
+			}
+		}
 		const mpz_class& e = q_sub_1_div_2;
 		const size_t bitSize = gmp::getBitSize(e);
 		if (e <= 0 || bitSize > MCL_FP_BIT) return;
@@ -917,6 +929,8 @@ public:
 		then powRecipSqrt is available
 	*/
 	bool is3mod4() const { return r == 1; }
+	// true if powRecipSqrt uses the fixed addition chain of include/mcl/recip_sqrt.hpp
+	bool hasFixedChain() const { return fixedChain_ != recip_sqrt::chainNone; }
 	/*
 		x = a^((p-3)/4) for p = 3 mod 4
 		If a is a nonzero square, then a x = a^((p+1)/4) is the square root of a
@@ -927,6 +941,8 @@ public:
 	void powRecipSqrt(Fp& x, const Fp& a) const
 	{
 		assert(r == 1);
+		// the dedicated addition chain for the known primes
+		if (recip_sqrt::powRecipSqrt(x, a, fixedChain_)) return;
 		if (planSize_ == 0) {
 			Fp::pow(x, a, q_sub_1_div_2);
 			return;
@@ -964,6 +980,7 @@ public:
 		planSize_ = 0;
 		planTail_ = 0;
 		planW_ = 0;
+		fixedChain_ = recip_sqrt::chainNone;
 	}
 #if !defined(CYBOZU_DONT_USE_STRING) && !defined(CYBOZU_DONT_USE_EXCEPTION)
 	void dump() const

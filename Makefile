@@ -251,6 +251,9 @@ src/glv_param.hpp: src/gen_glv.py src/primetbl.py
 	python3 src/gen_glv.py > $@
 update_glv_param:
 	python3 src/gen_glv.py > src/glv_param.hpp
+# the fixed addition chains of x^((p-3)/4) (included by include/mcl/gmp_util.hpp)
+include/mcl/recip_sqrt.hpp: src/gen_recip_sqrt.py src/primetbl.py $(wildcard src/addchain/*.txt)
+	python3 src/gen_recip_sqrt.py > $@
 src/bint_switch.hpp: src/gen_bint_header.py
 	python3 $< > $@ switch -n $(BINT_MUL_N)
 src/llvm_proto.hpp: src/gen_llvm_proto.py src/primetbl.py
