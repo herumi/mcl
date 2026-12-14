@@ -9,14 +9,14 @@
 
 enum {
 	MCL_BN254 = 0,
-	MCL_BN381_1 = 1, // deprecated (use MCL_BN382)
+	MCL_BN381_1 = 1, // old name of MCL_BN382
 	MCL_BN382 = MCL_BN381_1, // z = -(2^94 + 2^76 + 2^72 + 1), p and r are 382 bits (not MCL_BN381_2)
 	MCL_BN381_2 = 2, // deprecated
-	MCL_BN462 = 3, // deprecated
+	MCL_BN462 = 3, // requires MCL_FP_BIT >= 462 (not tested regularly)
 	MCL_BN_SNARK1 = 4,
 	MCL_BLS12_381 = 5,
 	MCL_BN160 = 6, // deprecated
-	MCL_BLS12_461 = 7, // deprecated
+	MCL_BLS12_461 = 7, // requires MCL_FP_BIT >= 462 (not tested regularly)
 	MCL_BLS12_377 = 8,
 	MCL_BN_P256 = 9, // deprecated
 
@@ -28,17 +28,17 @@ enum {
 	MCL_SECP192K1 = MCL_EC_BEGIN, // deprecated
 	MCL_SECP224K1 = 101, // deprecated
 	MCL_SECP256K1 = 102,
-	MCL_SECP384R1 = 103, // deprecated
+	MCL_SECP384R1 = 103,
 	MCL_SECP521R1 = 104, // deprecated
 	MCL_NIST_P192 = 105, // deprecated
 	MCL_NIST_P224 = 106, // deprecated
-	MCL_NIST_P256 = 107, // deprecated
+	MCL_NIST_P256 = 107,
 	MCL_SECP160K1 = 108, // deprecated
 	MCL_P160_1 = 109, // deprecated
 	MCL_GRUMPKIN = 110, // y^2 = x^3 - 17 over the Fr of BN_SNARK1, the order is the p of BN_SNARK1 (the 2-cycle with BN_SNARK1, class GG)
 	MCL_GRUMPKIN382 = 111, // y^2 = x^3 + 2 over the Fr of BN382, the order is the p of BN382 (the 2-cycle with BN382, class GG)
 	MCL_EC_END = MCL_GRUMPKIN382 + 1,
-	MCL_NIST_P384 = MCL_SECP384R1,// deprecated
+	MCL_NIST_P384 = MCL_SECP384R1,
 	MCL_NIST_P521 = MCL_SECP521R1 // deprecated
 };
 
