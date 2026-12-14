@@ -37,7 +37,7 @@ def cubeRootsOfUnity(p):
 
 class Para:
   def __init__(self, cv, N):
-    p = cv.p
+    p = cv.p.v
     self.cv = cv
     self.N = N
     self.pN = (p.bit_length() + 63) // 64 # the number of 64-bit limbs of Fp (Fp::getOp().N)
@@ -113,7 +113,7 @@ def putTable(fpBit, N):
   print('static const MsmCurvePara g_msmCurveTbl[] = {')
   for name in ['BN254', 'BN-SNARK', 'BLS12-381', 'BLS12-377', 'secp256k1', 'Grumpkin', 'BN382', 'Grumpkin382']:
     cv = curveTbl[name]
-    if cv.p.bit_length() > W * N - 2:
+    if cv.p.v.bit_length() > W * N - 2:
       continue
     Para(cv, N).put()
   print('};')

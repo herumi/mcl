@@ -16,17 +16,6 @@ enum {
 	chainNum
 };
 
-// the prime (hex) of the chain id (1 <= id < chainNum)
-inline const char *getPrimeStr(int id)
-{
-	static const char *const tbl[] = {
-		0,
-		"30644e72e131a029b85045b68181585d97816a916871ca8d3c208c16d87cfd47", // BN_SNARK1
-		"1a0111ea397fe69a4b1ba7b6434bacd764774b84f38512bf6730d2a0f6b0f6241eabfffeb153ffffb9feffffffffaaab", // BLS12_381
-	};
-	return tbl[id];
-}
-
 // t = t^(2^n) y for n >= 2
 template<class Fp>
 void sqrMul(Fp& t, size_t n, const Fp& y)

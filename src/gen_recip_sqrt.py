@@ -1,7 +1,7 @@
 # Generate include/mcl/recip_sqrt.hpp : the fixed addition chains of x^((p-3)/4)
 # (used by SquareRoot::powRecipSqrt in include/mcl/gmp_util.hpp).
 #   python3 src/gen_recip_sqrt.py > include/mcl/recip_sqrt.hpp
-# The chains are src/addchain/<name>.txt, which are the outputs of misc/addchain_search.cpp.
+# The chains are src/addchain/<the name of the prime in primetbl.py>.txt, which are the outputs of misc/addchain_search.cpp.
 #   tbl y a b  : y = a + b (a table of small exponents)
 #   first d    : t = d
 #   sqrmul n d : t = (t << n) + d
@@ -12,13 +12,21 @@
 # License : modified new BSD license http://opensource.org/licenses/BSD-3-Clause
 import os
 import sys
-from primetbl import curveTbl
+from primetbl import primeTbl
 
-# (the name of primetbl.py, the suffix of the C++ identifier)
+# (the name of the prime in primetbl.py, the suffix of the C++ identifier)
+# The order is the id of the chain (1, 2, ...).
 chains = [
-  ('BN-SNARK', 'BN_SNARK1'),
-  ('BLS12-381', 'BLS12_381'),
+  ('BN_SNARK1_P', 'BN_SNARK1'),
+  ('BLS12_381_P', 'BLS12_381'),
 ]
+
+# the C++ name of the chain id for the prime (used by src/gen_prime_tbl.py)
+def getChainName(primeName):
+  for (prime, name) in chains:
+    if prime == primeName:
+      return f'chain{name}'
+  return 'chainNone'
 
 def load(fname):
   tbl = []  # (y, a, b)
@@ -203,17 +211,6 @@ def main():
   print('\tchainNum')
   print('};')
   print()
-  print('// the prime (hex) of the chain id (1 <= id < chainNum)')
-  print('inline const char *getPrimeStr(int id)')
-  print('{')
-  print('\tstatic const char *const tbl[] = {')
-  print('\t\t0,')
-  for (curve, name) in chains:
-    print(f'\t\t"{curveTbl[curve].p:x}", // {name}')
-  print('\t};')
-  print('\treturn tbl[id];')
-  print('}')
-  print()
   print('// t = t^(2^n) y for n >= 2')
   print('template<class Fp>')
   print('void sqrMul(Fp& t, size_t n, const Fp& y)')
@@ -221,16 +218,16 @@ def main():
   print('\tFp::sqrLoop(t, t, n);')
   print('\tt *= y;')
   print('}')
-  for (curve, name) in chains:
-    p = curveTbl[curve].p
+  for (prime, name) in chains:
+    p = primeTbl[prime].v
     assert p % 4 == 3
-    ops = makeOps(*load(os.path.join(srcDir, 'addchain', curve + '.txt')))
+    ops = makeOps(*load(os.path.join(srcDir, 'addchain', prime + '.txt')))
     e, S, M = evalOps(ops)
     if e != (p - 3) // 4:
-      raise Exception(f'bad chain {curve}')
+      raise Exception(f'bad chain {prime}')
     print()
     putFunc(name, p, ops, S, M)
-    print(f'{curve}: {S}S + {M}M = {S + M}', file=sys.stderr)
+    print(f'{prime}: {S}S + {M}M = {S + M}', file=sys.stderr)
   print()
   print('/*')
   print('\tx = a^((p-3)/4) by the chain id')

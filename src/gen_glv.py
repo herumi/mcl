@@ -118,7 +118,7 @@ def glvBasis(r, lam):
 
 def makeParam(name, kind, z, b, wide=False):
   cv = curveTbl[name]
-  p, r = cv.p, cv.r
+  p, r = cv.p.v, cv.r.v
   prm = Param()
   prm.name = name
   prm.curveType = cv.c

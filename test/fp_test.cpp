@@ -4,6 +4,7 @@
 #include <mcl/fp_def.hpp>
 #include "../src/low_func.hpp"
 #include "../src/llvm_proto.hpp"
+#include "../src/prime_tbl.hpp"
 #include <time.h>
 #include <cybozu/benchmark.hpp>
 #include <cybozu/sha2.hpp>
@@ -1114,13 +1115,21 @@ CYBOZU_TEST_AUTO(powRecipSqrt)
 		const char *p;
 		bool fixed; // use the fixed addition chain
 	} tbl[] = {
-		{ "0x1ffffffffffffffffffffff", false }, // 2^89 - 1
+#if MCL_USE_GRUMPKIN == 1
+		{ g_fixed_p, true }, // BN_SNARK1
+#elif MCL_USE_GRUMPKIN == 2
+		{ g_fixed_p, false }, // BN382 (r is 1 mod 4)
+#else
+#if MCL_SIZEOF_UNIT == 8
+		{ "0x1ffffffffffffffffffffff", false }, // 2^89 - 1 (Fp::init fails if Unit is 32-bit)
+#endif
 		{ "0x7fffffffffffffffffffffffffffffff", false }, // 2^127 - 1
 		{ "0xfffffffffffffffffffffffffffffffeffffffffffffffff", false }, // NIST P-192
 		{ "0xfffffffffffffffffffffffffffffffffffffffffffffffffffffffefffffc2f", false }, // secp256k1
 		{ "0x30644e72e131a029b85045b68181585d97816a916871ca8d3c208c16d87cfd47", true }, // BN_SNARK1
 #if MCL_FP_BIT >= 384
 		{ "0x1a0111ea397fe69a4b1ba7b6434bacd764774b84f38512bf6730d2a0f6b0f6241eabfffeb153ffffb9feffffffffaaab", true }, // BLS12-381
+#endif
 #endif
 	};
 	for (size_t i = 0; i < CYBOZU_NUM_OF_ARRAY(tbl); i++) {
@@ -1148,6 +1157,76 @@ CYBOZU_TEST_AUTO(powRecipSqrt)
 			CYBOZU_TEST_ASSERT(x == a || x == -a);
 		}
 	}
+}
+
+// all the primes of src/prime_tbl.hpp get their id and the precomputed values are correct
+CYBOZU_TEST_AUTO(primeTbl)
+{
+	using namespace mcl::fp;
+	int okNum = 0;
+	int num = 0; // the number of the primes which fit in Fp
+	for (int id = 1; id < PRIME_NUM; id++) {
+		const PrimeInfo& info = primeInfoTbl[id];
+		if (info.bitSize > MCL_FP_BIT) continue;
+		num++;
+		mpz_class p;
+		mcl::gmp::setArray(p, info.p, (info.bitSize + 63) / 64);
+		CYBOZU_TEST_EQUAL(mcl::gmp::getBitSize(p), info.bitSize);
+		bool b;
+		Fp::init(&b, p);
+#if MCL_USE_GRUMPKIN != 0
+		// only the p and the r of the fixed curve are accepted
+		if (!b) continue;
+#endif
+		CYBOZU_TEST_ASSERT(b);
+		okNum++;
+		const Op& op = Fp::getOp();
+		CYBOZU_TEST_EQUAL(op.primeId, id);
+		const mcl::SquareRoot& sq = op.sq;
+		CYBOZU_TEST_ASSERT(sq.isPrecomputed());
+		CYBOZU_TEST_EQUAL(sq.hasFixedChain(), info.recipSqrtChain != mcl::recip_sqrt::chainNone);
+		// the same values as the generic initialization
+		mcl::SquareRoot sq2;
+		sq2.set(&b, p);
+		CYBOZU_TEST_ASSERT(b);
+		CYBOZU_TEST_ASSERT(!sq2.isPrecomputed());
+		CYBOZU_TEST_ASSERT(sq == sq2);
+		Fp a, x, y;
+		for (int j = 0; j < 100; j++) {
+			a.setHashOf(&j, sizeof(j));
+			Fp::sqr(y, a);
+			CYBOZU_TEST_ASSERT(Fp::squareRoot(x, y));
+			CYBOZU_TEST_ASSERT(x == a || x == -a);
+			CYBOZU_TEST_EQUAL(sq.get(x, a), sq2.get(y, a));
+		}
+	}
+#if MCL_USE_GRUMPKIN != 0
+	CYBOZU_TEST_ASSERT(num >= 2);
+	CYBOZU_TEST_EQUAL(okNum, 2);
+#else
+	CYBOZU_TEST_ASSERT(num >= 11);
+	CYBOZU_TEST_EQUAL(okNum, num);
+	// the primes which are not in the table
+	const struct {
+		const char *p;
+		bool inTbl;
+	} tbl[] = {
+		{ "0x7fffffffffffffffffffffffffffffff", false }, // 2^127 - 1
+		{ "0xfffffffffffffffffffffffffffffffffffffffffffffffeffffe56d", false }, // secp224k1
+		{ "0x30644e72e131a029b85045b68181585d97816a916871ca8d3c208c16d87cfd47", true }, // BN_SNARK1.p
+	};
+	for (size_t i = 0; i < CYBOZU_NUM_OF_ARRAY(tbl); i++) {
+		Fp::init(tbl[i].p);
+		CYBOZU_TEST_EQUAL(Fp::getOp().primeId != PRIME_UNKNOWN, tbl[i].inTbl);
+		CYBOZU_TEST_EQUAL(Fp::getOp().sq.isPrecomputed(), tbl[i].inTbl);
+	}
+	// not a prime
+	{
+		bool b;
+		Fp::init(&b, mpz_class("0x30644e72e131a029b85045b68181585d97816a916871ca8d3c208c16d87cfd49"));
+		CYBOZU_TEST_ASSERT(!b);
+	}
+#endif
 }
 
 std::string g_mode;

@@ -743,22 +743,15 @@ class SquareRoot {
 	size_t planTail_;
 	size_t planW_;
 	int fixedChain_; // the id of the fixed addition chain of include/mcl/recip_sqrt.hpp (recip_sqrt::chainNone if none)
-	void initPlan()
+	// chainId: the id of the fixed addition chain for p (recip_sqrt::chainNone if none)
+	void initPlan(int chainId = recip_sqrt::chainNone)
 	{
 		planSize_ = 0;
 		planTail_ = 0;
 		planW_ = 0;
 		fixedChain_ = recip_sqrt::chainNone;
 		if (r != 1) return;
-		for (int id = 1; id < recip_sqrt::chainNum; id++) {
-			mpz_class t;
-			bool b;
-			gmp::setStr(&b, t, recip_sqrt::getPrimeStr(id), 16);
-			if (b && t == p) {
-				fixedChain_ = id;
-				break;
-			}
-		}
+		fixedChain_ = chainId;
 		const mpz_class& e = q_sub_1_div_2;
 		const size_t bitSize = gmp::getBitSize(e);
 		if (e <= 0 || bitSize > MCL_FP_BIT) return;
@@ -790,74 +783,6 @@ class SquareRoot {
 		planTail_ = zeroNum;
 		planW_ = w;
 		planSize_ = n;
-	}
-	struct Tbl {
-		const char *p;
-		const char *g;
-		int r;
-		const char *q;
-		const char *s;
-		const char *q_add_1_div_2;
-	};
-	bool setIfPrecomputed(const mpz_class& p_)
-	{
-		static const Tbl tbl[] = {
-			{ // BN254.p
-				"2523648240000001ba344d80000000086121000000000013a700000000000013",
-				"2",
-				1,
-				"1291b24120000000dd1a26c0000000043090800000000009d380000000000009",
-				"2523648240000001ba344d80000000086121000000000013a700000000000012",
-				"948d920900000006e8d1360000000021848400000000004e9c0000000000005",
-			},
-			{ // BN254.r
-				"2523648240000001ba344d8000000007ff9f800000000010a10000000000000d",
-				"2",
-				2,
-				"948d920900000006e8d136000000001ffe7e000000000042840000000000003",
-				"9366c4800000000555150000000000122400000000000015",
-				"4a46c9048000000374689b000000000fff3f000000000021420000000000002",
-			},
-			{ // BLS12_381,p
-				"1a0111ea397fe69a4b1ba7b6434bacd764774b84f38512bf6730d2a0f6b0f6241eabfffeb153ffffb9feffffffffaaab",
-				"2",
-				1,
-				"d0088f51cbff34d258dd3db21a5d66bb23ba5c279c2895fb39869507b587b120f55ffff58a9ffffdcff7fffffffd555",
-				"1a0111ea397fe69a4b1ba7b6434bacd764774b84f38512bf6730d2a0f6b0f6241eabfffeb153ffffb9feffffffffaaaa",
-				"680447a8e5ff9a692c6e9ed90d2eb35d91dd2e13ce144afd9cc34a83dac3d8907aaffffac54ffffee7fbfffffffeaab",
-			},
-			{ // BLS12_381.r
-				"73eda753299d7d483339d80809a1d80553bda402fffe5bfeffffffff00000001",
-				"5",
-				32,
-				"73eda753299d7d483339d80809a1d80553bda402fffe5bfeffffffff",
-				"212d79e5b416b6f0fd56dc8d168d6c0c4024ff270b3e0941b788f500b912f1f",
-				"39f6d3a994cebea4199cec0404d0ec02a9ded2017fff2dff80000000",
-			},
-		};
-		for (size_t i = 0; i < CYBOZU_NUM_OF_ARRAY(tbl); i++) {
-			mpz_class targetPrime;
-			bool b;
-			mcl::gmp::setStr(&b, targetPrime, tbl[i].p, 16);
-			if (!b) continue;
-			if (targetPrime != p_) continue;
-			isPrime = true;
-			p = p_;
-			mcl::gmp::setStr(&b, g, tbl[i].g, 16);
-			if (!b) continue;
-			r = tbl[i].r;
-			mcl::gmp::setStr(&b, q, tbl[i].q, 16);
-			if (!b) continue;
-			mcl::gmp::setStr(&b, s, tbl[i].s, 16);
-			if (!b) continue;
-			mcl::gmp::setStr(&b, q_add_1_div_2, tbl[i].q_add_1_div_2, 16);
-			if (!b) continue;
-			q_sub_1_div_2 = q_add_1_div_2 - 1;
-			initPlan();
-			isPrecomputed_ = true;
-			return true;
-		}
-		return false;
 	}
 	/*
 		solve x^2 = a in Fp
@@ -993,12 +918,29 @@ public:
 		printf("\"%s\",\n", mcl::gmp::getStr(q_add_1_div_2, 16).c_str());
 	}
 #endif
-	void set(bool *pb, const mpz_class& _p, bool usePrecomputedTable = true)
+	/*
+		set the precomputed values without any check
+		_p is a prime, _g is a quadratic non-residue, _p - 1 = 2^_r q where q is odd, _s = _g^q mod _p
+		chainId is the id of the fixed addition chain of x^((_p-3)/4) (recip_sqrt::chainNone if none)
+		(Op::init calls this with the values of src/prime_tbl.hpp)
+	*/
+	void setPrecomputed(const mpz_class& _p, int _g, int _r, const mpz_class& _s, int chainId = recip_sqrt::chainNone)
 	{
-		if (usePrecomputedTable && setIfPrecomputed(_p)) {
-			*pb = true;
-			return;
-		}
+		isPrime = true;
+		p = _p;
+		g = _g;
+		r = _r;
+		q = (p - 1) >> r;
+		s = _s;
+		q_add_1_div_2 = (q + 1) / 2;
+		q_sub_1_div_2 = q_add_1_div_2 - 1;
+		initPlan(chainId);
+		isPrecomputed_ = true;
+	}
+	// compute all the values from _p (*pb = false if _p is not a prime)
+	void set(bool *pb, const mpz_class& _p)
+	{
+		isPrecomputed_ = false;
 		p = _p;
 		if (p <= 2) {
 			*pb = false;
