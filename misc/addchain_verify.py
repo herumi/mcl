@@ -10,6 +10,7 @@ import sys
 def main():
 	e = None
 	v = {1}
+	steps = [1]
 	S = M = 0
 	t = None
 	for line in open(sys.argv[1]):
@@ -39,7 +40,15 @@ def main():
 			n = int(a[1])
 			t <<= n
 			S += n
-	print('ok' if t == e else 'NG', f'{S}S + {M}M = {S + M}', f'tbl={len(v) - 1}')
+		elif a[0] == 'step':
+			i, n = int(a[1]), int(a[2])
+			t = steps[i] << n
+			S += n
+			if len(a) == 4:
+				t += steps[int(a[3])]
+				M += 1
+			steps.append(t)
+	print('ok' if t == e else 'NG', f'{S}S + {M}M = {S + M}', f'steps={len(steps) - 1}' if len(steps) > 1 else f'tbl={len(v) - 1}')
 	return 0 if t == e else 1
 
 if __name__ == '__main__':

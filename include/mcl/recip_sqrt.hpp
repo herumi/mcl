@@ -64,46 +64,27 @@ void powBN_SNARK1(Fp& x, const Fp& a)
 
 /*
 	x = a^((p-3)/4) for p = 0x1a0111ea397fe69a4b1ba7b6434bacd764774b84f38512bf6730d2a0f6b0f6241eabfffeb153ffffb9feffffffffaaab
-	376S + 57M = 433
+	368S + 47M = 415 (Copyright (c) 2026 VerifyHash, MIT, https://doi.org/10.5281/zenodo.25173360)
 */
 template<class Fp>
 void powBLS12_381(Fp& x, const Fp& a)
 {
-	Fp x2, x3, x5, x40, x80, x160, x320, x640, x1280, x1285, x1365, x1367;
-	Fp x1687, x2005, x2045, x2047, x2205, x2525, x2647, t;
-	Fp::sqr(x2, a);
-	Fp::mul(x3, a, x2);
-	Fp::mul(x5, x2, x3);
-	Fp::sqrLoop(x40, x5, 3);
-	Fp::sqr(x80, x40);
-	Fp::sqr(x160, x80);
-	Fp::sqr(x320, x160);
-	Fp::sqr(x640, x320);
-	Fp::sqr(x1280, x640);
-	Fp::mul(x1285, x5, x1280);
-	Fp::mul(x1365, x80, x1285);
-	Fp::mul(x1367, x2, x1365);
-	Fp::mul(x1687, x320, x1367);
-	Fp::mul(x2005, x640, x1365);
-	Fp::mul(x2045, x40, x2005);
-	Fp::mul(x2047, x2, x2045);
-	Fp::mul(x2205, x160, x2045);
-	Fp::mul(x2525, x320, x2205);
-	Fp::mul(x2647, x1280, x1367);
-	t = x2005;
-	Fp::sqr(t, t); t *= x2647; sqrMul(t, 15, x2205); sqrMul(t, 4, x1367); sqrMul(t, 5, x1367);
-	Fp::sqr(t, t); t *= x3; sqrMul(t, 10, x2047); sqrMul(t, 13, x1687); sqrMul(t, 10, x2525);
-	Fp::sqr(t, t); t *= x1687; sqrMul(t, 8, x2005); sqrMul(t, 8, x2047); sqrMul(t, 5, x2005);
-	sqrMul(t, 2, x5); sqrMul(t, 15, x1687); sqrMul(t, 12, x1365); sqrMul(t, 5, x2205);
-	sqrMul(t, 6, x2045); sqrMul(t, 6, x2525); sqrMul(t, 11, x1687); sqrMul(t, 16, x2525);
-	sqrMul(t, 7, x1285); sqrMul(t, 9, x3); sqrMul(t, 6, x2205); sqrMul(t, 9, x1367);
-	sqrMul(t, 7, x2047); sqrMul(t, 6, x1285); sqrMul(t, 2, x1365); sqrMul(t, 12, x1285);
-	sqrMul(t, 7, x5); sqrMul(t, 2, x1367); sqrMul(t, 15, x1285); Fp::sqr(t, t); t *= x1367;
-	sqrMul(t, 10, x1285); sqrMul(t, 9, x1365); sqrMul(t, 11, x2047); sqrMul(t, 11, x2005);
-	sqrMul(t, 11, x1365); Fp::sqr(t, t); t *= x2045; sqrMul(t, 11, x2047); sqrMul(t, 11, x2005);
-	sqrMul(t, 8, x2047); sqrMul(t, 12, x2047); sqrMul(t, 11, x2047); sqrMul(t, 11, x2047);
-	sqrMul(t, 12, x1365);
-	Fp::sqr(x, t);
+	Fp t0, t1, t2, t3, t4, t5;
+	Fp::sqrLoop(t0, a, 2); Fp::sqr(t1, t0); t1 *= a; t0 *= t1; Fp::sqrLoop(t2, t0, 2); t2 *= t1;
+	t1 *= t2; Fp::sqrLoop(t1, t1, 2); t2 *= t1; sqrMul(t1, 16, t2);
+	sqrMul(t1, 10, t2); sqrMul(t1, 10, t2); sqrMul(t1, 5, t0); sqrMul(t1, 10, t2);
+	Fp::sqr(t1, t1); Fp::sqr(t0, t1); t0 *= a; Fp::sqr(t2, t0); t2 *= a; Fp::sqrLoop(t3, t2, 10);
+	Fp::sqrLoop(t4, t3, 2); t3 *= t4; t4 *= t3; Fp::sqr(t4, t4);
+	t3 *= t4; t4 *= t3; t2 *= t4; t3 *= t2;
+	t2 *= t3; sqrMul(t2, 47, t3); Fp::sqrLoop(t3, t2, 2); t3 *= t2; Fp::sqrLoop(t4, t3, 3);
+	Fp::sqr(t5, t4); t5 *= t3; Fp::sqr(t3, t5); t4 *= t3; t5 *= t3;
+	sqrMul(t4, 8, t2); sqrMul(t4, 40, t5); sqrMul(t4, 8, t5); Fp::sqrLoop(t2, t4, 10);
+	Fp::sqrLoop(t3, t2, 2); t2 *= t3; t3 *= t2; Fp::sqr(t3, t3);
+	t2 *= t3; t3 *= t2; t4 *= t3; t2 *= t4;
+	t4 *= t2; sqrMul(t4, 47, t2); Fp::sqrLoop(t2, t4, 2); t2 *= t4; sqrMul(t2, 2, t4);
+	Fp::sqrLoop(t3, t2, 2); t3 *= t2; sqrMul(t3, 9, t4); sqrMul(t3, 32, t4); sqrMul(t3, 15, t0);
+	Fp::sqrLoop(t0, t3, 2); t0 *= t3; sqrMul(t0, 2, t3); Fp::sqrLoop(t2, t0, 2); t2 *= t0;
+	sqrMul(t2, 9, t3); sqrMul(t2, 32, t3); Fp::sqrLoop(x, t2, 15); x *= t1;
 }
 
 /*
