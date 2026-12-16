@@ -992,13 +992,15 @@ def emit_sqrRow(unit, x, i):
   return add(LL, shl(HH, unit))
 
 
-# returns x^2 R^-1 mod p in [0, 2p) (i{N unit}) for x = [x[0], ..., x[N-1]] < p.
+# returns x^2 R^-1 mod p in [0, 2p) (i{N unit}) for x = [x[0], ..., x[N-1]].
 # The loop of emit_mont with the rows of emit_sqrRow (N(N+1)/2 muls instead of
 # N^2), the same as gen_montSqrWoAdx of fp_generator.hpp. Only the N+1 unit
 # accumulator t is live, unlike sqrPre_raw + emit_montRed.
-# Requires p < R/4. With B = 2^unit:
-#   row < B 2p <= B R/2 and t < 3p + R/B < R before each row, so t + row < B R,
-#   the last t = (x^2 + Q p)/R < p/4 + p.
+# Requires (x < p and p < R/4) or (x < 2p and p < R/5). With B = 2^unit:
+#   x < p:  row < B 2p < B R/2 and t < 3p + R/B < R before each row, so
+#           t + row < B R, the last t = (x^2 + Q p)/R < p/4 + p,
+#   x < 2p: row < B 4p < B 4R/5 and t < 5p + R/B < 2R before each row, so
+#           t + row < B R, the last t < 4p/5 + p.
 def emit_montSqr(unit, x, pp, rp, mulPv):
   N = len(x)
   bu = N * unit + unit
@@ -1380,7 +1382,7 @@ def gen_generic_fp(unit, N, addF, montF, mulPv):
 
 
 # name(z, x, n, p): z = x^(2^n) (n >= 1 is not checked) by n Montgomery
-# squarings for an N-unit p that is not full bit and p < R/4 (rp = p[-1]).
+# squarings (emit_montSqr) for an N-unit p with p < R/5 (rp = p[-1]).
 # x, z in [0, p). The value stays in [0, 2p) in the loop without the
 # conditional subtraction of each squaring and is reduced once at the end.
 # n is i{unit} (size_t), so this is only for unit = 64.
@@ -1402,7 +1404,8 @@ def gen_fp_sqrLoop(name, unit, N, mulPv):
     exitL = Label()
     br(lpL)
     L(lpL)
-    emit_mont(unit, N, buf, buf, buf, pp, rp, mulPv, False, reduce=False)
+    x = [load(getelementptr(buf, i)) for i in range(N)]
+    storeN(emit_montSqr(unit, x, pp, rp, mulPv), buf)
     i = sub(load(pi), 1)
     store(i, pi)
     br(icmp('ne', i, 0), lpL, exitL)
