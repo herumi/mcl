@@ -268,10 +268,7 @@ def emit_montAddShr(t, pq, unit):
 # emit pz[N] = px[N] * py[N] R^-1 mod p (fused Montgomery multiplication)
 # into the current function. rp = -p^-1 mod 2^unit is an i{unit} value or a
 # Python int. mulPv(px, y) returns i{N*unit+unit} = px[0..N] * y.
-# reduce = False (only for not isFullBit and p < R/4) omits the last
-# conditional subtraction: z < 2p for x, y < 2p.
-def emit_mont(unit, N, pz, px, py, pp, rp, mulPv, isFullBit, reduce=True):
-  assert reduce or not isFullBit
+def emit_mont(unit, N, pz, px, py, pp, rp, mulPv, isFullBit):
   bit = N * unit
   bu = bit + unit
   bu2 = bit + unit * 2
@@ -314,9 +311,6 @@ def emit_mont(unit, N, pz, px, py, pp, rp, mulPv, isFullBit, reduce=True):
       pq = call(mulPv, pp, q)
       t = emit_montAddShr(t, pq, unit)
     t = trunc(t, bit)
-    if not reduce:
-      storeN(t, pz)
-      return
     z = emit_condSubP(unit, t, loadN(pp, N))
     storeN(z, pz)
 
