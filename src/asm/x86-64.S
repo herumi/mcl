@@ -8318,6 +8318,236 @@ mcl_fp_sqrNF4L:                         # @mcl_fp_sqrNF4L
 .Lfunc_end70:
 	.size	mcl_fp_sqrNF4L, .Lfunc_end70-mcl_fp_sqrNF4L
                                         # -- End function
+	.globl	mcl_fp_sqrNC4L                  # -- Begin function mcl_fp_sqrNC4L
+	.p2align	4
+	.type	mcl_fp_sqrNC4L,@function
+mcl_fp_sqrNC4L:                         # @mcl_fp_sqrNC4L
+# %bb.0:
+	pushq	%rbp
+	pushq	%r15
+	pushq	%r14
+	pushq	%r13
+	pushq	%r12
+	pushq	%rbx
+	subq	$24, %rsp
+	movq	%rdx, %rcx
+	movq	%rdi, 16(%rsp)                  # 8-byte Spill
+	movq	16(%rsi), %r10
+	movq	24(%rsi), %r9
+	movq	%r9, -56(%rsp)                  # 8-byte Spill
+	shldq	$1, %r10, %r9
+	movq	(%rsi), %rdi
+	movq	8(%rsi), %r8
+	movq	%r9, %rax
+	mulq	%r8
+	movq	%rax, -104(%rsp)                # 8-byte Spill
+	movq	%rdx, -96(%rsp)                 # 8-byte Spill
+	leaq	(%r10,%r10), %rax
+	movq	%r10, 8(%rsp)                   # 8-byte Spill
+	mulq	%r8
+	movq	%rdx, (%rsp)                    # 8-byte Spill
+	movq	%rax, -8(%rsp)                  # 8-byte Spill
+	movq	%r9, %rax
+	mulq	%rdi
+	movq	%rax, -120(%rsp)                # 8-byte Spill
+	movq	%rdx, -112(%rsp)                # 8-byte Spill
+	movq	%r10, %rax
+	shldq	$1, %r8, %rax
+	mulq	%rdi
+	movq	%rax, -32(%rsp)                 # 8-byte Spill
+	movq	%rdx, %rbp
+	leaq	(%r8,%r8), %rax
+	mulq	%rdi
+	movq	%rdx, %r13
+	movq	%rax, -40(%rsp)                 # 8-byte Spill
+	movq	%r8, %rax
+	mulq	%r8
+	movq	%rdx, -24(%rsp)                 # 8-byte Spill
+	movq	%rax, -16(%rsp)                 # 8-byte Spill
+	movq	%rdi, %rax
+	mulq	%rdi
+	movq	%rax, %r14
+	movq	%rdx, %r11
+	movq	-8(%rcx), %rax
+	movq	%rax, %r9
+	movq	%rax, %rbx
+	movq	%rax, -128(%rsp)                # 8-byte Spill
+	imulq	%r14, %r9
+	movq	24(%rcx), %rax
+	movq	%rax, -64(%rsp)                 # 8-byte Spill
+	mulq	%r9
+	movq	%rax, -48(%rsp)                 # 8-byte Spill
+	movq	%rdx, %rdi
+	movq	16(%rcx), %rax
+	movq	%rax, -80(%rsp)                 # 8-byte Spill
+	mulq	%r9
+	movq	%rax, %r15
+	movq	%rdx, %r10
+	movq	(%rcx), %rsi
+	movq	8(%rcx), %rax
+	movq	%rax, -72(%rsp)                 # 8-byte Spill
+	mulq	%r9
+	movq	%rdx, %r8
+	movq	%rax, %rcx
+	movq	%rsi, %rax
+	movq	%rsi, -88(%rsp)                 # 8-byte Spill
+	mulq	%r9
+	movq	%rdx, %r9
+	addq	-40(%rsp), %r11                 # 8-byte Folded Reload
+	adcq	-32(%rsp), %r13                 # 8-byte Folded Reload
+	adcq	-120(%rsp), %rbp                # 8-byte Folded Reload
+	movq	-112(%rsp), %rax                # 8-byte Reload
+	adcq	$0, %rax
+	addq	%rcx, %r9
+	adcq	%r15, %r8
+	adcq	-48(%rsp), %r10                 # 8-byte Folded Reload
+	adcq	$0, %rdi
+	addq	$-1, %r14
+	adcq	%r11, %r9
+	adcq	%r13, %r8
+	adcq	%rbp, %r10
+	adcq	%rax, %rdi
+	movq	%rbx, %rcx
+	imulq	%r9, %rcx
+	movq	%rcx, %rax
+	movq	-64(%rsp), %r14                 # 8-byte Reload
+	mulq	%r14
+	movq	%rdx, %r12
+	movq	%rax, -112(%rsp)                # 8-byte Spill
+	movq	%rcx, %rax
+	movq	-80(%rsp), %rbp                 # 8-byte Reload
+	mulq	%rbp
+	movq	%rdx, %r11
+	movq	%rax, -120(%rsp)                # 8-byte Spill
+	movq	%rcx, %rax
+	movq	-72(%rsp), %rbx                 # 8-byte Reload
+	mulq	%rbx
+	movq	%rdx, %r13
+	movq	%rax, %r15
+	movq	%rcx, %rax
+	mulq	%rsi
+	movq	%rdx, %rsi
+	movq	-24(%rsp), %rdx                 # 8-byte Reload
+	addq	-8(%rsp), %rdx                  # 8-byte Folded Reload
+	movq	(%rsp), %rcx                    # 8-byte Reload
+	adcq	-104(%rsp), %rcx                # 8-byte Folded Reload
+	movq	-96(%rsp), %rax                 # 8-byte Reload
+	adcq	$0, %rax
+	addq	-16(%rsp), %r8                  # 8-byte Folded Reload
+	adcq	%r10, %rdx
+	adcq	%rdi, %rcx
+	adcq	$0, %rax
+	addq	%r15, %rsi
+	adcq	-120(%rsp), %r13                # 8-byte Folded Reload
+	adcq	-112(%rsp), %r11                # 8-byte Folded Reload
+	adcq	$0, %r12
+	addq	$-1, %r9
+	adcq	%r8, %rsi
+	adcq	%rdx, %r13
+	adcq	%rcx, %r11
+	adcq	%rax, %r12
+	movq	-128(%rsp), %r10                # 8-byte Reload
+	imulq	%rsi, %r10
+	movq	%r10, %rax
+	mulq	%r14
+	movq	%rdx, %r15
+	movq	%rax, -96(%rsp)                 # 8-byte Spill
+	movq	%r10, %rax
+	mulq	%rbp
+	movq	%rdx, %r14
+	movq	%rax, -104(%rsp)                # 8-byte Spill
+	movq	%r10, %rax
+	mulq	%rbx
+	movq	%rdx, %rbx
+	movq	%rax, %r9
+	movq	%r10, %rax
+	movq	-88(%rsp), %rdi                 # 8-byte Reload
+	mulq	%rdi
+	movq	%rdx, %rbp
+	movq	-56(%rsp), %rax                 # 8-byte Reload
+	addq	%rax, %rax
+	movq	8(%rsp), %rcx                   # 8-byte Reload
+	mulq	%rcx
+	movq	%rdx, %r10
+	movq	%rax, %r8
+	movq	%rcx, %rax
+	mulq	%rcx
+	addq	%r8, %rdx
+	adcq	$0, %r10
+	addq	%r11, %rax
+	adcq	%r12, %rdx
+	adcq	$0, %r10
+	addq	%r9, %rbp
+	adcq	-104(%rsp), %rbx                # 8-byte Folded Reload
+	adcq	-96(%rsp), %r14                 # 8-byte Folded Reload
+	adcq	$0, %r15
+	addq	$-1, %rsi
+	adcq	%r13, %rbp
+	adcq	%rax, %rbx
+	adcq	%rdx, %r14
+	adcq	%r10, %r15
+	movq	-128(%rsp), %rcx                # 8-byte Reload
+	imulq	%rbp, %rcx
+	movq	%rcx, %rax
+	mulq	%rdi
+	movq	%rdx, -128(%rsp)                # 8-byte Spill
+	movq	%rcx, %rax
+	movq	%rcx, %rdi
+	movq	-64(%rsp), %r13                 # 8-byte Reload
+	mulq	%r13
+	movq	%rdx, %rcx
+	movq	%rax, %r11
+	movq	%rdi, %rax
+	movq	-80(%rsp), %r10                 # 8-byte Reload
+	mulq	%r10
+	movq	%rdx, %rsi
+	movq	%rax, %r12
+	movq	%rdi, %rax
+	movq	-72(%rsp), %rdi                 # 8-byte Reload
+	mulq	%rdi
+	movq	%rdx, %r9
+	movq	%rax, %r8
+	movq	-56(%rsp), %rax                 # 8-byte Reload
+	mulq	%rax
+	addq	%r15, %rax
+	adcq	$0, %rdx
+	addq	-128(%rsp), %r8                 # 8-byte Folded Reload
+	adcq	%r12, %r9
+	adcq	%r11, %rsi
+	adcq	$0, %rcx
+	addq	$-1, %rbp
+	adcq	%rbx, %r8
+	adcq	%r14, %r9
+	adcq	%rax, %rsi
+	adcq	%rdx, %rcx
+	movq	%r8, %rax
+	subq	-88(%rsp), %rax                 # 8-byte Folded Reload
+	movq	%r9, %rdx
+	sbbq	%rdi, %rdx
+	movq	%rsi, %rdi
+	sbbq	%r10, %rdi
+	movq	%rcx, %r10
+	sbbq	%r13, %r10
+	cmovbq	%r9, %rdx
+	movq	16(%rsp), %r9                   # 8-byte Reload
+	movq	%rdx, 8(%r9)
+	cmovbq	%r8, %rax
+	movq	%rax, (%r9)
+	cmovbq	%rcx, %r10
+	movq	%r10, 24(%r9)
+	cmovbq	%rsi, %rdi
+	movq	%rdi, 16(%r9)
+	addq	$24, %rsp
+	popq	%rbx
+	popq	%r12
+	popq	%r13
+	popq	%r14
+	popq	%r15
+	popq	%rbp
+	retq
+.Lfunc_end71:
+	.size	mcl_fp_sqrNC4L, .Lfunc_end71-mcl_fp_sqrNC4L
+                                        # -- End function
 	.globl	mcl_fp_sqrLoopNF4L              # -- Begin function mcl_fp_sqrLoopNF4L
 	.p2align	4
 	.type	mcl_fp_sqrLoopNF4L,@function
@@ -8329,245 +8559,216 @@ mcl_fp_sqrLoopNF4L:                     # @mcl_fp_sqrLoopNF4L
 	pushq	%r13
 	pushq	%r12
 	pushq	%rbx
-	subq	$16, %rsp
-	movq	%rdi, -40(%rsp)                 # 8-byte Spill
+	movq	%rdi, -16(%rsp)                 # 8-byte Spill
 	movq	24(%rcx), %rax
-	movq	%rax, -64(%rsp)                 # 8-byte Spill
+	movq	%rax, -56(%rsp)                 # 8-byte Spill
 	movq	16(%rcx), %rax
-	movq	%rax, -96(%rsp)                 # 8-byte Spill
+	movq	%rax, -64(%rsp)                 # 8-byte Spill
 	movq	8(%rcx), %rax
-	movq	%rax, -104(%rsp)                # 8-byte Spill
-	movq	-8(%rcx), %rax
-	movq	%rax, -112(%rsp)                # 8-byte Spill
-	movq	%rcx, -48(%rsp)                 # 8-byte Spill
-	movq	(%rcx), %rax
-	movq	%rax, -120(%rsp)                # 8-byte Spill
-	movq	24(%rsi), %r10
-	movq	16(%rsi), %r14
-	movq	(%rsi), %rdi
-	movq	8(%rsi), %rbx
-	.p2align	4
-.LBB71_1:                               # %L40
-                                        # =>This Inner Loop Header: Depth=1
-	movq	%rdx, 8(%rsp)                   # 8-byte Spill
-	movq	%rdi, %rax
-	mulq	%r10
-	movq	%rdx, %r12
-	movq	%rdx, -8(%rsp)                  # 8-byte Spill
-	movq	%rax, %rcx
-	movq	%rax, (%rsp)                    # 8-byte Spill
-	movq	%rdi, %rax
-	mulq	%r14
-	movq	%rdx, %r11
-	movq	%rdx, -56(%rsp)                 # 8-byte Spill
-	movq	%rax, %r8
-	movq	%rax, -16(%rsp)                 # 8-byte Spill
-	movq	%rdi, %rax
-	mulq	%rbx
-	movq	%rdx, %r13
-	movq	%rdx, -88(%rsp)                 # 8-byte Spill
-	movq	%rax, %r15
-	movq	%rax, -128(%rsp)                # 8-byte Spill
-	movq	%rdi, %rax
-	mulq	%rdi
-	movq	%rax, %r9
-	movq	%rdx, %rsi
-	addq	%r15, %rsi
-	movq	%r13, %r15
-	adcq	%r8, %r15
-	adcq	%rcx, %r11
-	adcq	$0, %r12
-	movq	-112(%rsp), %rdi                # 8-byte Reload
-	imulq	%rax, %rdi
-	movq	-64(%rsp), %rax                 # 8-byte Reload
-	mulq	%rdi
-	movq	%rdx, %rbp
 	movq	%rax, -72(%rsp)                 # 8-byte Spill
-	movq	-96(%rsp), %rax                 # 8-byte Reload
-	mulq	%rdi
-	movq	%rdx, %r8
-	movq	%rax, -80(%rsp)                 # 8-byte Spill
-	movq	%rdi, %rax
-	mulq	-104(%rsp)                      # 8-byte Folded Reload
-	movq	%rdx, %rcx
-	movq	%rax, %r13
-	movq	%rdi, %rax
-	mulq	-120(%rsp)                      # 8-byte Folded Reload
-	movq	%rdx, %rdi
-	addq	%r13, %rdi
-	adcq	-80(%rsp), %rcx                 # 8-byte Folded Reload
-	adcq	-72(%rsp), %r8                  # 8-byte Folded Reload
-	adcq	$0, %rbp
-	addq	$-1, %r9
-	adcq	%rsi, %rdi
-	adcq	%r15, %rcx
-	adcq	%r11, %r8
-	adcq	%r12, %rbp
-	movq	%r10, %rax
-	mulq	%rbx
-	movq	%rdx, %rsi
-	movq	%rdx, -72(%rsp)                 # 8-byte Spill
-	movq	%rax, %r9
-	movq	%rax, -80(%rsp)                 # 8-byte Spill
-	movq	%r14, %rax
-	mulq	%rbx
-	movq	%rdx, %r15
-	movq	%rdx, -24(%rsp)                 # 8-byte Spill
-	movq	%rax, %r12
+	movq	-8(%rcx), %rax
 	movq	%rax, -32(%rsp)                 # 8-byte Spill
-	movq	%rbx, %rax
-	mulq	%rbx
-	movq	%rdx, %rbx
-	movq	%rax, %r11
-	addq	-88(%rsp), %r11                 # 8-byte Folded Reload
-	adcq	%r12, %rbx
-	movq	%r15, %r12
-	adcq	%r9, %r12
-	movq	%rsi, %r9
-	adcq	$0, %r9
-	addq	-128(%rsp), %rdi                # 8-byte Folded Reload
-	adcq	%rcx, %r11
-	adcq	%r8, %rbx
+	movq	%rcx, -24(%rsp)                 # 8-byte Spill
+	movq	(%rcx), %rax
+	movq	%rax, -80(%rsp)                 # 8-byte Spill
+	movq	24(%rsi), %r11
+	movq	16(%rsi), %rbx
+	movq	(%rsi), %rcx
+	movq	8(%rsi), %r14
+	.p2align	4
+.LBB72_1:                               # %L40
+                                        # =>This Inner Loop Header: Depth=1
+	movq	%rdx, -8(%rsp)                  # 8-byte Spill
+	movq	%rcx, %rax
+	mulq	%rcx
+	movq	%rax, %rsi
+	movq	%rdx, -96(%rsp)                 # 8-byte Spill
+	movq	-32(%rsp), %r8                  # 8-byte Reload
+	imulq	%rax, %r8
+	movq	-56(%rsp), %rax                 # 8-byte Reload
+	mulq	%r8
+	movq	%rdx, %r15
+	movq	%rax, -88(%rsp)                 # 8-byte Spill
+	movq	-64(%rsp), %rax                 # 8-byte Reload
+	mulq	%r8
+	movq	%rdx, %r13
+	movq	%rax, -104(%rsp)                # 8-byte Spill
+	movq	%r8, %rax
+	mulq	-72(%rsp)                       # 8-byte Folded Reload
+	movq	%rdx, %rdi
+	movq	%rax, -40(%rsp)                 # 8-byte Spill
+	movq	-80(%rsp), %rax                 # 8-byte Reload
+	mulq	%r8
+	movq	%rdx, %r12
+	movq	%rbx, %rdx
+	shldq	$1, %r14, %rdx
+	movq	%rcx, %rax
+	mulq	%rdx
+	movq	%rax, %r9
+	movq	%rdx, -48(%rsp)                 # 8-byte Spill
+	leaq	(%r14,%r14), %rdx
+	movq	%rcx, %rax
+	mulq	%rdx
+	movq	%rax, %rbp
+	movq	%rdx, %r8
+	movq	%r11, %r10
+	shldq	$1, %rbx, %r10
+	movq	%rcx, %rax
+	mulq	%r10
+	addq	-96(%rsp), %rbp                 # 8-byte Folded Reload
+	adcq	%r9, %r8
+	adcq	-48(%rsp), %rax                 # 8-byte Folded Reload
+	adcq	$0, %rdx
+	addq	-40(%rsp), %r12                 # 8-byte Folded Reload
+	adcq	-104(%rsp), %rdi                # 8-byte Folded Reload
+	adcq	-88(%rsp), %r13                 # 8-byte Folded Reload
+	adcq	$0, %r15
+	addq	$-1, %rsi
 	adcq	%rbp, %r12
-	adcq	$0, %r9
-	movq	-112(%rsp), %rcx                # 8-byte Reload
-	imulq	%rdi, %rcx
+	adcq	%r8, %rdi
+	adcq	%rax, %r13
+	adcq	%rdx, %r15
+	movq	-32(%rsp), %rcx                 # 8-byte Reload
+	imulq	%r12, %rcx
+	movq	%rcx, %rax
+	mulq	-56(%rsp)                       # 8-byte Folded Reload
+	movq	%rdx, -96(%rsp)                 # 8-byte Spill
+	movq	%rax, -104(%rsp)                # 8-byte Spill
 	movq	%rcx, %rax
 	mulq	-64(%rsp)                       # 8-byte Folded Reload
-	movq	%rdx, %r13
-	movq	%rax, -128(%rsp)                # 8-byte Spill
+	movq	%rdx, %r9
+	movq	%rax, -40(%rsp)                 # 8-byte Spill
 	movq	%rcx, %rax
-	mulq	-96(%rsp)                       # 8-byte Folded Reload
-	movq	%rdx, %rbp
-	movq	%rax, %r8
+	mulq	-72(%rsp)                       # 8-byte Folded Reload
+	movq	%rdx, -88(%rsp)                 # 8-byte Spill
+	movq	%rax, -48(%rsp)                 # 8-byte Spill
 	movq	%rcx, %rax
-	mulq	-104(%rsp)                      # 8-byte Folded Reload
-	movq	%rdx, %rsi
-	movq	%rax, %r15
-	movq	%rcx, %rax
-	mulq	-120(%rsp)                      # 8-byte Folded Reload
+	mulq	-80(%rsp)                       # 8-byte Folded Reload
 	movq	%rdx, %rcx
-	addq	%r15, %rcx
-	adcq	%r8, %rsi
-	adcq	-128(%rsp), %rbp                # 8-byte Folded Reload
-	adcq	$0, %r13
-	addq	$-1, %rdi
-	adcq	%r11, %rcx
-	adcq	%rbx, %rsi
-	adcq	%r12, %rbp
-	adcq	%r9, %r13
+	movq	%r10, %rax
+	mulq	%r14
+	movq	%rax, %rbp
+	movq	%rdx, %r10
+	leaq	(%rbx,%rbx), %rdx
 	movq	%r14, %rax
-	mulq	%r10
-	movq	%rdx, %r12
-	movq	%rdx, -128(%rsp)                # 8-byte Spill
-	movq	%rax, %rdi
-	movq	%rax, -88(%rsp)                 # 8-byte Spill
+	mulq	%rdx
+	movq	%rdx, %r8
+	movq	%rax, %rsi
 	movq	%r14, %rax
 	mulq	%r14
-	movq	%rax, %r14
-	movq	%rdx, %r8
-	movq	-56(%rsp), %rax                 # 8-byte Reload
-	addq	-32(%rsp), %rax                 # 8-byte Folded Reload
-	adcq	-24(%rsp), %r14                 # 8-byte Folded Reload
-	adcq	%rdi, %r8
-	adcq	$0, %r12
-	addq	-16(%rsp), %rcx                 # 8-byte Folded Reload
-	adcq	%rsi, %rax
-	movq	%rax, -56(%rsp)                 # 8-byte Spill
-	adcq	%rbp, %r14
-	adcq	%r13, %r8
-	adcq	$0, %r12
-	movq	-112(%rsp), %r9                 # 8-byte Reload
-	imulq	%rcx, %r9
-	movq	%r9, %rax
-	movq	-64(%rsp), %rbx                 # 8-byte Reload
-	mulq	%rbx
-	movq	%rdx, %rsi
-	movq	%rax, %r15
-	movq	%r9, %rax
-	mulq	-96(%rsp)                       # 8-byte Folded Reload
-	movq	%rdx, %r11
-	movq	%rax, %rbp
-	movq	%r9, %rax
-	mulq	-104(%rsp)                      # 8-byte Folded Reload
-	movq	%rdx, %r13
-	movq	%rax, %rdi
-	movq	%r9, %rax
-	mulq	-120(%rsp)                      # 8-byte Folded Reload
-	movq	%rdx, %r9
-	addq	%rdi, %r9
-	adcq	%rbp, %r13
-	adcq	%r15, %r11
-	adcq	$0, %rsi
-	addq	$-1, %rcx
-	adcq	-56(%rsp), %r9                  # 8-byte Folded Reload
-	adcq	%r14, %r13
-	adcq	%r8, %r11
-	adcq	%r12, %rsi
-	movq	%r10, %rax
-	mulq	%r10
-	movq	%rax, %r8
-	movq	%rdx, %rcx
-	movq	-8(%rsp), %r12                  # 8-byte Reload
-	addq	-80(%rsp), %r12                 # 8-byte Folded Reload
-	movq	-72(%rsp), %rbp                 # 8-byte Reload
-	adcq	-88(%rsp), %rbp                 # 8-byte Folded Reload
-	adcq	-128(%rsp), %r8                 # 8-byte Folded Reload
-	adcq	$0, %rcx
-	addq	(%rsp), %r9                     # 8-byte Folded Reload
-	adcq	%r13, %r12
-	adcq	%r11, %rbp
-	adcq	%rsi, %r8
-	adcq	$0, %rcx
-	movq	-112(%rsp), %rsi                # 8-byte Reload
-	imulq	%r9, %rsi
-	movq	%rsi, %rax
-	mulq	%rbx
-	movq	%rax, %r11
-	movq	%rdx, %r10
-	movq	%rsi, %rax
-	mulq	-96(%rsp)                       # 8-byte Folded Reload
-	movq	%rax, %r15
-	movq	%rdx, %r14
-	movq	%rsi, %rax
-	mulq	-104(%rsp)                      # 8-byte Folded Reload
-	movq	%rax, %r13
-	movq	%rdx, %rbx
-	movq	%rsi, %rax
-	mulq	-120(%rsp)                      # 8-byte Folded Reload
-	movq	%rdx, %rdi
-	movq	8(%rsp), %rdx                   # 8-byte Reload
-	addq	%r13, %rdi
-	adcq	%r15, %rbx
-	adcq	%r11, %r14
+	addq	%rsi, %rdx
+	adcq	%rbp, %r8
 	adcq	$0, %r10
-	addq	$-1, %r9
-	adcq	%r12, %rdi
-	adcq	%rbp, %rbx
-	adcq	%r8, %r14
-	adcq	%rcx, %r10
+	addq	%rdi, %rax
+	adcq	%r13, %rdx
+	adcq	%r15, %r8
+	adcq	$0, %r10
+	addq	-48(%rsp), %rcx                 # 8-byte Folded Reload
+	movq	-88(%rsp), %rsi                 # 8-byte Reload
+	adcq	-40(%rsp), %rsi                 # 8-byte Folded Reload
+	adcq	-104(%rsp), %r9                 # 8-byte Folded Reload
+	movq	-96(%rsp), %rdi                 # 8-byte Reload
+	adcq	$0, %rdi
+	addq	$-1, %r12
+	adcq	%rax, %rcx
+	adcq	%rdx, %rsi
+	movq	%rsi, -88(%rsp)                 # 8-byte Spill
+	adcq	%r8, %r9
+	adcq	%r10, %rdi
+	movq	%rdi, -96(%rsp)                 # 8-byte Spill
+	movq	-32(%rsp), %rbp                 # 8-byte Reload
+	movq	%rbp, %rsi
+	imulq	%rcx, %rsi
+	movq	%rsi, %rax
+	mulq	-56(%rsp)                       # 8-byte Folded Reload
+	movq	%rdx, %r14
+	movq	%rax, -104(%rsp)                # 8-byte Spill
+	movq	%rsi, %rax
+	mulq	-64(%rsp)                       # 8-byte Folded Reload
+	movq	%rdx, %rdi
+	movq	%rax, %r10
+	movq	%rsi, %rax
+	mulq	-72(%rsp)                       # 8-byte Folded Reload
+	movq	%rdx, %r15
+	movq	%rax, %r8
+	movq	%rsi, %rax
+	mulq	-80(%rsp)                       # 8-byte Folded Reload
+	movq	%rdx, %r12
+	leaq	(%r11,%r11), %rdx
+	movq	%rbx, %rax
+	mulq	%rdx
+	movq	%rdx, %r13
+	movq	%rax, %rsi
+	movq	%rbx, %rax
+	mulq	%rbx
+	addq	%rsi, %rdx
+	adcq	$0, %r13
+	addq	%r9, %rax
+	adcq	-96(%rsp), %rdx                 # 8-byte Folded Reload
+	adcq	$0, %r13
+	addq	%r8, %r12
+	adcq	%r10, %r15
+	adcq	-104(%rsp), %rdi                # 8-byte Folded Reload
+	adcq	$0, %r14
+	addq	$-1, %rcx
+	adcq	-88(%rsp), %r12                 # 8-byte Folded Reload
+	adcq	%rax, %r15
+	adcq	%rdx, %rdi
+	adcq	%r13, %r14
+	movq	%r11, %rax
+	mulq	%r11
+	movq	%rdx, %rsi
+	movq	%rax, %r8
+	addq	%r14, %r8
+	adcq	$0, %rsi
+	movq	%rbp, %rcx
+	imulq	%r12, %rcx
+	movq	%rcx, %rax
+	mulq	-56(%rsp)                       # 8-byte Folded Reload
+	movq	%rax, %r9
+	movq	%rdx, %r11
+	movq	%rcx, %rax
+	mulq	-64(%rsp)                       # 8-byte Folded Reload
+	movq	%rax, %r10
+	movq	%rdx, %rbx
+	movq	%rcx, %rax
+	mulq	-72(%rsp)                       # 8-byte Folded Reload
+	movq	%rax, %r13
+	movq	%rdx, %r14
+	movq	%rcx, %rax
+	mulq	-80(%rsp)                       # 8-byte Folded Reload
+	movq	%rdx, %rcx
+	movq	-8(%rsp), %rdx                  # 8-byte Reload
+	addq	%r13, %rcx
+	adcq	%r10, %r14
+	adcq	%r9, %rbx
+	adcq	$0, %r11
+	addq	$-1, %r12
+	adcq	%r15, %rcx
+	adcq	%rdi, %r14
+	adcq	%r8, %rbx
+	adcq	%rsi, %r11
 	decq	%rdx
-	jne	.LBB71_1
+	jne	.LBB72_1
 # %bb.2:                                # %L41
-	movq	%rdi, %rax
-	movq	-48(%rsp), %r8                  # 8-byte Reload
+	movq	%rcx, %rax
+	movq	-24(%rsp), %r8                  # 8-byte Reload
 	subq	(%r8), %rax
-	movq	%rbx, %rcx
-	sbbq	8(%r8), %rcx
 	movq	%r14, %rdx
-	sbbq	16(%r8), %rdx
-	movq	%r10, %rsi
-	sbbq	24(%r8), %rsi
-	cmovbq	%r14, %rdx
-	movq	-40(%rsp), %r8                  # 8-byte Reload
-	movq	%rdx, 16(%r8)
-	cmovbq	%r10, %rsi
-	movq	%rsi, 24(%r8)
-	cmovbq	%rdi, %rax
+	sbbq	8(%r8), %rdx
+	movq	%rbx, %rsi
+	sbbq	16(%r8), %rsi
+	movq	%r11, %rdi
+	sbbq	24(%r8), %rdi
+	cmovbq	%rbx, %rsi
+	movq	-16(%rsp), %r8                  # 8-byte Reload
+	movq	%rsi, 16(%r8)
+	cmovbq	%r11, %rdi
+	movq	%rdi, 24(%r8)
+	cmovbq	%rcx, %rax
 	movq	%rax, (%r8)
-	cmovbq	%rbx, %rcx
-	movq	%rcx, 8(%r8)
-	addq	$16, %rsp
+	cmovbq	%r14, %rdx
+	movq	%rdx, 8(%r8)
 	popq	%rbx
 	popq	%r12
 	popq	%r13
@@ -8575,8 +8776,8 @@ mcl_fp_sqrLoopNF4L:                     # @mcl_fp_sqrLoopNF4L
 	popq	%r15
 	popq	%rbp
 	retq
-.Lfunc_end71:
-	.size	mcl_fp_sqrLoopNF4L, .Lfunc_end71-mcl_fp_sqrLoopNF4L
+.Lfunc_end72:
+	.size	mcl_fp_sqrLoopNF4L, .Lfunc_end72-mcl_fp_sqrLoopNF4L
                                         # -- End function
 	.p2align	4                               # -- Begin function mcl_fp2_mulPre4L
 	.type	.Lmcl_fp2_mulPre4L,@function
@@ -8713,8 +8914,8 @@ mcl_fp_sqrLoopNF4L:                     # @mcl_fp_sqrLoopNF4L
 	popq	%r15
 	popq	%rbp
 	retq
-.Lfunc_end72:
-	.size	.Lmcl_fp2_mulPre4L, .Lfunc_end72-.Lmcl_fp2_mulPre4L
+.Lfunc_end73:
+	.size	.Lmcl_fp2_mulPre4L, .Lfunc_end73-.Lmcl_fp2_mulPre4L
                                         # -- End function
 	.globl	mcl_fp2_add4L                   # -- Begin function mcl_fp2_add4L
 	.p2align	4
@@ -8786,8 +8987,8 @@ mcl_fp2_add4L:                          # @mcl_fp2_add4L
 	popq	%r15
 	popq	%rbp
 	retq
-.Lfunc_end73:
-	.size	mcl_fp2_add4L, .Lfunc_end73-mcl_fp2_add4L
+.Lfunc_end74:
+	.size	mcl_fp2_add4L, .Lfunc_end74-mcl_fp2_add4L
                                         # -- End function
 	.globl	mcl_fp2_sub4L                   # -- Begin function mcl_fp2_sub4L
 	.p2align	4
@@ -8858,8 +9059,8 @@ mcl_fp2_sub4L:                          # @mcl_fp2_sub4L
 	popq	%r15
 	popq	%rbp
 	retq
-.Lfunc_end74:
-	.size	mcl_fp2_sub4L, .Lfunc_end74-mcl_fp2_sub4L
+.Lfunc_end75:
+	.size	mcl_fp2_sub4L, .Lfunc_end75-mcl_fp2_sub4L
                                         # -- End function
 	.globl	mcl_fp2_neg4L                   # -- Begin function mcl_fp2_neg4L
 	.p2align	4
@@ -8877,7 +9078,7 @@ mcl_fp2_neg4L:                          # @mcl_fp2_neg4L
 	movq	%rbx, %rcx
 	orq	%r14, %rcx
 	orq	%rax, %rcx
-	je	.LBB75_1
+	je	.LBB76_1
 # %bb.2:                                # %L42
 	movq	24(%rdx), %rcx
 	movq	16(%rdx), %r8
@@ -8887,13 +9088,13 @@ mcl_fp2_neg4L:                          # @mcl_fp2_neg4L
 	sbbq	%r11, %r10
 	sbbq	%r14, %r8
 	sbbq	%r9, %rcx
-	jmp	.LBB75_3
-.LBB75_1:
+	jmp	.LBB76_3
+.LBB76_1:
 	xorl	%eax, %eax
 	xorl	%r10d, %r10d
 	xorl	%r8d, %r8d
 	xorl	%ecx, %ecx
-.LBB75_3:                               # %L44
+.LBB76_3:                               # %L44
 	movq	%rax, (%rdi)
 	movq	%r10, 8(%rdi)
 	movq	%r8, 16(%rdi)
@@ -8907,7 +9108,7 @@ mcl_fp2_neg4L:                          # @mcl_fp2_neg4L
 	movq	%r10, %rcx
 	orq	%r11, %rcx
 	orq	%rax, %rcx
-	je	.LBB75_4
+	je	.LBB76_4
 # %bb.5:                                # %L45
 	movq	24(%rdx), %rcx
 	movq	16(%rdx), %rsi
@@ -8917,13 +9118,13 @@ mcl_fp2_neg4L:                          # @mcl_fp2_neg4L
 	sbbq	%r9, %rdx
 	sbbq	%r11, %rsi
 	sbbq	%r8, %rcx
-	jmp	.LBB75_6
-.LBB75_4:
+	jmp	.LBB76_6
+.LBB76_4:
 	xorl	%eax, %eax
 	xorl	%edx, %edx
 	xorl	%esi, %esi
 	xorl	%ecx, %ecx
-.LBB75_6:                               # %L47
+.LBB76_6:                               # %L47
 	movq	%rax, 48(%rdi)
 	movq	%rdx, 56(%rdi)
 	movq	%rsi, 64(%rdi)
@@ -8931,8 +9132,8 @@ mcl_fp2_neg4L:                          # @mcl_fp2_neg4L
 	popq	%rbx
 	popq	%r14
 	retq
-.Lfunc_end75:
-	.size	mcl_fp2_neg4L, .Lfunc_end75-mcl_fp2_neg4L
+.Lfunc_end76:
+	.size	mcl_fp2_neg4L, .Lfunc_end76-mcl_fp2_neg4L
                                         # -- End function
 	.globl	mcl_fp2_mul2_4L                 # -- Begin function mcl_fp2_mul2_4L
 	.p2align	4
@@ -8942,8 +9143,8 @@ mcl_fp2_mul2_4L:                        # @mcl_fp2_mul2_4L
 	movq	%rdx, %rcx
 	movq	%rsi, %rdx
 	jmp	mcl_fp2_add4L@PLT               # TAILCALL
-.Lfunc_end76:
-	.size	mcl_fp2_mul2_4L, .Lfunc_end76-mcl_fp2_mul2_4L
+.Lfunc_end77:
+	.size	mcl_fp2_mul2_4L, .Lfunc_end77-mcl_fp2_mul2_4L
                                         # -- End function
 	.globl	mcl_fp2_mul_u1_4L               # -- Begin function mcl_fp2_mul_u1_4L
 	.p2align	4
@@ -9097,8 +9298,8 @@ mcl_fp2_mul_u1_4L:                      # @mcl_fp2_mul_u1_4L
 	popq	%r15
 	popq	%rbp
 	retq
-.Lfunc_end77:
-	.size	mcl_fp2_mul_u1_4L, .Lfunc_end77-mcl_fp2_mul_u1_4L
+.Lfunc_end78:
+	.size	mcl_fp2_mul_u1_4L, .Lfunc_end78-mcl_fp2_mul_u1_4L
                                         # -- End function
 	.globl	mcl_fp2_sqr_u1_4L               # -- Begin function mcl_fp2_sqr_u1_4L
 	.p2align	4
@@ -9172,8 +9373,8 @@ mcl_fp2_sqr_u1_4L:                      # @mcl_fp2_sqr_u1_4L
 	popq	%r15
 	popq	%rbp
 	retq
-.Lfunc_end78:
-	.size	mcl_fp2_sqr_u1_4L, .Lfunc_end78-mcl_fp2_sqr_u1_4L
+.Lfunc_end79:
+	.size	mcl_fp2_sqr_u1_4L, .Lfunc_end79-mcl_fp2_sqr_u1_4L
                                         # -- End function
 	.globl	mcl_fp2Dbl_mulPre_u1_4L         # -- Begin function mcl_fp2Dbl_mulPre_u1_4L
 	.p2align	4
@@ -9321,8 +9522,8 @@ mcl_fp2Dbl_mulPre_u1_4L:                # @mcl_fp2Dbl_mulPre_u1_4L
 	popq	%r15
 	popq	%rbp
 	retq
-.Lfunc_end79:
-	.size	mcl_fp2Dbl_mulPre_u1_4L, .Lfunc_end79-mcl_fp2Dbl_mulPre_u1_4L
+.Lfunc_end80:
+	.size	mcl_fp2Dbl_mulPre_u1_4L, .Lfunc_end80-mcl_fp2Dbl_mulPre_u1_4L
                                         # -- End function
 	.globl	mcl_fp2Dbl_sqrPre_u1_4L         # -- Begin function mcl_fp2Dbl_sqrPre_u1_4L
 	.p2align	4
@@ -9407,8 +9608,8 @@ mcl_fp2Dbl_sqrPre_u1_4L:                # @mcl_fp2Dbl_sqrPre_u1_4L
 	popq	%r15
 	popq	%rbp
 	retq
-.Lfunc_end80:
-	.size	mcl_fp2Dbl_sqrPre_u1_4L, .Lfunc_end80-mcl_fp2Dbl_sqrPre_u1_4L
+.Lfunc_end81:
+	.size	mcl_fp2Dbl_sqrPre_u1_4L, .Lfunc_end81-mcl_fp2Dbl_sqrPre_u1_4L
                                         # -- End function
 	.globl	mcl_fp2_mul_u5_4L               # -- Begin function mcl_fp2_mul_u5_4L
 	.p2align	4
@@ -9635,8 +9836,8 @@ mcl_fp2_mul_u5_4L:                      # @mcl_fp2_mul_u5_4L
 	popq	%r15
 	popq	%rbp
 	retq
-.Lfunc_end81:
-	.size	mcl_fp2_mul_u5_4L, .Lfunc_end81-mcl_fp2_mul_u5_4L
+.Lfunc_end82:
+	.size	mcl_fp2_mul_u5_4L, .Lfunc_end82-mcl_fp2_mul_u5_4L
                                         # -- End function
 	.globl	mcl_fp2_sqr_u5_4L               # -- Begin function mcl_fp2_sqr_u5_4L
 	.p2align	4
@@ -9834,8 +10035,8 @@ mcl_fp2_sqr_u5_4L:                      # @mcl_fp2_sqr_u5_4L
 	popq	%r15
 	popq	%rbp
 	retq
-.Lfunc_end82:
-	.size	mcl_fp2_sqr_u5_4L, .Lfunc_end82-mcl_fp2_sqr_u5_4L
+.Lfunc_end83:
+	.size	mcl_fp2_sqr_u5_4L, .Lfunc_end83-mcl_fp2_sqr_u5_4L
                                         # -- End function
 	.globl	mcl_fp2Dbl_mulPre_u5_4L         # -- Begin function mcl_fp2Dbl_mulPre_u5_4L
 	.p2align	4
@@ -10052,8 +10253,8 @@ mcl_fp2Dbl_mulPre_u5_4L:                # @mcl_fp2Dbl_mulPre_u5_4L
 	popq	%r15
 	popq	%rbp
 	retq
-.Lfunc_end83:
-	.size	mcl_fp2Dbl_mulPre_u5_4L, .Lfunc_end83-mcl_fp2Dbl_mulPre_u5_4L
+.Lfunc_end84:
+	.size	mcl_fp2Dbl_mulPre_u5_4L, .Lfunc_end84-mcl_fp2Dbl_mulPre_u5_4L
                                         # -- End function
 	.globl	mcl_fp2Dbl_sqrPre_u5_4L         # -- Begin function mcl_fp2Dbl_sqrPre_u5_4L
 	.p2align	4
@@ -10251,8 +10452,8 @@ mcl_fp2Dbl_sqrPre_u5_4L:                # @mcl_fp2Dbl_sqrPre_u5_4L
 	popq	%r15
 	popq	%rbp
 	retq
-.Lfunc_end84:
-	.size	mcl_fp2Dbl_sqrPre_u5_4L, .Lfunc_end84-mcl_fp2Dbl_sqrPre_u5_4L
+.Lfunc_end85:
+	.size	mcl_fp2Dbl_sqrPre_u5_4L, .Lfunc_end85-mcl_fp2Dbl_sqrPre_u5_4L
                                         # -- End function
 	.globl	mcl_fp2_mul_xi_u1x1_4L          # -- Begin function mcl_fp2_mul_xi_u1x1_4L
 	.p2align	4
@@ -10330,8 +10531,8 @@ mcl_fp2_mul_xi_u1x1_4L:                 # @mcl_fp2_mul_xi_u1x1_4L
 	popq	%r15
 	popq	%rbp
 	retq
-.Lfunc_end85:
-	.size	mcl_fp2_mul_xi_u1x1_4L, .Lfunc_end85-mcl_fp2_mul_xi_u1x1_4L
+.Lfunc_end86:
+	.size	mcl_fp2_mul_xi_u1x1_4L, .Lfunc_end86-mcl_fp2_mul_xi_u1x1_4L
                                         # -- End function
 	.globl	mcl_fp2Dbl_mul_xi_u1x1_4L       # -- Begin function mcl_fp2Dbl_mul_xi_u1x1_4L
 	.p2align	4
@@ -10473,8 +10674,8 @@ mcl_fp2Dbl_mul_xi_u1x1_4L:              # @mcl_fp2Dbl_mul_xi_u1x1_4L
 	popq	%r15
 	popq	%rbp
 	retq
-.Lfunc_end86:
-	.size	mcl_fp2Dbl_mul_xi_u1x1_4L, .Lfunc_end86-mcl_fp2Dbl_mul_xi_u1x1_4L
+.Lfunc_end87:
+	.size	mcl_fp2Dbl_mul_xi_u1x1_4L, .Lfunc_end87-mcl_fp2Dbl_mul_xi_u1x1_4L
                                         # -- End function
 	.globl	mcl_fp2_mul_xi_u1x9_4L          # -- Begin function mcl_fp2_mul_xi_u1x9_4L
 	.p2align	4
@@ -10706,8 +10907,8 @@ mcl_fp2_mul_xi_u1x9_4L:                 # @mcl_fp2_mul_xi_u1x9_4L
 	popq	%r15
 	popq	%rbp
 	retq
-.Lfunc_end87:
-	.size	mcl_fp2_mul_xi_u1x9_4L, .Lfunc_end87-mcl_fp2_mul_xi_u1x9_4L
+.Lfunc_end88:
+	.size	mcl_fp2_mul_xi_u1x9_4L, .Lfunc_end88-mcl_fp2_mul_xi_u1x9_4L
                                         # -- End function
 	.globl	mcl_fp2Dbl_mul_xi_u1x9_4L       # -- Begin function mcl_fp2Dbl_mul_xi_u1x9_4L
 	.p2align	4
@@ -11063,8 +11264,8 @@ mcl_fp2Dbl_mul_xi_u1x9_4L:              # @mcl_fp2Dbl_mul_xi_u1x9_4L
 	popq	%r15
 	popq	%rbp
 	retq
-.Lfunc_end88:
-	.size	mcl_fp2Dbl_mul_xi_u1x9_4L, .Lfunc_end88-mcl_fp2Dbl_mul_xi_u1x9_4L
+.Lfunc_end89:
+	.size	mcl_fp2Dbl_mul_xi_u1x9_4L, .Lfunc_end89-mcl_fp2Dbl_mul_xi_u1x9_4L
                                         # -- End function
 	.globl	mcl_fp2_mul_xi_u5x0_4L          # -- Begin function mcl_fp2_mul_xi_u5x0_4L
 	.p2align	4
@@ -11181,8 +11382,8 @@ mcl_fp2_mul_xi_u5x0_4L:                 # @mcl_fp2_mul_xi_u5x0_4L
 	popq	%r15
 	popq	%rbp
 	retq
-.Lfunc_end89:
-	.size	mcl_fp2_mul_xi_u5x0_4L, .Lfunc_end89-mcl_fp2_mul_xi_u5x0_4L
+.Lfunc_end90:
+	.size	mcl_fp2_mul_xi_u5x0_4L, .Lfunc_end90-mcl_fp2_mul_xi_u5x0_4L
                                         # -- End function
 	.globl	mcl_fp2Dbl_mul_xi_u5x0_4L       # -- Begin function mcl_fp2Dbl_mul_xi_u5x0_4L
 	.p2align	4
@@ -11364,8 +11565,8 @@ mcl_fp2Dbl_mul_xi_u5x0_4L:              # @mcl_fp2Dbl_mul_xi_u5x0_4L
 	popq	%r15
 	popq	%rbp
 	retq
-.Lfunc_end90:
-	.size	mcl_fp2Dbl_mul_xi_u5x0_4L, .Lfunc_end90-mcl_fp2Dbl_mul_xi_u5x0_4L
+.Lfunc_end91:
+	.size	mcl_fp2Dbl_mul_xi_u5x0_4L, .Lfunc_end91-mcl_fp2Dbl_mul_xi_u5x0_4L
                                         # -- End function
 	.globl	mcl_fp_neg6L                    # -- Begin function mcl_fp_neg6L
 	.p2align	4
@@ -11389,7 +11590,7 @@ mcl_fp_neg6L:                           # @mcl_fp_neg6L
 	movq	16(%rsi), %r12
 	orq	%r12, %rcx
 	orq	%rax, %rcx
-	je	.LBB91_1
+	je	.LBB92_1
 # %bb.2:                                # %L48
 	movq	40(%rdx), %rax
 	movq	32(%rdx), %rsi
@@ -11403,15 +11604,15 @@ mcl_fp_neg6L:                           # @mcl_fp_neg6L
 	sbbq	%r11, %r8
 	sbbq	%r14, %rsi
 	sbbq	%r9, %rax
-	jmp	.LBB91_3
-.LBB91_1:
+	jmp	.LBB92_3
+.LBB92_1:
 	xorl	%ecx, %ecx
 	xorl	%edx, %edx
 	xorl	%r10d, %r10d
 	xorl	%r8d, %r8d
 	xorl	%esi, %esi
 	xorl	%eax, %eax
-.LBB91_3:                               # %L50
+.LBB92_3:                               # %L50
 	movq	%rcx, (%rdi)
 	movq	%rdx, 8(%rdi)
 	movq	%r10, 16(%rdi)
@@ -11423,8 +11624,8 @@ mcl_fp_neg6L:                           # @mcl_fp_neg6L
 	popq	%r14
 	popq	%r15
 	retq
-.Lfunc_end91:
-	.size	mcl_fp_neg6L, .Lfunc_end91-mcl_fp_neg6L
+.Lfunc_end92:
+	.size	mcl_fp_neg6L, .Lfunc_end92-mcl_fp_neg6L
                                         # -- End function
 	.globl	mcl_fp_mul2_6L                  # -- Begin function mcl_fp_mul2_6L
 	.p2align	4
@@ -11484,8 +11685,8 @@ mcl_fp_mul2_6L:                         # @mcl_fp_mul2_6L
 	popq	%r15
 	popq	%rbp
 	retq
-.Lfunc_end92:
-	.size	mcl_fp_mul2_6L, .Lfunc_end92-mcl_fp_mul2_6L
+.Lfunc_end93:
+	.size	mcl_fp_mul2_6L, .Lfunc_end93-mcl_fp_mul2_6L
                                         # -- End function
 	.globl	mcl_fp_sqr6L                    # -- Begin function mcl_fp_sqr6L
 	.p2align	4
@@ -11495,8 +11696,8 @@ mcl_fp_sqr6L:                           # @mcl_fp_sqr6L
 	movq	%rdx, %rcx
 	movq	%rsi, %rdx
 	jmp	mcl_fp_mont6L@PLT               # TAILCALL
-.Lfunc_end93:
-	.size	mcl_fp_sqr6L, .Lfunc_end93-mcl_fp_sqr6L
+.Lfunc_end94:
+	.size	mcl_fp_sqr6L, .Lfunc_end94-mcl_fp_sqr6L
                                         # -- End function
 	.globl	mcl_fp_mul2NF6L                 # -- Begin function mcl_fp_mul2NF6L
 	.p2align	4
@@ -11550,8 +11751,8 @@ mcl_fp_mul2NF6L:                        # @mcl_fp_mul2NF6L
 	popq	%r14
 	popq	%r15
 	retq
-.Lfunc_end94:
-	.size	mcl_fp_mul2NF6L, .Lfunc_end94-mcl_fp_mul2NF6L
+.Lfunc_end95:
+	.size	mcl_fp_mul2NF6L, .Lfunc_end95-mcl_fp_mul2NF6L
                                         # -- End function
 	.globl	mcl_fp_sqrNF6L                  # -- Begin function mcl_fp_sqrNF6L
 	.p2align	4
@@ -11561,8 +11762,466 @@ mcl_fp_sqrNF6L:                         # @mcl_fp_sqrNF6L
 	movq	%rdx, %rcx
 	movq	%rsi, %rdx
 	jmp	mcl_fp_montNF6L@PLT             # TAILCALL
-.Lfunc_end95:
-	.size	mcl_fp_sqrNF6L, .Lfunc_end95-mcl_fp_sqrNF6L
+.Lfunc_end96:
+	.size	mcl_fp_sqrNF6L, .Lfunc_end96-mcl_fp_sqrNF6L
+                                        # -- End function
+	.globl	mcl_fp_sqrNC6L                  # -- Begin function mcl_fp_sqrNC6L
+	.p2align	4
+	.type	mcl_fp_sqrNC6L,@function
+mcl_fp_sqrNC6L:                         # @mcl_fp_sqrNC6L
+# %bb.0:
+	pushq	%rbp
+	pushq	%r15
+	pushq	%r14
+	pushq	%r13
+	pushq	%r12
+	pushq	%rbx
+	subq	$152, %rsp
+	movq	%rdx, %rbx
+	movq	%rdi, 144(%rsp)                 # 8-byte Spill
+	movq	32(%rsi), %r11
+	movq	%r11, -32(%rsp)                 # 8-byte Spill
+	movq	40(%rsi), %rax
+	movq	%rax, 80(%rsp)                  # 8-byte Spill
+	shldq	$1, %r11, %rax
+	movq	(%rsi), %r8
+	movq	8(%rsi), %rcx
+	movq	%rax, %r9
+	movq	%rax, 64(%rsp)                  # 8-byte Spill
+	mulq	%rcx
+	movq	%rax, -104(%rsp)                # 8-byte Spill
+	movq	%rdx, -96(%rsp)                 # 8-byte Spill
+	movq	24(%rsi), %rdi
+	movq	%rdi, 72(%rsp)                  # 8-byte Spill
+	shldq	$1, %rdi, %r11
+	movq	%r11, %rax
+	movq	%r11, 136(%rsp)                 # 8-byte Spill
+	mulq	%rcx
+	movq	%rax, 48(%rsp)                  # 8-byte Spill
+	movq	%rdx, 56(%rsp)                  # 8-byte Spill
+	movq	16(%rsi), %rsi
+	shldq	$1, %rsi, %rdi
+	movq	%rdi, %rax
+	mulq	%rcx
+	movq	%rax, 32(%rsp)                  # 8-byte Spill
+	movq	%rdx, 40(%rsp)                  # 8-byte Spill
+	leaq	(%rsi,%rsi), %rax
+	movq	%rsi, 128(%rsp)                 # 8-byte Spill
+	mulq	%rcx
+	movq	%rdx, 24(%rsp)                  # 8-byte Spill
+	movq	%rax, 120(%rsp)                 # 8-byte Spill
+	movq	%r9, %rax
+	mulq	%r8
+	movq	%rdx, -120(%rsp)                # 8-byte Spill
+	movq	%rax, -128(%rsp)                # 8-byte Spill
+	movq	%r11, %rax
+	mulq	%r8
+	movq	%rdx, -112(%rsp)                # 8-byte Spill
+	movq	%rax, -88(%rsp)                 # 8-byte Spill
+	movq	%rdi, %rax
+	mulq	%r8
+	movq	%rax, 8(%rsp)                   # 8-byte Spill
+	movq	%rdx, 16(%rsp)                  # 8-byte Spill
+	movq	%rsi, %rax
+	shldq	$1, %rcx, %rax
+	mulq	%r8
+	movq	%rax, (%rsp)                    # 8-byte Spill
+	movq	%rdx, %r15
+	leaq	(%rcx,%rcx), %rax
+	mulq	%r8
+	movq	%rdx, %r13
+	movq	%rax, -8(%rsp)                  # 8-byte Spill
+	movq	%r8, %rax
+	mulq	%r8
+	movq	%rax, %r11
+	movq	%rdx, %rsi
+	movq	-8(%rbx), %r8
+	movq	%r8, -80(%rsp)                  # 8-byte Spill
+	imulq	%rax, %r8
+	movq	%rcx, %rax
+	mulq	%rcx
+	movq	%rax, 112(%rsp)                 # 8-byte Spill
+	movq	%rdx, 104(%rsp)                 # 8-byte Spill
+	movq	40(%rbx), %rax
+	movq	%rax, -24(%rsp)                 # 8-byte Spill
+	mulq	%r8
+	movq	%rax, -16(%rsp)                 # 8-byte Spill
+	movq	%rdx, %r12
+	movq	32(%rbx), %rax
+	movq	%rax, -72(%rsp)                 # 8-byte Spill
+	mulq	%r8
+	movq	%rax, 96(%rsp)                  # 8-byte Spill
+	movq	%rdx, %r10
+	movq	24(%rbx), %rax
+	movq	%rax, -56(%rsp)                 # 8-byte Spill
+	mulq	%r8
+	movq	%rax, 88(%rsp)                  # 8-byte Spill
+	movq	%rdx, %r9
+	movq	16(%rbx), %rax
+	movq	%rax, -64(%rsp)                 # 8-byte Spill
+	mulq	%r8
+	movq	%rax, %rcx
+	movq	%rdx, %rbp
+	movq	(%rbx), %r14
+	movq	%r14, -48(%rsp)                 # 8-byte Spill
+	movq	8(%rbx), %rax
+	movq	%rax, -40(%rsp)                 # 8-byte Spill
+	mulq	%r8
+	movq	%rdx, %rdi
+	movq	%rax, %rbx
+	movq	%r14, %rax
+	mulq	%r8
+	movq	%rdx, %r8
+	addq	-8(%rsp), %rsi                  # 8-byte Folded Reload
+	adcq	(%rsp), %r13                    # 8-byte Folded Reload
+	adcq	8(%rsp), %r15                   # 8-byte Folded Reload
+	movq	16(%rsp), %r14                  # 8-byte Reload
+	adcq	-88(%rsp), %r14                 # 8-byte Folded Reload
+	movq	-112(%rsp), %rdx                # 8-byte Reload
+	adcq	-128(%rsp), %rdx                # 8-byte Folded Reload
+	movq	-120(%rsp), %rax                # 8-byte Reload
+	adcq	$0, %rax
+	addq	%rbx, %r8
+	adcq	%rcx, %rdi
+	adcq	88(%rsp), %rbp                  # 8-byte Folded Reload
+	adcq	96(%rsp), %r9                   # 8-byte Folded Reload
+	adcq	-16(%rsp), %r10                 # 8-byte Folded Reload
+	adcq	$0, %r12
+	addq	$-1, %r11
+	adcq	%rsi, %r8
+	adcq	%r13, %rdi
+	adcq	%r15, %rbp
+	adcq	%r14, %r9
+	adcq	%rdx, %r10
+	adcq	%rax, %r12
+	movq	-80(%rsp), %r13                 # 8-byte Reload
+	imulq	%r8, %r13
+	movq	%r13, %rax
+	movq	-24(%rsp), %r15                 # 8-byte Reload
+	mulq	%r15
+	movq	%rdx, -128(%rsp)                # 8-byte Spill
+	movq	%rax, 16(%rsp)                  # 8-byte Spill
+	movq	%r13, %rax
+	mulq	-72(%rsp)                       # 8-byte Folded Reload
+	movq	%rdx, -112(%rsp)                # 8-byte Spill
+	movq	%rax, 8(%rsp)                   # 8-byte Spill
+	movq	%r13, %rax
+	movq	-56(%rsp), %r11                 # 8-byte Reload
+	mulq	%r11
+	movq	%rdx, -88(%rsp)                 # 8-byte Spill
+	movq	%rax, (%rsp)                    # 8-byte Spill
+	movq	%r13, %rax
+	mulq	-64(%rsp)                       # 8-byte Folded Reload
+	movq	%rdx, %rbx
+	movq	%rax, -8(%rsp)                  # 8-byte Spill
+	movq	%r13, %rax
+	mulq	-40(%rsp)                       # 8-byte Folded Reload
+	movq	%rdx, -120(%rsp)                # 8-byte Spill
+	movq	%rax, -16(%rsp)                 # 8-byte Spill
+	movq	%r13, %rax
+	mulq	-48(%rsp)                       # 8-byte Folded Reload
+	movq	%rdx, %r13
+	movq	104(%rsp), %rsi                 # 8-byte Reload
+	addq	120(%rsp), %rsi                 # 8-byte Folded Reload
+	movq	24(%rsp), %rcx                  # 8-byte Reload
+	adcq	32(%rsp), %rcx                  # 8-byte Folded Reload
+	movq	40(%rsp), %r14                  # 8-byte Reload
+	adcq	48(%rsp), %r14                  # 8-byte Folded Reload
+	movq	56(%rsp), %rdx                  # 8-byte Reload
+	adcq	-104(%rsp), %rdx                # 8-byte Folded Reload
+	movq	-96(%rsp), %rax                 # 8-byte Reload
+	adcq	$0, %rax
+	addq	112(%rsp), %rdi                 # 8-byte Folded Reload
+	adcq	%rbp, %rsi
+	adcq	%r9, %rcx
+	adcq	%r10, %r14
+	adcq	%r12, %rdx
+	adcq	$0, %rax
+	addq	-16(%rsp), %r13                 # 8-byte Folded Reload
+	movq	-120(%rsp), %r10                # 8-byte Reload
+	adcq	-8(%rsp), %r10                  # 8-byte Folded Reload
+	adcq	(%rsp), %rbx                    # 8-byte Folded Reload
+	movq	-88(%rsp), %rbp                 # 8-byte Reload
+	adcq	8(%rsp), %rbp                   # 8-byte Folded Reload
+	movq	-112(%rsp), %r12                # 8-byte Reload
+	adcq	16(%rsp), %r12                  # 8-byte Folded Reload
+	movq	-128(%rsp), %r9                 # 8-byte Reload
+	adcq	$0, %r9
+	addq	$-1, %r8
+	adcq	%rdi, %r13
+	adcq	%rsi, %r10
+	movq	%r10, -120(%rsp)                # 8-byte Spill
+	adcq	%rcx, %rbx
+	adcq	%r14, %rbp
+	movq	%rbp, -88(%rsp)                 # 8-byte Spill
+	adcq	%rdx, %r12
+	movq	%r12, -112(%rsp)                # 8-byte Spill
+	adcq	%rax, %r9
+	movq	%r9, -128(%rsp)                 # 8-byte Spill
+	movq	-80(%rsp), %rcx                 # 8-byte Reload
+	imulq	%r13, %rcx
+	movq	%rcx, %rax
+	mulq	%r15
+	movq	%rdx, %r15
+	movq	%rax, 56(%rsp)                  # 8-byte Spill
+	movq	%rcx, %rax
+	mulq	-72(%rsp)                       # 8-byte Folded Reload
+	movq	%rdx, %r10
+	movq	%rax, 48(%rsp)                  # 8-byte Spill
+	movq	%rcx, %rax
+	mulq	%r11
+	movq	%rdx, %r12
+	movq	%rax, 40(%rsp)                  # 8-byte Spill
+	movq	%rcx, %rax
+	mulq	-64(%rsp)                       # 8-byte Folded Reload
+	movq	%rdx, -96(%rsp)                 # 8-byte Spill
+	movq	%rax, 32(%rsp)                  # 8-byte Spill
+	movq	%rcx, %rax
+	mulq	-40(%rsp)                       # 8-byte Folded Reload
+	movq	%rdx, -104(%rsp)                # 8-byte Spill
+	movq	%rax, 24(%rsp)                  # 8-byte Spill
+	movq	%rcx, %rax
+	mulq	-48(%rsp)                       # 8-byte Folded Reload
+	movq	%rdx, %r9
+	movq	136(%rsp), %rax                 # 8-byte Reload
+	movq	128(%rsp), %rcx                 # 8-byte Reload
+	mulq	%rcx
+	movq	%rax, %r11
+	movq	%rdx, %r14
+	movq	72(%rsp), %rax                  # 8-byte Reload
+	addq	%rax, %rax
+	mulq	%rcx
+	movq	%rdx, %rdi
+	movq	%rax, %r8
+	movq	64(%rsp), %rax                  # 8-byte Reload
+	mulq	%rcx
+	movq	%rdx, %rbp
+	movq	%rax, %rsi
+	movq	%rcx, %rax
+	mulq	%rcx
+	addq	%r8, %rdx
+	adcq	%r11, %rdi
+	adcq	%r14, %rsi
+	adcq	$0, %rbp
+	addq	%rbx, %rax
+	adcq	-88(%rsp), %rdx                 # 8-byte Folded Reload
+	adcq	-112(%rsp), %rdi                # 8-byte Folded Reload
+	adcq	-128(%rsp), %rsi                # 8-byte Folded Reload
+	adcq	$0, %rbp
+	addq	24(%rsp), %r9                   # 8-byte Folded Reload
+	movq	-104(%rsp), %r8                 # 8-byte Reload
+	adcq	32(%rsp), %r8                   # 8-byte Folded Reload
+	movq	-96(%rsp), %rcx                 # 8-byte Reload
+	adcq	40(%rsp), %rcx                  # 8-byte Folded Reload
+	adcq	48(%rsp), %r12                  # 8-byte Folded Reload
+	adcq	56(%rsp), %r10                  # 8-byte Folded Reload
+	adcq	$0, %r15
+	addq	$-1, %r13
+	adcq	-120(%rsp), %r9                 # 8-byte Folded Reload
+	adcq	%rax, %r8
+	movq	%r8, -104(%rsp)                 # 8-byte Spill
+	adcq	%rdx, %rcx
+	movq	%rcx, -96(%rsp)                 # 8-byte Spill
+	adcq	%rdi, %r12
+	adcq	%rsi, %r10
+	adcq	%rbp, %r15
+	movq	64(%rsp), %rax                  # 8-byte Reload
+	movq	72(%rsp), %rdi                  # 8-byte Reload
+	mulq	%rdi
+	movq	%rax, %rcx
+	movq	%rdx, %rbx
+	movq	-32(%rsp), %rax                 # 8-byte Reload
+	addq	%rax, %rax
+	mulq	%rdi
+	movq	%rdx, %r14
+	movq	%rax, %rsi
+	movq	%rdi, %rax
+	mulq	%rdi
+	movq	%rax, %rbp
+	movq	%rdx, %r13
+	addq	%rsi, %r13
+	adcq	%rcx, %r14
+	adcq	$0, %rbx
+	addq	%r12, %rbp
+	adcq	%r10, %r13
+	adcq	%r15, %r14
+	adcq	$0, %rbx
+	movq	-80(%rsp), %r11                 # 8-byte Reload
+	imulq	%r9, %r11
+	movq	%r11, %rax
+	mulq	-24(%rsp)                       # 8-byte Folded Reload
+	movq	%rdx, %r15
+	movq	%rax, -128(%rsp)                # 8-byte Spill
+	movq	%r11, %rax
+	mulq	-72(%rsp)                       # 8-byte Folded Reload
+	movq	%rdx, %rcx
+	movq	%rax, -112(%rsp)                # 8-byte Spill
+	movq	%r11, %rax
+	mulq	-56(%rsp)                       # 8-byte Folded Reload
+	movq	%rdx, -120(%rsp)                # 8-byte Spill
+	movq	%rax, %rdi
+	movq	%r11, %rax
+	mulq	-64(%rsp)                       # 8-byte Folded Reload
+	movq	%rdx, %r8
+	movq	%rax, %rsi
+	movq	%r11, %rax
+	mulq	-40(%rsp)                       # 8-byte Folded Reload
+	movq	%rdx, %r10
+	movq	%rax, %r12
+	movq	%r11, %rax
+	mulq	-48(%rsp)                       # 8-byte Folded Reload
+	movq	%rdx, %r11
+	addq	%r12, %r11
+	adcq	%rsi, %r10
+	adcq	%rdi, %r8
+	movq	-120(%rsp), %rdx                # 8-byte Reload
+	adcq	-112(%rsp), %rdx                # 8-byte Folded Reload
+	adcq	-128(%rsp), %rcx                # 8-byte Folded Reload
+	adcq	$0, %r15
+	addq	$-1, %r9
+	adcq	-104(%rsp), %r11                # 8-byte Folded Reload
+	adcq	-96(%rsp), %r10                 # 8-byte Folded Reload
+	adcq	%rbp, %r8
+	movq	%r8, -104(%rsp)                 # 8-byte Spill
+	adcq	%r13, %rdx
+	movq	%rdx, -120(%rsp)                # 8-byte Spill
+	adcq	%r14, %rcx
+	adcq	%rbx, %r15
+	movq	80(%rsp), %rax                  # 8-byte Reload
+	addq	%rax, %rax
+	movq	-32(%rsp), %rdi                 # 8-byte Reload
+	mulq	%rdi
+	movq	%rdx, %r12
+	movq	%rax, %rsi
+	movq	%rdi, %rax
+	mulq	%rdi
+	movq	%rdx, %r13
+	addq	%rsi, %r13
+	adcq	$0, %r12
+	addq	%rcx, %rax
+	movq	%rax, -128(%rsp)                # 8-byte Spill
+	adcq	%r15, %r13
+	adcq	$0, %r12
+	movq	-80(%rsp), %r15                 # 8-byte Reload
+	imulq	%r11, %r15
+	movq	%r15, %rax
+	movq	-24(%rsp), %rcx                 # 8-byte Reload
+	mulq	%rcx
+	movq	%rdx, %rbx
+	movq	%rax, -112(%rsp)                # 8-byte Spill
+	movq	%r15, %rax
+	mulq	-72(%rsp)                       # 8-byte Folded Reload
+	movq	%rdx, -96(%rsp)                 # 8-byte Spill
+	movq	%rax, -88(%rsp)                 # 8-byte Spill
+	movq	%r15, %rax
+	mulq	-56(%rsp)                       # 8-byte Folded Reload
+	movq	%rdx, %rsi
+	movq	%rax, -32(%rsp)                 # 8-byte Spill
+	movq	%r15, %rax
+	mulq	-64(%rsp)                       # 8-byte Folded Reload
+	movq	%rdx, %rdi
+	movq	%rax, %r8
+	movq	%r15, %rax
+	mulq	-40(%rsp)                       # 8-byte Folded Reload
+	movq	%rdx, %r14
+	movq	%rax, %rbp
+	movq	%r15, %rax
+	movq	-48(%rsp), %r9                  # 8-byte Reload
+	mulq	%r9
+	movq	%rdx, %r15
+	addq	%rbp, %r15
+	adcq	%r8, %r14
+	adcq	-32(%rsp), %rdi                 # 8-byte Folded Reload
+	adcq	-88(%rsp), %rsi                 # 8-byte Folded Reload
+	movq	-96(%rsp), %rax                 # 8-byte Reload
+	adcq	-112(%rsp), %rax                # 8-byte Folded Reload
+	adcq	$0, %rbx
+	addq	$-1, %r11
+	adcq	%r10, %r15
+	adcq	-104(%rsp), %r14                # 8-byte Folded Reload
+	adcq	-120(%rsp), %rdi                # 8-byte Folded Reload
+	adcq	-128(%rsp), %rsi                # 8-byte Folded Reload
+	adcq	%r13, %rax
+	movq	%rax, -96(%rsp)                 # 8-byte Spill
+	adcq	%r12, %rbx
+	movq	-80(%rsp), %r12                 # 8-byte Reload
+	imulq	%r15, %r12
+	movq	%r12, %rax
+	mulq	%r9
+	movq	%rdx, -120(%rsp)                # 8-byte Spill
+	movq	%r12, %rax
+	mulq	%rcx
+	movq	%rdx, %r8
+	movq	%rax, -80(%rsp)                 # 8-byte Spill
+	movq	%r12, %rax
+	mulq	-72(%rsp)                       # 8-byte Folded Reload
+	movq	%rdx, %r9
+	movq	%rax, -104(%rsp)                # 8-byte Spill
+	movq	%r12, %rax
+	mulq	-56(%rsp)                       # 8-byte Folded Reload
+	movq	%rdx, %r11
+	movq	%rax, -128(%rsp)                # 8-byte Spill
+	movq	%r12, %rax
+	mulq	-64(%rsp)                       # 8-byte Folded Reload
+	movq	%rdx, %r10
+	movq	%rax, %rcx
+	movq	%r12, %rax
+	movq	-40(%rsp), %rbp                 # 8-byte Reload
+	mulq	%rbp
+	movq	%rdx, %r13
+	movq	%rax, %r12
+	movq	80(%rsp), %rax                  # 8-byte Reload
+	mulq	%rax
+	addq	%rbx, %rax
+	adcq	$0, %rdx
+	addq	-120(%rsp), %r12                # 8-byte Folded Reload
+	adcq	%rcx, %r13
+	adcq	-128(%rsp), %r10                # 8-byte Folded Reload
+	adcq	-104(%rsp), %r11                # 8-byte Folded Reload
+	adcq	-80(%rsp), %r9                  # 8-byte Folded Reload
+	adcq	$0, %r8
+	addq	$-1, %r15
+	adcq	%r14, %r12
+	adcq	%rdi, %r13
+	adcq	%rsi, %r10
+	adcq	-96(%rsp), %r11                 # 8-byte Folded Reload
+	adcq	%rax, %r9
+	adcq	%rdx, %r8
+	movq	%r12, %rax
+	subq	-48(%rsp), %rax                 # 8-byte Folded Reload
+	movq	%r13, %rcx
+	sbbq	%rbp, %rcx
+	movq	%r10, %rdx
+	sbbq	-64(%rsp), %rdx                 # 8-byte Folded Reload
+	movq	%r11, %rsi
+	sbbq	-56(%rsp), %rsi                 # 8-byte Folded Reload
+	movq	%r9, %rdi
+	sbbq	-72(%rsp), %rdi                 # 8-byte Folded Reload
+	movq	%r8, %rbx
+	sbbq	-24(%rsp), %rbx                 # 8-byte Folded Reload
+	cmovbq	%r13, %rcx
+	movq	144(%rsp), %r14                 # 8-byte Reload
+	movq	%rcx, 8(%r14)
+	cmovbq	%r12, %rax
+	movq	%rax, (%r14)
+	cmovbq	%r11, %rsi
+	movq	%rsi, 24(%r14)
+	cmovbq	%r9, %rdi
+	movq	%rdi, 32(%r14)
+	cmovbq	%r8, %rbx
+	movq	%rbx, 40(%r14)
+	cmovbq	%r10, %rdx
+	movq	%rdx, 16(%r14)
+	addq	$152, %rsp
+	popq	%rbx
+	popq	%r12
+	popq	%r13
+	popq	%r14
+	popq	%r15
+	popq	%rbp
+	retq
+.Lfunc_end97:
+	.size	mcl_fp_sqrNC6L, .Lfunc_end97-mcl_fp_sqrNC6L
                                         # -- End function
 	.globl	mcl_fp_sqrLoopNF6L              # -- Begin function mcl_fp_sqrLoopNF6L
 	.p2align	4
@@ -11575,529 +12234,451 @@ mcl_fp_sqrLoopNF6L:                     # @mcl_fp_sqrLoopNF6L
 	pushq	%r13
 	pushq	%r12
 	pushq	%rbx
-	subq	$176, %rsp
-	movq	%rdi, 144(%rsp)                 # 8-byte Spill
+	subq	$88, %rsp
+	movq	%rdi, 24(%rsp)                  # 8-byte Spill
 	movq	40(%rcx), %rax
-	movq	%rax, (%rsp)                    # 8-byte Spill
+	movq	%rax, -48(%rsp)                 # 8-byte Spill
 	movq	32(%rcx), %rax
-	movq	%rax, -8(%rsp)                  # 8-byte Spill
+	movq	%rax, -56(%rsp)                 # 8-byte Spill
 	movq	24(%rcx), %rax
-	movq	%rax, -16(%rsp)                 # 8-byte Spill
+	movq	%rax, -64(%rsp)                 # 8-byte Spill
 	movq	16(%rcx), %rax
-	movq	%rax, -24(%rsp)                 # 8-byte Spill
+	movq	%rax, -72(%rsp)                 # 8-byte Spill
 	movq	8(%rcx), %rax
-	movq	%rax, -32(%rsp)                 # 8-byte Spill
+	movq	%rax, -80(%rsp)                 # 8-byte Spill
 	movq	-8(%rcx), %rax
-	movq	%rax, -40(%rsp)                 # 8-byte Spill
-	movq	40(%rsi), %rdi
+	movq	%rax, -32(%rsp)                 # 8-byte Spill
+	movq	40(%rsi), %r11
 	movq	32(%rsi), %r14
 	movq	24(%rsi), %r15
 	movq	16(%rsi), %r12
-	movq	(%rsi), %r9
-	movq	8(%rsi), %r11
-	movq	%rcx, 136(%rsp)                 # 8-byte Spill
+	movq	(%rsi), %r10
+	movq	8(%rsi), %rbp
+	movq	%rcx, 16(%rsp)                  # 8-byte Spill
 	movq	(%rcx), %rax
-	movq	%rax, -48(%rsp)                 # 8-byte Spill
-	.p2align	4
-.LBB96_1:                               # %L51
-                                        # =>This Inner Loop Header: Depth=1
-	movq	%r15, -72(%rsp)                 # 8-byte Spill
-	movq	%r14, -112(%rsp)                # 8-byte Spill
-	movq	%rdi, -64(%rsp)                 # 8-byte Spill
-	movq	%rdx, 168(%rsp)                 # 8-byte Spill
-	movq	%r9, %rax
-	mulq	%rdi
-	movq	%rdx, %rsi
-	movq	%rdx, 128(%rsp)                 # 8-byte Spill
-	movq	%rax, %rcx
-	movq	%rax, 160(%rsp)                 # 8-byte Spill
-	movq	%r9, %rax
-	mulq	%r14
-	movq	%rdx, %r8
-	movq	%rdx, 120(%rsp)                 # 8-byte Spill
-	movq	%rax, %rdi
-	movq	%rax, 112(%rsp)                 # 8-byte Spill
-	movq	%r9, %rax
-	mulq	%r15
-	movq	%rdx, %rbx
-	movq	%rdx, 32(%rsp)                  # 8-byte Spill
-	movq	%rax, %r10
-	movq	%rax, 96(%rsp)                  # 8-byte Spill
-	movq	%r9, %rax
-	mulq	%r12
-	movq	%rdx, %rbp
-	movq	%rdx, -88(%rsp)                 # 8-byte Spill
-	movq	%rax, %r14
-	movq	%rax, 16(%rsp)                  # 8-byte Spill
-	movq	%r9, %rax
-	mulq	%r11
-	movq	%rdx, %r13
-	movq	%rdx, -128(%rsp)                # 8-byte Spill
-	movq	%rax, %r15
-	movq	%rax, -96(%rsp)                 # 8-byte Spill
-	movq	%r9, %rax
-	mulq	%r9
-	movq	%rax, -80(%rsp)                 # 8-byte Spill
-	addq	%r15, %rdx
-	movq	%rdx, -56(%rsp)                 # 8-byte Spill
-	movq	%r13, %r15
-	adcq	%r14, %r15
-	adcq	%r10, %rbp
-	movq	%rbx, %r9
-	adcq	%rdi, %r9
-	movq	%r8, %rdi
-	adcq	%rcx, %rdi
-	adcq	$0, %rsi
-	movq	%rsi, 24(%rsp)                  # 8-byte Spill
-	movq	-40(%rsp), %r8                  # 8-byte Reload
-	imulq	%rax, %r8
-	movq	(%rsp), %rax                    # 8-byte Reload
-	mulq	%r8
-	movq	%rdx, -120(%rsp)                # 8-byte Spill
-	movq	%rax, 104(%rsp)                 # 8-byte Spill
-	movq	-8(%rsp), %rax                  # 8-byte Reload
-	mulq	%r8
-	movq	%rdx, %rcx
-	movq	%rax, 88(%rsp)                  # 8-byte Spill
-	movq	-16(%rsp), %rax                 # 8-byte Reload
-	mulq	%r8
-	movq	%rdx, %r14
-	movq	%rax, -104(%rsp)                # 8-byte Spill
-	movq	-24(%rsp), %rax                 # 8-byte Reload
-	mulq	%r8
-	movq	%rdx, %r13
-	movq	%rax, %rbx
-	movq	%r8, %rax
-	mulq	-32(%rsp)                       # 8-byte Folded Reload
-	movq	%rdx, %r10
-	movq	%rax, %rsi
-	movq	%r8, %rax
-	mulq	-48(%rsp)                       # 8-byte Folded Reload
-	movq	%rdx, %r8
-	addq	%rsi, %r8
-	adcq	%rbx, %r10
-	adcq	-104(%rsp), %r13                # 8-byte Folded Reload
-	adcq	88(%rsp), %r14                  # 8-byte Folded Reload
-	movq	%rcx, %rax
-	adcq	104(%rsp), %rax                 # 8-byte Folded Reload
-	movq	-120(%rsp), %rcx                # 8-byte Reload
-	adcq	$0, %rcx
-	addq	$-1, -80(%rsp)                  # 8-byte Folded Spill
-	adcq	-56(%rsp), %r8                  # 8-byte Folded Reload
-	adcq	%r15, %r10
-	adcq	%rbp, %r13
-	adcq	%r9, %r14
-	adcq	%rdi, %rax
-	movq	%rax, -104(%rsp)                # 8-byte Spill
-	adcq	24(%rsp), %rcx                  # 8-byte Folded Reload
-	movq	%rcx, -120(%rsp)                # 8-byte Spill
-	movq	%r11, %rax
-	mulq	-64(%rsp)                       # 8-byte Folded Reload
-	movq	%rdx, -56(%rsp)                 # 8-byte Spill
-	movq	%rax, %r15
-	movq	%rax, 104(%rsp)                 # 8-byte Spill
-	movq	%r11, %rax
-	mulq	-112(%rsp)                      # 8-byte Folded Reload
-	movq	%rdx, %rbx
-	movq	%rdx, 24(%rsp)                  # 8-byte Spill
-	movq	%rax, %rsi
-	movq	%rax, 88(%rsp)                  # 8-byte Spill
-	movq	%r11, %rax
-	mulq	-72(%rsp)                       # 8-byte Folded Reload
-	movq	%rdx, %rbp
-	movq	%rdx, -80(%rsp)                 # 8-byte Spill
-	movq	%rax, %r9
-	movq	%rax, 80(%rsp)                  # 8-byte Spill
-	movq	%r11, %rax
-	mulq	%r12
-	movq	%rdx, %rdi
-	movq	%rdx, 48(%rsp)                  # 8-byte Spill
-	movq	%rax, %rcx
-	movq	%rax, 8(%rsp)                   # 8-byte Spill
-	movq	%r11, %rax
-	mulq	%r11
-	movq	%rax, %r11
-	addq	-128(%rsp), %r11                # 8-byte Folded Reload
-	adcq	%rcx, %rdx
-	movq	%rdi, %rcx
-	adcq	%r9, %rcx
-	movq	%rbp, %r9
-	adcq	%rsi, %r9
-	movq	%rbx, %rsi
-	adcq	%r15, %rsi
-	movq	-56(%rsp), %r15                 # 8-byte Reload
-	adcq	$0, %r15
-	addq	-96(%rsp), %r8                  # 8-byte Folded Reload
-	adcq	%r10, %r11
-	adcq	%r13, %rdx
-	movq	%rdx, -96(%rsp)                 # 8-byte Spill
-	adcq	%r14, %rcx
-	adcq	-104(%rsp), %r9                 # 8-byte Folded Reload
-	adcq	-120(%rsp), %rsi                # 8-byte Folded Reload
-	adcq	$0, %r15
-	movq	-40(%rsp), %rbx                 # 8-byte Reload
-	imulq	%r8, %rbx
-	movq	%rbx, %rax
-	mulq	(%rsp)                          # 8-byte Folded Reload
-	movq	%rdx, -120(%rsp)                # 8-byte Spill
-	movq	%rax, -104(%rsp)                # 8-byte Spill
-	movq	%rbx, %rax
-	mulq	-8(%rsp)                        # 8-byte Folded Reload
-	movq	%rdx, -128(%rsp)                # 8-byte Spill
-	movq	%rax, 72(%rsp)                  # 8-byte Spill
-	movq	%rbx, %rax
-	mulq	-16(%rsp)                       # 8-byte Folded Reload
-	movq	%rdx, %rdi
-	movq	%rax, 64(%rsp)                  # 8-byte Spill
-	movq	%rbx, %rax
-	mulq	-24(%rsp)                       # 8-byte Folded Reload
-	movq	%rdx, %rbp
-	movq	%rax, 56(%rsp)                  # 8-byte Spill
-	movq	%rbx, %rax
-	mulq	-32(%rsp)                       # 8-byte Folded Reload
-	movq	%rdx, %r10
-	movq	%rax, %r13
-	movq	%rbx, %rax
-	mulq	-48(%rsp)                       # 8-byte Folded Reload
-	movq	%rdx, %r14
-	addq	%r13, %r14
-	adcq	56(%rsp), %r10                  # 8-byte Folded Reload
-	movq	%rbp, %rdx
-	adcq	64(%rsp), %rdx                  # 8-byte Folded Reload
-	adcq	72(%rsp), %rdi                  # 8-byte Folded Reload
-	movq	-128(%rsp), %rax                # 8-byte Reload
-	adcq	-104(%rsp), %rax                # 8-byte Folded Reload
-	movq	-120(%rsp), %rbp                # 8-byte Reload
-	adcq	$0, %rbp
-	addq	$-1, %r8
-	adcq	%r11, %r14
-	adcq	-96(%rsp), %r10                 # 8-byte Folded Reload
-	adcq	%rcx, %rdx
-	movq	%rdx, 152(%rsp)                 # 8-byte Spill
-	adcq	%r9, %rdi
-	movq	%rdi, 40(%rsp)                  # 8-byte Spill
-	adcq	%rsi, %rax
-	movq	%rax, -128(%rsp)                # 8-byte Spill
-	adcq	%r15, %rbp
-	movq	%rbp, %r13
-	movq	%r12, %rax
-	mulq	-64(%rsp)                       # 8-byte Folded Reload
-	movq	%rdx, %rbp
-	movq	%rdx, -120(%rsp)                # 8-byte Spill
-	movq	%rax, %r11
-	movq	%rax, -104(%rsp)                # 8-byte Spill
-	movq	%r12, %rax
-	mulq	-112(%rsp)                      # 8-byte Folded Reload
-	movq	%rdx, %rbx
-	movq	%rdx, -96(%rsp)                 # 8-byte Spill
-	movq	%rax, %rsi
-	movq	%rax, 72(%rsp)                  # 8-byte Spill
-	movq	%r12, %rax
-	mulq	-72(%rsp)                       # 8-byte Folded Reload
-	movq	%rdx, %rcx
-	movq	%rdx, 64(%rsp)                  # 8-byte Spill
-	movq	%rax, %r15
-	movq	%rax, 56(%rsp)                  # 8-byte Spill
-	movq	%r12, %rax
-	mulq	%r12
-	movq	%rax, %r9
-	movq	%rdx, %r8
-	movq	-88(%rsp), %rax                 # 8-byte Reload
-	addq	8(%rsp), %rax                   # 8-byte Folded Reload
-	adcq	48(%rsp), %r9                   # 8-byte Folded Reload
-	adcq	%r15, %r8
-	movq	%rcx, %rdi
-	adcq	%rsi, %rdi
-	movq	%rbx, %rsi
-	adcq	%r11, %rsi
-	adcq	$0, %rbp
-	addq	16(%rsp), %r14                  # 8-byte Folded Reload
-	adcq	%r10, %rax
 	movq	%rax, -88(%rsp)                 # 8-byte Spill
-	adcq	152(%rsp), %r9                  # 8-byte Folded Reload
-	adcq	40(%rsp), %r8                   # 8-byte Folded Reload
-	adcq	-128(%rsp), %rdi                # 8-byte Folded Reload
-	adcq	%r13, %rsi
-	adcq	$0, %rbp
-	movq	-40(%rsp), %rbx                 # 8-byte Reload
-	imulq	%r14, %rbx
-	movq	%rbx, %rax
-	mulq	(%rsp)                          # 8-byte Folded Reload
+	.p2align	4
+.LBB98_1:                               # %L51
+                                        # =>This Inner Loop Header: Depth=1
+	movq	%r11, 8(%rsp)                   # 8-byte Spill
+	movq	%rdx, 80(%rsp)                  # 8-byte Spill
+	movq	%r10, %rax
+	mulq	%r10
+	movq	%rax, -40(%rsp)                 # 8-byte Spill
+	movq	%rdx, 64(%rsp)                  # 8-byte Spill
+	movq	-32(%rsp), %rcx                 # 8-byte Reload
+	imulq	%rax, %rcx
+	movq	-48(%rsp), %rax                 # 8-byte Reload
+	mulq	%rcx
+	movq	%rdx, -120(%rsp)                # 8-byte Spill
+	movq	%rax, -8(%rsp)                  # 8-byte Spill
+	movq	-56(%rsp), %rax                 # 8-byte Reload
+	mulq	%rcx
 	movq	%rdx, -128(%rsp)                # 8-byte Spill
-	movq	%rax, 16(%rsp)                  # 8-byte Spill
-	movq	%rbx, %rax
-	mulq	-8(%rsp)                        # 8-byte Folded Reload
-	movq	%rdx, %r10
-	movq	%rax, 8(%rsp)                   # 8-byte Spill
-	movq	%rbx, %rax
-	mulq	-16(%rsp)                       # 8-byte Folded Reload
-	movq	%rdx, %rcx
-	movq	%rax, 48(%rsp)                  # 8-byte Spill
-	movq	%rbx, %rax
-	mulq	-24(%rsp)                       # 8-byte Folded Reload
-	movq	%rdx, %r11
-	movq	%rax, 40(%rsp)                  # 8-byte Spill
-	movq	%rbx, %rax
-	mulq	-32(%rsp)                       # 8-byte Folded Reload
-	movq	%rdx, %r15
-	movq	%rax, %r12
-	movq	%rbx, %rax
-	mulq	-48(%rsp)                       # 8-byte Folded Reload
-	movq	%rdx, %r13
-	addq	%r12, %r13
-	adcq	40(%rsp), %r15                  # 8-byte Folded Reload
-	adcq	48(%rsp), %r11                  # 8-byte Folded Reload
-	adcq	8(%rsp), %rcx                   # 8-byte Folded Reload
-	adcq	16(%rsp), %r10                  # 8-byte Folded Reload
-	movq	-128(%rsp), %rax                # 8-byte Reload
-	adcq	$0, %rax
-	addq	$-1, %r14
-	adcq	-88(%rsp), %r13                 # 8-byte Folded Reload
-	adcq	%r9, %r15
-	adcq	%r8, %r11
-	adcq	%rdi, %rcx
-	adcq	%rsi, %r10
-	adcq	%rbp, %rax
-	movq	%rax, %rbp
-	movq	-72(%rsp), %rsi                 # 8-byte Reload
-	movq	%rsi, %rax
-	mulq	-64(%rsp)                       # 8-byte Folded Reload
-	movq	%rdx, %r12
-	movq	%rdx, -88(%rsp)                 # 8-byte Spill
-	movq	%rax, %r9
-	movq	%rax, -128(%rsp)                # 8-byte Spill
-	movq	%rsi, %rax
-	mulq	-112(%rsp)                      # 8-byte Folded Reload
-	movq	%rdx, %r14
-	movq	%rdx, 16(%rsp)                  # 8-byte Spill
-	movq	%rax, %rbx
-	movq	%rax, 8(%rsp)                   # 8-byte Spill
-	movq	%rsi, %rax
-	mulq	%rsi
-	movq	%rax, %r8
-	movq	%rdx, %rdi
-	movq	32(%rsp), %rax                  # 8-byte Reload
-	addq	80(%rsp), %rax                  # 8-byte Folded Reload
-	movq	-80(%rsp), %rdx                 # 8-byte Reload
-	adcq	56(%rsp), %rdx                  # 8-byte Folded Reload
-	adcq	64(%rsp), %r8                   # 8-byte Folded Reload
-	adcq	%rbx, %rdi
-	movq	%r14, %rbx
-	adcq	%r9, %rbx
-	adcq	$0, %r12
-	addq	96(%rsp), %r13                  # 8-byte Folded Reload
-	adcq	%r15, %rax
-	movq	%rax, 32(%rsp)                  # 8-byte Spill
-	adcq	%r11, %rdx
-	movq	%rdx, -80(%rsp)                 # 8-byte Spill
-	adcq	%rcx, %r8
-	adcq	%r10, %rdi
-	adcq	%rbp, %rbx
-	adcq	$0, %r12
-	movq	-40(%rsp), %rcx                 # 8-byte Reload
-	imulq	%r13, %rcx
-	movq	%rcx, %rax
-	mulq	(%rsp)                          # 8-byte Folded Reload
-	movq	%rdx, %rsi
-	movq	%rax, -72(%rsp)                 # 8-byte Spill
-	movq	%rcx, %rax
-	mulq	-8(%rsp)                        # 8-byte Folded Reload
-	movq	%rdx, %rbp
-	movq	%rax, 96(%rsp)                  # 8-byte Spill
-	movq	%rcx, %rax
-	mulq	-16(%rsp)                       # 8-byte Folded Reload
-	movq	%rdx, %r14
-	movq	%rax, 80(%rsp)                  # 8-byte Spill
-	movq	%rcx, %rax
-	mulq	-24(%rsp)                       # 8-byte Folded Reload
-	movq	%rdx, %r11
-	movq	%rax, %r10
-	movq	%rcx, %rax
-	mulq	-32(%rsp)                       # 8-byte Folded Reload
-	movq	%rdx, %r15
-	movq	%rax, %r9
-	movq	%rcx, %rax
-	mulq	-48(%rsp)                       # 8-byte Folded Reload
-	movq	%rdx, %rcx
-	addq	%r9, %rcx
-	adcq	%r10, %r15
-	adcq	80(%rsp), %r11                  # 8-byte Folded Reload
-	adcq	96(%rsp), %r14                  # 8-byte Folded Reload
-	adcq	-72(%rsp), %rbp                 # 8-byte Folded Reload
-	adcq	$0, %rsi
-	addq	$-1, %r13
-	adcq	32(%rsp), %rcx                  # 8-byte Folded Reload
-	adcq	-80(%rsp), %r15                 # 8-byte Folded Reload
-	adcq	%r8, %r11
-	adcq	%rdi, %r14
-	adcq	%rbx, %rbp
-	adcq	%r12, %rsi
-	movq	-112(%rsp), %rdi                # 8-byte Reload
-	movq	%rdi, %rax
-	mulq	-64(%rsp)                       # 8-byte Folded Reload
-	movq	%rdx, %r9
-	movq	%rdx, 32(%rsp)                  # 8-byte Spill
-	movq	%rax, %r10
-	movq	%rax, -72(%rsp)                 # 8-byte Spill
-	movq	%rdi, %rax
-	mulq	%rdi
-	movq	%rax, %r12
-	movq	%rdx, %r8
-	movq	120(%rsp), %rax                 # 8-byte Reload
-	addq	88(%rsp), %rax                  # 8-byte Folded Reload
-	movq	24(%rsp), %rdx                  # 8-byte Reload
-	adcq	72(%rsp), %rdx                  # 8-byte Folded Reload
-	movq	-96(%rsp), %rdi                 # 8-byte Reload
-	adcq	8(%rsp), %rdi                   # 8-byte Folded Reload
-	adcq	16(%rsp), %r12                  # 8-byte Folded Reload
-	adcq	%r10, %r8
-	movq	%r9, %r10
-	adcq	$0, %r10
-	addq	112(%rsp), %rcx                 # 8-byte Folded Reload
-	adcq	%r15, %rax
-	movq	%rax, 120(%rsp)                 # 8-byte Spill
-	adcq	%r11, %rdx
-	movq	%rdx, 24(%rsp)                  # 8-byte Spill
-	adcq	%r14, %rdi
-	movq	%rdi, -96(%rsp)                 # 8-byte Spill
-	adcq	%rbp, %r12
-	adcq	%rsi, %r8
-	adcq	$0, %r10
-	movq	-40(%rsp), %rbx                 # 8-byte Reload
-	imulq	%rcx, %rbx
-	movq	%rbx, %rax
-	mulq	(%rsp)                          # 8-byte Folded Reload
-	movq	%rdx, %rsi
-	movq	%rax, -112(%rsp)                # 8-byte Spill
-	movq	%rbx, %rax
-	mulq	-8(%rsp)                        # 8-byte Folded Reload
-	movq	%rdx, %r15
-	movq	%rax, -80(%rsp)                 # 8-byte Spill
-	movq	%rbx, %rax
-	mulq	-16(%rsp)                       # 8-byte Folded Reload
-	movq	%rdx, %r11
-	movq	%rax, 112(%rsp)                 # 8-byte Spill
-	movq	%rbx, %rax
-	mulq	-24(%rsp)                       # 8-byte Folded Reload
-	movq	%rdx, %r13
-	movq	%rax, %rdi
-	movq	%rbx, %rax
-	mulq	-32(%rsp)                       # 8-byte Folded Reload
-	movq	%rdx, %rbp
-	movq	%rax, %r9
-	movq	%rbx, %rax
-	mulq	-48(%rsp)                       # 8-byte Folded Reload
-	movq	%rdx, %r14
-	addq	%r9, %r14
-	adcq	%rdi, %rbp
-	adcq	112(%rsp), %r13                 # 8-byte Folded Reload
-	adcq	-80(%rsp), %r11                 # 8-byte Folded Reload
-	adcq	-112(%rsp), %r15                # 8-byte Folded Reload
-	adcq	$0, %rsi
-	addq	$-1, %rcx
-	adcq	120(%rsp), %r14                 # 8-byte Folded Reload
-	adcq	24(%rsp), %rbp                  # 8-byte Folded Reload
-	adcq	-96(%rsp), %r13                 # 8-byte Folded Reload
-	adcq	%r12, %r11
-	adcq	%r8, %r15
-	adcq	%r10, %rsi
+	movq	%rax, 72(%rsp)                  # 8-byte Spill
 	movq	-64(%rsp), %rax                 # 8-byte Reload
-	mulq	%rax
-	movq	%rax, %r8
-	movq	%rdx, %rcx
-	movq	128(%rsp), %rax                 # 8-byte Reload
-	addq	104(%rsp), %rax                 # 8-byte Folded Reload
-	movq	-56(%rsp), %rdx                 # 8-byte Reload
-	adcq	-104(%rsp), %rdx                # 8-byte Folded Reload
-	movq	-120(%rsp), %rdi                # 8-byte Reload
-	adcq	-128(%rsp), %rdi                # 8-byte Folded Reload
-	movq	-88(%rsp), %r9                  # 8-byte Reload
-	adcq	-72(%rsp), %r9                  # 8-byte Folded Reload
-	adcq	32(%rsp), %r8                   # 8-byte Folded Reload
-	adcq	$0, %rcx
-	addq	160(%rsp), %r14                 # 8-byte Folded Reload
-	adcq	%rbp, %rax
-	movq	%rax, 128(%rsp)                 # 8-byte Spill
-	adcq	%r13, %rdx
-	movq	%rdx, -56(%rsp)                 # 8-byte Spill
-	adcq	%r11, %rdi
-	movq	%rdi, -120(%rsp)                # 8-byte Spill
-	adcq	%r15, %r9
-	movq	%r9, -88(%rsp)                  # 8-byte Spill
-	adcq	%rsi, %r8
-	adcq	$0, %rcx
-	movq	-40(%rsp), %rsi                 # 8-byte Reload
-	imulq	%r14, %rsi
-	movq	%rsi, %rax
-	mulq	(%rsp)                          # 8-byte Folded Reload
-	movq	%rax, -64(%rsp)                 # 8-byte Spill
-	movq	%rdx, %rdi
-	movq	%rsi, %rax
-	mulq	-8(%rsp)                        # 8-byte Folded Reload
-	movq	%rax, -112(%rsp)                # 8-byte Spill
-	movq	%rdx, %r15
-	movq	%rsi, %rax
-	mulq	-16(%rsp)                       # 8-byte Folded Reload
-	movq	%rax, %rbx
-	movq	%rdx, %r10
-	movq	%rsi, %rax
-	mulq	-24(%rsp)                       # 8-byte Folded Reload
+	mulq	%rcx
+	movq	%rdx, -104(%rsp)                # 8-byte Spill
+	movq	%rax, 56(%rsp)                  # 8-byte Spill
+	movq	-72(%rsp), %rax                 # 8-byte Reload
+	mulq	%rcx
+	movq	%rdx, %r9
+	movq	%rax, 48(%rsp)                  # 8-byte Spill
+	movq	%rcx, %rax
+	mulq	-80(%rsp)                       # 8-byte Folded Reload
+	movq	%rax, 40(%rsp)                  # 8-byte Spill
+	movq	%rdx, %rbx
+	shldq	$1, %r14, %r11
+	movq	%r11, -96(%rsp)                 # 8-byte Spill
+	movq	%rcx, %rax
+	mulq	-88(%rsp)                       # 8-byte Folded Reload
+	movq	%rdx, -112(%rsp)                # 8-byte Spill
+	movq	%r10, %rax
+	mulq	%r11
+	movq	%rax, 32(%rsp)                  # 8-byte Spill
+	movq	%r14, %rax
+	movq	%r14, -16(%rsp)                 # 8-byte Spill
+	movq	%rdx, %r14
+	movq	%rax, %rcx
+	shldq	$1, %r15, %rcx
+	movq	%rcx, -24(%rsp)                 # 8-byte Spill
+	movq	%r10, %rax
+	mulq	%rcx
 	movq	%rax, %r13
-	movq	%rdx, %r12
-	movq	%rsi, %rax
-	mulq	-32(%rsp)                       # 8-byte Folded Reload
-	movq	%rax, %rbp
+	movq	%rdx, %rsi
+	movq	%r12, %rax
+	shldq	$1, %rbp, %rax
+	mulq	%r10
+	movq	%rax, %rdi
+	movq	%rdx, %r8
+	leaq	(%rbp,%rbp), %rcx
+	movq	%r10, %rax
+	mulq	%rcx
+	movq	%rax, %rcx
 	movq	%rdx, %r11
-	movq	%rsi, %rax
+	movq	%r15, (%rsp)                    # 8-byte Spill
+	shldq	$1, %r12, %r15
+	movq	%r10, %rax
+	mulq	%r15
+	addq	64(%rsp), %rcx                  # 8-byte Folded Reload
+	adcq	%rdi, %r11
+	adcq	%r8, %rax
+	adcq	%r13, %rdx
+	adcq	32(%rsp), %rsi                  # 8-byte Folded Reload
+	adcq	$0, %r14
+	movq	-112(%rsp), %rdi                # 8-byte Reload
+	addq	40(%rsp), %rdi                  # 8-byte Folded Reload
+	adcq	48(%rsp), %rbx                  # 8-byte Folded Reload
+	adcq	56(%rsp), %r9                   # 8-byte Folded Reload
+	movq	-104(%rsp), %r13                # 8-byte Reload
+	adcq	72(%rsp), %r13                  # 8-byte Folded Reload
+	movq	-128(%rsp), %r10                # 8-byte Reload
+	adcq	-8(%rsp), %r10                  # 8-byte Folded Reload
+	movq	-120(%rsp), %r8                 # 8-byte Reload
+	adcq	$0, %r8
+	addq	$-1, -40(%rsp)                  # 8-byte Folded Spill
+	adcq	%rcx, %rdi
+	movq	%rdi, -112(%rsp)                # 8-byte Spill
+	adcq	%r11, %rbx
+	adcq	%rax, %r9
+	adcq	%rdx, %r13
+	movq	%r13, -104(%rsp)                # 8-byte Spill
+	adcq	%rsi, %r10
+	movq	%r10, -128(%rsp)                # 8-byte Spill
+	adcq	%r14, %r8
+	movq	%r8, -120(%rsp)                 # 8-byte Spill
+	movq	%rbp, %rax
+	mulq	-96(%rsp)                       # 8-byte Folded Reload
+	movq	%rdx, %r13
+	movq	%rax, -40(%rsp)                 # 8-byte Spill
+	movq	%rbp, %rax
+	mulq	-24(%rsp)                       # 8-byte Folded Reload
+	movq	%rdx, %r8
+	movq	%rax, %rdi
+	movq	%r15, %rax
+	mulq	%rbp
+	movq	%rax, %r15
+	movq	%rdx, %r10
+	leaq	(%r12,%r12), %rcx
+	movq	%rbp, %rax
+	mulq	%rcx
+	movq	%rdx, %r11
+	movq	%rax, %rsi
+	movq	%rbp, %rax
+	mulq	%rbp
+	movq	%rdx, %r14
+	addq	%rsi, %r14
+	adcq	%r15, %r11
+	adcq	%rdi, %r10
+	adcq	-40(%rsp), %r8                  # 8-byte Folded Reload
+	adcq	$0, %r13
+	addq	%rbx, %rax
+	movq	%rax, -40(%rsp)                 # 8-byte Spill
+	adcq	%r9, %r14
+	adcq	-104(%rsp), %r11                # 8-byte Folded Reload
+	adcq	-128(%rsp), %r10                # 8-byte Folded Reload
+	adcq	-120(%rsp), %r8                 # 8-byte Folded Reload
+	adcq	$0, %r13
+	movq	%r13, -120(%rsp)                # 8-byte Spill
+	movq	-32(%rsp), %rdi                 # 8-byte Reload
+	imulq	-112(%rsp), %rdi                # 8-byte Folded Reload
+	movq	%rdi, %rax
 	mulq	-48(%rsp)                       # 8-byte Folded Reload
 	movq	%rdx, %r9
-	movq	168(%rsp), %rdx                 # 8-byte Reload
+	movq	%rax, -128(%rsp)                # 8-byte Spill
+	movq	%rdi, %rax
+	mulq	-56(%rsp)                       # 8-byte Folded Reload
+	movq	%rdx, %rbx
+	movq	%rax, -104(%rsp)                # 8-byte Spill
+	movq	%rdi, %rax
+	mulq	-64(%rsp)                       # 8-byte Folded Reload
+	movq	%rdx, %rbp
+	movq	%rax, -8(%rsp)                  # 8-byte Spill
+	movq	%rdi, %rax
+	mulq	-72(%rsp)                       # 8-byte Folded Reload
+	movq	%rdx, %rsi
+	movq	%rax, %rcx
+	movq	%rdi, %rax
+	mulq	-80(%rsp)                       # 8-byte Folded Reload
+	movq	%rdx, %r13
+	movq	%rax, %r15
+	movq	%rdi, %rax
+	mulq	-88(%rsp)                       # 8-byte Folded Reload
+	movq	%rdx, %rdi
+	addq	%r15, %rdi
+	adcq	%rcx, %r13
+	adcq	-8(%rsp), %rsi                  # 8-byte Folded Reload
+	adcq	-104(%rsp), %rbp                # 8-byte Folded Reload
+	adcq	-128(%rsp), %rbx                # 8-byte Folded Reload
+	adcq	$0, %r9
+	addq	$-1, -112(%rsp)                 # 8-byte Folded Spill
+	adcq	-40(%rsp), %rdi                 # 8-byte Folded Reload
+	adcq	%r14, %r13
+	movq	%r13, -112(%rsp)                # 8-byte Spill
+	adcq	%r11, %rsi
+	adcq	%r10, %rbp
+	adcq	%r8, %rbx
+	adcq	-120(%rsp), %r9                 # 8-byte Folded Reload
+	movq	%r12, %rax
+	mulq	-96(%rsp)                       # 8-byte Folded Reload
+	movq	%rdx, %r10
+	movq	%rax, %r8
+	movq	-24(%rsp), %rax                 # 8-byte Reload
+	mulq	%r12
+	movq	%rax, %r14
+	movq	%rdx, %r11
+	movq	(%rsp), %rax                    # 8-byte Reload
+	leaq	(%rax,%rax), %rcx
+	movq	%r12, %rax
+	mulq	%rcx
+	movq	%rdx, %r13
+	movq	%rax, %r15
+	movq	%r12, %rax
+	mulq	%r12
+	movq	%rdx, %rcx
+	addq	%r15, %rcx
+	adcq	%r14, %r13
+	adcq	%r8, %r11
+	adcq	$0, %r10
+	addq	%rsi, %rax
+	movq	%rax, -120(%rsp)                # 8-byte Spill
+	adcq	%rbp, %rcx
+	adcq	%rbx, %r13
+	adcq	%r9, %r11
+	adcq	$0, %r10
+	movq	-32(%rsp), %r9                  # 8-byte Reload
+	imulq	%rdi, %r9
+	movq	%r9, %rax
+	mulq	-48(%rsp)                       # 8-byte Folded Reload
+	movq	%rdx, %r12
+	movq	%rax, -128(%rsp)                # 8-byte Spill
+	movq	%r9, %rax
+	mulq	-56(%rsp)                       # 8-byte Folded Reload
+	movq	%rdx, %r14
+	movq	%rax, -104(%rsp)                # 8-byte Spill
+	movq	%r9, %rax
+	mulq	-64(%rsp)                       # 8-byte Folded Reload
+	movq	%rdx, %rsi
+	movq	%rax, -24(%rsp)                 # 8-byte Spill
+	movq	%r9, %rax
+	mulq	-72(%rsp)                       # 8-byte Folded Reload
+	movq	%rdx, %rbx
+	movq	%rax, %r15
+	movq	%r9, %rax
+	mulq	-80(%rsp)                       # 8-byte Folded Reload
+	movq	%rdx, %r8
+	movq	%rax, %rbp
+	movq	%r9, %rax
+	mulq	-88(%rsp)                       # 8-byte Folded Reload
+	movq	%rdx, %r9
 	addq	%rbp, %r9
-	adcq	%r13, %r11
-	adcq	%rbx, %r12
-	adcq	-112(%rsp), %r10                # 8-byte Folded Reload
-	adcq	-64(%rsp), %r15                 # 8-byte Folded Reload
+	adcq	%r15, %r8
+	adcq	-24(%rsp), %rbx                 # 8-byte Folded Reload
+	adcq	-104(%rsp), %rsi                # 8-byte Folded Reload
+	adcq	-128(%rsp), %r14                # 8-byte Folded Reload
+	adcq	$0, %r12
+	addq	$-1, %rdi
+	adcq	-112(%rsp), %r9                 # 8-byte Folded Reload
+	adcq	-120(%rsp), %r8                 # 8-byte Folded Reload
+	adcq	%rcx, %rbx
+	movq	%rbx, -120(%rsp)                # 8-byte Spill
+	adcq	%r13, %rsi
+	adcq	%r11, %r14
+	adcq	%r10, %r12
+	movq	-96(%rsp), %rax                 # 8-byte Reload
+	movq	(%rsp), %r11                    # 8-byte Reload
+	mulq	%r11
+	movq	%rax, %rdi
+	movq	%rdx, %rbx
+	movq	-16(%rsp), %rax                 # 8-byte Reload
+	leaq	(%rax,%rax), %rcx
+	movq	%r11, %rax
+	mulq	%rcx
+	movq	%rdx, %r13
+	movq	%rax, %r10
+	movq	%r11, %rax
+	mulq	%r11
+	movq	%rdx, %rcx
+	addq	%r10, %rcx
+	adcq	%rdi, %r13
+	adcq	$0, %rbx
+	addq	%rsi, %rax
+	movq	%rax, -96(%rsp)                 # 8-byte Spill
+	adcq	%r14, %rcx
+	adcq	%r12, %r13
+	adcq	$0, %rbx
+	movq	-32(%rsp), %r11                 # 8-byte Reload
+	imulq	%r9, %r11
+	movq	%r11, %rax
+	mulq	-48(%rsp)                       # 8-byte Folded Reload
+	movq	%rdx, %r14
+	movq	%rax, -128(%rsp)                # 8-byte Spill
+	movq	%r11, %rax
+	mulq	-56(%rsp)                       # 8-byte Folded Reload
+	movq	%rdx, %rsi
+	movq	%rax, -104(%rsp)                # 8-byte Spill
+	movq	%r11, %rax
+	mulq	-64(%rsp)                       # 8-byte Folded Reload
+	movq	%rdx, -112(%rsp)                # 8-byte Spill
+	movq	%rax, %rbp
+	movq	%r11, %rax
+	mulq	-72(%rsp)                       # 8-byte Folded Reload
+	movq	%rdx, %rdi
+	movq	%rax, %r12
+	movq	%r11, %rax
+	mulq	-80(%rsp)                       # 8-byte Folded Reload
+	movq	%rdx, %r10
+	movq	%rax, %r15
+	movq	%r11, %rax
+	mulq	-88(%rsp)                       # 8-byte Folded Reload
+	movq	%rdx, %r11
+	addq	%r15, %r11
+	adcq	%r12, %r10
+	adcq	%rbp, %rdi
+	movq	-112(%rsp), %rax                # 8-byte Reload
+	adcq	-104(%rsp), %rax                # 8-byte Folded Reload
+	adcq	-128(%rsp), %rsi                # 8-byte Folded Reload
+	adcq	$0, %r14
+	addq	$-1, %r9
+	adcq	%r8, %r11
+	adcq	-120(%rsp), %r10                # 8-byte Folded Reload
+	adcq	-96(%rsp), %rdi                 # 8-byte Folded Reload
+	adcq	%rcx, %rax
+	movq	%rax, -112(%rsp)                # 8-byte Spill
+	adcq	%r13, %rsi
+	adcq	%rbx, %r14
+	movq	8(%rsp), %rax                   # 8-byte Reload
+	leaq	(%rax,%rax), %rcx
+	movq	-16(%rsp), %r8                  # 8-byte Reload
+	movq	%r8, %rax
+	mulq	%rcx
+	movq	%rdx, %r15
+	movq	%rax, %rcx
+	movq	%r8, %rax
+	mulq	%r8
+	movq	%rdx, %r12
+	addq	%rcx, %r12
+	adcq	$0, %r15
+	addq	%rsi, %rax
+	movq	%rax, -120(%rsp)                # 8-byte Spill
+	adcq	%r14, %r12
+	adcq	$0, %r15
+	movq	-32(%rsp), %rcx                 # 8-byte Reload
+	movq	%rcx, %r14
+	imulq	%r11, %r14
+	movq	%r14, %rax
+	mulq	-48(%rsp)                       # 8-byte Folded Reload
+	movq	%rdx, %rbx
+	movq	%rax, -128(%rsp)                # 8-byte Spill
+	movq	%r14, %rax
+	mulq	-56(%rsp)                       # 8-byte Folded Reload
+	movq	%rdx, -96(%rsp)                 # 8-byte Spill
+	movq	%rax, -104(%rsp)                # 8-byte Spill
+	movq	%r14, %rax
+	mulq	-64(%rsp)                       # 8-byte Folded Reload
+	movq	%rdx, %r8
+	movq	%rax, -16(%rsp)                 # 8-byte Spill
+	movq	%r14, %rax
+	mulq	-72(%rsp)                       # 8-byte Folded Reload
+	movq	%rdx, %r9
+	movq	%rax, %rsi
+	movq	%r14, %rax
+	mulq	-80(%rsp)                       # 8-byte Folded Reload
+	movq	%rdx, %r13
+	movq	%rax, %rbp
+	movq	%r14, %rax
+	mulq	-88(%rsp)                       # 8-byte Folded Reload
+	movq	%rdx, %r14
+	addq	%rbp, %r14
+	adcq	%rsi, %r13
+	adcq	-16(%rsp), %r9                  # 8-byte Folded Reload
+	adcq	-104(%rsp), %r8                 # 8-byte Folded Reload
+	movq	-96(%rsp), %rax                 # 8-byte Reload
+	adcq	-128(%rsp), %rax                # 8-byte Folded Reload
+	adcq	$0, %rbx
+	addq	$-1, %r11
+	adcq	%r10, %r14
+	adcq	%rdi, %r13
+	adcq	-112(%rsp), %r9                 # 8-byte Folded Reload
+	adcq	-120(%rsp), %r8                 # 8-byte Folded Reload
+	adcq	%r12, %rax
+	movq	%rax, -96(%rsp)                 # 8-byte Spill
+	adcq	%r15, %rbx
+	movq	%rcx, %r10
+	imulq	%r14, %r10
+	movq	%r10, %rax
+	mulq	-48(%rsp)                       # 8-byte Folded Reload
+	movq	%rdx, %rdi
+	movq	%rax, -112(%rsp)                # 8-byte Spill
+	movq	%r10, %rax
+	mulq	-56(%rsp)                       # 8-byte Folded Reload
+	movq	%rax, -120(%rsp)                # 8-byte Spill
+	movq	%rdx, %rcx
+	movq	%r10, %rax
+	mulq	-64(%rsp)                       # 8-byte Folded Reload
+	movq	%rax, -128(%rsp)                # 8-byte Spill
+	movq	%rdx, %r15
+	movq	%r10, %rax
+	mulq	-72(%rsp)                       # 8-byte Folded Reload
+	movq	%rax, %r11
+	movq	%rdx, %r12
+	movq	%r10, %rax
+	mulq	-80(%rsp)                       # 8-byte Folded Reload
+	movq	%rax, %rsi
+	movq	%rdx, %rbp
+	movq	%r10, %rax
+	mulq	-88(%rsp)                       # 8-byte Folded Reload
+	movq	%rdx, %r10
+	movq	8(%rsp), %rax                   # 8-byte Reload
+	mulq	%rax
+	addq	%rbx, %rax
+	adcq	$0, %rdx
+	addq	%rsi, %r10
+	adcq	%r11, %rbp
+	adcq	-128(%rsp), %r12                # 8-byte Folded Reload
+	adcq	-120(%rsp), %r15                # 8-byte Folded Reload
+	adcq	-112(%rsp), %rcx                # 8-byte Folded Reload
 	adcq	$0, %rdi
 	addq	$-1, %r14
-	movq	%r15, %r14
-	movq	%r10, %r15
-	adcq	128(%rsp), %r9                  # 8-byte Folded Reload
-	adcq	-56(%rsp), %r11                 # 8-byte Folded Reload
-	adcq	-120(%rsp), %r12                # 8-byte Folded Reload
-	adcq	-88(%rsp), %r15                 # 8-byte Folded Reload
-	adcq	%r8, %r14
-	adcq	%rcx, %rdi
+	movq	%rcx, %r14
+	adcq	%r13, %r10
+	adcq	%r9, %rbp
+	adcq	%r8, %r12
+	adcq	-96(%rsp), %r15                 # 8-byte Folded Reload
+	adcq	%rax, %r14
+	movq	%rdi, %r11
+	adcq	%rdx, %r11
+	movq	80(%rsp), %rdx                  # 8-byte Reload
 	decq	%rdx
-	jne	.LBB96_1
+	jne	.LBB98_1
 # %bb.2:                                # %L52
-	movq	%r9, %rax
-	movq	136(%rsp), %r10                 # 8-byte Reload
-	subq	(%r10), %rax
-	movq	%r11, %rcx
-	sbbq	8(%r10), %rcx
+	movq	%r10, %rax
+	movq	16(%rsp), %r9                   # 8-byte Reload
+	subq	(%r9), %rax
+	movq	%rbp, %rcx
+	sbbq	8(%r9), %rcx
 	movq	%r12, %rdx
-	sbbq	16(%r10), %rdx
+	sbbq	16(%r9), %rdx
 	movq	%r15, %rsi
-	sbbq	24(%r10), %rsi
-	movq	%rdi, %rbx
+	sbbq	24(%r9), %rsi
 	movq	%r14, %rdi
-	sbbq	32(%r10), %rdi
-	movq	%rbx, %r8
-	sbbq	40(%r10), %r8
+	sbbq	32(%r9), %rdi
+	movq	%r11, %r8
+	sbbq	40(%r9), %r8
 	cmovbq	%r14, %rdi
-	movq	144(%rsp), %r10                 # 8-byte Reload
-	movq	%rdi, 32(%r10)
-	cmovbq	%rbx, %r8
-	movq	%r8, 40(%r10)
+	movq	24(%rsp), %r9                   # 8-byte Reload
+	movq	%rdi, 32(%r9)
+	cmovbq	%r11, %r8
+	movq	%r8, 40(%r9)
 	cmovbq	%r12, %rdx
-	movq	%rdx, 16(%r10)
+	movq	%rdx, 16(%r9)
 	cmovbq	%r15, %rsi
-	movq	%rsi, 24(%r10)
-	cmovbq	%r9, %rax
-	movq	%rax, (%r10)
-	cmovbq	%r11, %rcx
-	movq	%rcx, 8(%r10)
-	addq	$176, %rsp
+	movq	%rsi, 24(%r9)
+	cmovbq	%r10, %rax
+	movq	%rax, (%r9)
+	cmovbq	%rbp, %rcx
+	movq	%rcx, 8(%r9)
+	addq	$88, %rsp
 	popq	%rbx
 	popq	%r12
 	popq	%r13
@@ -12105,8 +12686,8 @@ mcl_fp_sqrLoopNF6L:                     # @mcl_fp_sqrLoopNF6L
 	popq	%r15
 	popq	%rbp
 	retq
-.Lfunc_end96:
-	.size	mcl_fp_sqrLoopNF6L, .Lfunc_end96-mcl_fp_sqrLoopNF6L
+.Lfunc_end98:
+	.size	mcl_fp_sqrLoopNF6L, .Lfunc_end98-mcl_fp_sqrLoopNF6L
                                         # -- End function
 	.p2align	4                               # -- Begin function mcl_fp2_mulPre6L
 	.type	.Lmcl_fp2_mulPre6L,@function
@@ -12393,8 +12974,8 @@ mcl_fp_sqrLoopNF6L:                     # @mcl_fp_sqrLoopNF6L
 	popq	%r15
 	popq	%rbp
 	retq
-.Lfunc_end97:
-	.size	.Lmcl_fp2_mulPre6L, .Lfunc_end97-.Lmcl_fp2_mulPre6L
+.Lfunc_end99:
+	.size	.Lmcl_fp2_mulPre6L, .Lfunc_end99-.Lmcl_fp2_mulPre6L
                                         # -- End function
 	.globl	mcl_fp2_add6L                   # -- Begin function mcl_fp2_add6L
 	.p2align	4
@@ -12498,8 +13079,8 @@ mcl_fp2_add6L:                          # @mcl_fp2_add6L
 	popq	%r15
 	popq	%rbp
 	retq
-.Lfunc_end98:
-	.size	mcl_fp2_add6L, .Lfunc_end98-mcl_fp2_add6L
+.Lfunc_end100:
+	.size	mcl_fp2_add6L, .Lfunc_end100-mcl_fp2_add6L
                                         # -- End function
 	.globl	mcl_fp2_sub6L                   # -- Begin function mcl_fp2_sub6L
 	.p2align	4
@@ -12611,8 +13192,8 @@ mcl_fp2_sub6L:                          # @mcl_fp2_sub6L
 	popq	%r15
 	popq	%rbp
 	retq
-.Lfunc_end99:
-	.size	mcl_fp2_sub6L, .Lfunc_end99-mcl_fp2_sub6L
+.Lfunc_end101:
+	.size	mcl_fp2_sub6L, .Lfunc_end101-mcl_fp2_sub6L
                                         # -- End function
 	.globl	mcl_fp2_neg6L                   # -- Begin function mcl_fp2_neg6L
 	.p2align	4
@@ -12638,7 +13219,7 @@ mcl_fp2_neg6L:                          # @mcl_fp2_neg6L
 	movq	16(%rsi), %rbp
 	orq	%rbp, %rcx
 	orq	%rax, %rcx
-	je	.LBB100_1
+	je	.LBB102_1
 # %bb.2:                                # %L53
 	movq	40(%rdx), %rax
 	movq	32(%rdx), %r8
@@ -12652,15 +13233,15 @@ mcl_fp2_neg6L:                          # @mcl_fp2_neg6L
 	sbbq	%r14, %r9
 	sbbq	%r12, %r8
 	sbbq	%r10, %rax
-	jmp	.LBB100_3
-.LBB100_1:
+	jmp	.LBB102_3
+.LBB102_1:
 	xorl	%ecx, %ecx
 	xorl	%ebx, %ebx
 	xorl	%r11d, %r11d
 	xorl	%r9d, %r9d
 	xorl	%r8d, %r8d
 	xorl	%eax, %eax
-.LBB100_3:                              # %L55
+.LBB102_3:                              # %L55
 	movq	%rcx, (%rdi)
 	movq	%rbx, 8(%rdi)
 	movq	%r11, 16(%rdi)
@@ -12680,7 +13261,7 @@ mcl_fp2_neg6L:                          # @mcl_fp2_neg6L
 	movq	64(%rsi), %r12
 	orq	%r12, %rcx
 	orq	%rax, %rcx
-	je	.LBB100_4
+	je	.LBB102_4
 # %bb.5:                                # %L56
 	movq	40(%rdx), %rax
 	movq	32(%rdx), %rsi
@@ -12694,15 +13275,15 @@ mcl_fp2_neg6L:                          # @mcl_fp2_neg6L
 	sbbq	%r11, %r8
 	sbbq	%r14, %rsi
 	sbbq	%r9, %rax
-	jmp	.LBB100_6
-.LBB100_4:
+	jmp	.LBB102_6
+.LBB102_4:
 	xorl	%ecx, %ecx
 	xorl	%edx, %edx
 	xorl	%r10d, %r10d
 	xorl	%r8d, %r8d
 	xorl	%esi, %esi
 	xorl	%eax, %eax
-.LBB100_6:                              # %L58
+.LBB102_6:                              # %L58
 	movq	%rcx, 48(%rdi)
 	movq	%rdx, 56(%rdi)
 	movq	%r10, 64(%rdi)
@@ -12716,8 +13297,8 @@ mcl_fp2_neg6L:                          # @mcl_fp2_neg6L
 	popq	%r15
 	popq	%rbp
 	retq
-.Lfunc_end100:
-	.size	mcl_fp2_neg6L, .Lfunc_end100-mcl_fp2_neg6L
+.Lfunc_end102:
+	.size	mcl_fp2_neg6L, .Lfunc_end102-mcl_fp2_neg6L
                                         # -- End function
 	.globl	mcl_fp2_mul2_6L                 # -- Begin function mcl_fp2_mul2_6L
 	.p2align	4
@@ -12727,8 +13308,8 @@ mcl_fp2_mul2_6L:                        # @mcl_fp2_mul2_6L
 	movq	%rdx, %rcx
 	movq	%rsi, %rdx
 	jmp	mcl_fp2_add6L@PLT               # TAILCALL
-.Lfunc_end101:
-	.size	mcl_fp2_mul2_6L, .Lfunc_end101-mcl_fp2_mul2_6L
+.Lfunc_end103:
+	.size	mcl_fp2_mul2_6L, .Lfunc_end103-mcl_fp2_mul2_6L
                                         # -- End function
 	.globl	mcl_fp2_mul_u1_6L               # -- Begin function mcl_fp2_mul_u1_6L
 	.p2align	4
@@ -12943,8 +13524,8 @@ mcl_fp2_mul_u1_6L:                      # @mcl_fp2_mul_u1_6L
 	popq	%r15
 	popq	%rbp
 	retq
-.Lfunc_end102:
-	.size	mcl_fp2_mul_u1_6L, .Lfunc_end102-mcl_fp2_mul_u1_6L
+.Lfunc_end104:
+	.size	mcl_fp2_mul_u1_6L, .Lfunc_end104-mcl_fp2_mul_u1_6L
                                         # -- End function
 	.globl	mcl_fp2_sqr_u1_6L               # -- Begin function mcl_fp2_sqr_u1_6L
 	.p2align	4
@@ -13061,8 +13642,8 @@ mcl_fp2_sqr_u1_6L:                      # @mcl_fp2_sqr_u1_6L
 	popq	%r15
 	popq	%rbp
 	retq
-.Lfunc_end103:
-	.size	mcl_fp2_sqr_u1_6L, .Lfunc_end103-mcl_fp2_sqr_u1_6L
+.Lfunc_end105:
+	.size	mcl_fp2_sqr_u1_6L, .Lfunc_end105-mcl_fp2_sqr_u1_6L
                                         # -- End function
 	.globl	mcl_fp2Dbl_mulPre_u1_6L         # -- Begin function mcl_fp2Dbl_mulPre_u1_6L
 	.p2align	4
@@ -13269,8 +13850,8 @@ mcl_fp2Dbl_mulPre_u1_6L:                # @mcl_fp2Dbl_mulPre_u1_6L
 	popq	%r15
 	popq	%rbp
 	retq
-.Lfunc_end104:
-	.size	mcl_fp2Dbl_mulPre_u1_6L, .Lfunc_end104-mcl_fp2Dbl_mulPre_u1_6L
+.Lfunc_end106:
+	.size	mcl_fp2Dbl_mulPre_u1_6L, .Lfunc_end106-mcl_fp2Dbl_mulPre_u1_6L
                                         # -- End function
 	.globl	mcl_fp2Dbl_sqrPre_u1_6L         # -- Begin function mcl_fp2Dbl_sqrPre_u1_6L
 	.p2align	4
@@ -13399,8 +13980,8 @@ mcl_fp2Dbl_sqrPre_u1_6L:                # @mcl_fp2Dbl_sqrPre_u1_6L
 	popq	%r15
 	popq	%rbp
 	retq
-.Lfunc_end105:
-	.size	mcl_fp2Dbl_sqrPre_u1_6L, .Lfunc_end105-mcl_fp2Dbl_sqrPre_u1_6L
+.Lfunc_end107:
+	.size	mcl_fp2Dbl_sqrPre_u1_6L, .Lfunc_end107-mcl_fp2Dbl_sqrPre_u1_6L
                                         # -- End function
 	.globl	mcl_fp2_mul_u5_6L               # -- Begin function mcl_fp2_mul_u5_6L
 	.p2align	4
@@ -13768,8 +14349,8 @@ mcl_fp2_mul_u5_6L:                      # @mcl_fp2_mul_u5_6L
 	popq	%r15
 	popq	%rbp
 	retq
-.Lfunc_end106:
-	.size	mcl_fp2_mul_u5_6L, .Lfunc_end106-mcl_fp2_mul_u5_6L
+.Lfunc_end108:
+	.size	mcl_fp2_mul_u5_6L, .Lfunc_end108-mcl_fp2_mul_u5_6L
                                         # -- End function
 	.globl	mcl_fp2_sqr_u5_6L               # -- Begin function mcl_fp2_sqr_u5_6L
 	.p2align	4
@@ -14041,8 +14622,8 @@ mcl_fp2_sqr_u5_6L:                      # @mcl_fp2_sqr_u5_6L
 	popq	%r15
 	popq	%rbp
 	retq
-.Lfunc_end107:
-	.size	mcl_fp2_sqr_u5_6L, .Lfunc_end107-mcl_fp2_sqr_u5_6L
+.Lfunc_end109:
+	.size	mcl_fp2_sqr_u5_6L, .Lfunc_end109-mcl_fp2_sqr_u5_6L
                                         # -- End function
 	.globl	mcl_fp2Dbl_mulPre_u5_6L         # -- Begin function mcl_fp2Dbl_mulPre_u5_6L
 	.p2align	4
@@ -14404,8 +14985,8 @@ mcl_fp2Dbl_mulPre_u5_6L:                # @mcl_fp2Dbl_mulPre_u5_6L
 	popq	%r15
 	popq	%rbp
 	retq
-.Lfunc_end108:
-	.size	mcl_fp2Dbl_mulPre_u5_6L, .Lfunc_end108-mcl_fp2Dbl_mulPre_u5_6L
+.Lfunc_end110:
+	.size	mcl_fp2Dbl_mulPre_u5_6L, .Lfunc_end110-mcl_fp2Dbl_mulPre_u5_6L
                                         # -- End function
 	.globl	mcl_fp2Dbl_sqrPre_u5_6L         # -- Begin function mcl_fp2Dbl_sqrPre_u5_6L
 	.p2align	4
@@ -14686,8 +15267,8 @@ mcl_fp2Dbl_sqrPre_u5_6L:                # @mcl_fp2Dbl_sqrPre_u5_6L
 	popq	%r15
 	popq	%rbp
 	retq
-.Lfunc_end109:
-	.size	mcl_fp2Dbl_sqrPre_u5_6L, .Lfunc_end109-mcl_fp2Dbl_sqrPre_u5_6L
+.Lfunc_end111:
+	.size	mcl_fp2Dbl_sqrPre_u5_6L, .Lfunc_end111-mcl_fp2Dbl_sqrPre_u5_6L
                                         # -- End function
 	.globl	mcl_fp2_mul_xi_u1x1_6L          # -- Begin function mcl_fp2_mul_xi_u1x1_6L
 	.p2align	4
@@ -14806,8 +15387,8 @@ mcl_fp2_mul_xi_u1x1_6L:                 # @mcl_fp2_mul_xi_u1x1_6L
 	popq	%r15
 	popq	%rbp
 	retq
-.Lfunc_end110:
-	.size	mcl_fp2_mul_xi_u1x1_6L, .Lfunc_end110-mcl_fp2_mul_xi_u1x1_6L
+.Lfunc_end112:
+	.size	mcl_fp2_mul_xi_u1x1_6L, .Lfunc_end112-mcl_fp2_mul_xi_u1x1_6L
                                         # -- End function
 	.globl	mcl_fp2Dbl_mul_xi_u1x1_6L       # -- Begin function mcl_fp2Dbl_mul_xi_u1x1_6L
 	.p2align	4
@@ -15017,8 +15598,8 @@ mcl_fp2Dbl_mul_xi_u1x1_6L:              # @mcl_fp2Dbl_mul_xi_u1x1_6L
 	popq	%r15
 	popq	%rbp
 	retq
-.Lfunc_end111:
-	.size	mcl_fp2Dbl_mul_xi_u1x1_6L, .Lfunc_end111-mcl_fp2Dbl_mul_xi_u1x1_6L
+.Lfunc_end113:
+	.size	mcl_fp2Dbl_mul_xi_u1x1_6L, .Lfunc_end113-mcl_fp2Dbl_mul_xi_u1x1_6L
                                         # -- End function
 	.globl	mcl_fp2_mul_xi_u1x9_6L          # -- Begin function mcl_fp2_mul_xi_u1x9_6L
 	.p2align	4
@@ -15381,8 +15962,8 @@ mcl_fp2_mul_xi_u1x9_6L:                 # @mcl_fp2_mul_xi_u1x9_6L
 	popq	%r15
 	popq	%rbp
 	retq
-.Lfunc_end112:
-	.size	mcl_fp2_mul_xi_u1x9_6L, .Lfunc_end112-mcl_fp2_mul_xi_u1x9_6L
+.Lfunc_end114:
+	.size	mcl_fp2_mul_xi_u1x9_6L, .Lfunc_end114-mcl_fp2_mul_xi_u1x9_6L
                                         # -- End function
 	.globl	mcl_fp2Dbl_mul_xi_u1x9_6L       # -- Begin function mcl_fp2Dbl_mul_xi_u1x9_6L
 	.p2align	4
@@ -15886,8 +16467,8 @@ mcl_fp2Dbl_mul_xi_u1x9_6L:              # @mcl_fp2Dbl_mul_xi_u1x9_6L
 	popq	%r15
 	popq	%rbp
 	retq
-.Lfunc_end113:
-	.size	mcl_fp2Dbl_mul_xi_u1x9_6L, .Lfunc_end113-mcl_fp2Dbl_mul_xi_u1x9_6L
+.Lfunc_end115:
+	.size	mcl_fp2Dbl_mul_xi_u1x9_6L, .Lfunc_end115-mcl_fp2Dbl_mul_xi_u1x9_6L
                                         # -- End function
 	.globl	mcl_fp2_mul_xi_u5x0_6L          # -- Begin function mcl_fp2_mul_xi_u5x0_6L
 	.p2align	4
@@ -16069,8 +16650,8 @@ mcl_fp2_mul_xi_u5x0_6L:                 # @mcl_fp2_mul_xi_u5x0_6L
 	popq	%r15
 	popq	%rbp
 	retq
-.Lfunc_end114:
-	.size	mcl_fp2_mul_xi_u5x0_6L, .Lfunc_end114-mcl_fp2_mul_xi_u5x0_6L
+.Lfunc_end116:
+	.size	mcl_fp2_mul_xi_u5x0_6L, .Lfunc_end116-mcl_fp2_mul_xi_u5x0_6L
                                         # -- End function
 	.globl	mcl_fp2Dbl_mul_xi_u5x0_6L       # -- Begin function mcl_fp2Dbl_mul_xi_u5x0_6L
 	.p2align	4
@@ -16336,7 +16917,7 @@ mcl_fp2Dbl_mul_xi_u5x0_6L:              # @mcl_fp2Dbl_mul_xi_u5x0_6L
 	popq	%r15
 	popq	%rbp
 	retq
-.Lfunc_end115:
-	.size	mcl_fp2Dbl_mul_xi_u5x0_6L, .Lfunc_end115-mcl_fp2Dbl_mul_xi_u5x0_6L
+.Lfunc_end117:
+	.size	mcl_fp2Dbl_mul_xi_u5x0_6L, .Lfunc_end117-mcl_fp2Dbl_mul_xi_u5x0_6L
                                         # -- End function
 	.section	".note.GNU-stack","",@progbits

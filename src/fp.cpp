@@ -505,6 +505,9 @@ static void setLLVMCode(Op& op)
 		set_llvm_fp2(op, N, op.u, op.xi_a); // no change if (N, u, xi_a) is not supported
 	}
 	if (!op.isFullBit && nocarry) {
+		set_llvm_fp_sqrNC(op, N); // no change if N is not supported
+	}
+	if (op.p[N - 1] < Unit(-1) / 5) { // p < R/5
 		set_llvm_fp_sqrLoop(op, N); // no change if N is not supported
 	}
 	// fpDbl_mulPre / fpDbl_sqrPre stay bint::get_mul(N) / get_sqr(N): they do
