@@ -973,19 +973,75 @@ def sqrPre_raw(unit, x, N):
   return z
 
 
-# sqr: z = x^2 R^-1 mod p as a call to mul(z, x, x). The fused variant
-# (sqrPre_raw + emit_montRed in one function) needs fewer muls
-# (N(N+1)/2 + N^2 + N = 63 vs 2N^2 + N = 78 for N=6) but loses to mul(x, x)
-# on both Xeon w9-3495X and Apple M4 : sqrPre_raw keeps the whole 2N-limb
-# product live when the serial reduction starts, which the register file
-# cannot hold, and the saved muls are eaten by spills (mcl-ff memo.md 2026-07-27).
-# mulF is the mul of the same shape.
-def gen_fp_sqr(name, fs, mulF):
+# returns x[i] * Y_i (i{(N-i+1) unit}) for x = [x[0], ..., x[N-1]], where
+#   Y_i = x[i] + 2 sum_{j>i} x[j] 2^(unit (j-i)),
+# so sum_i (x[i] * Y_i) 2^(2 unit i) = x^2. Requires 2x < 2^(unit N).
+def emit_sqrRow(unit, x, i):
+  N = len(x)
+  unit2 = unit * 2
+  ys = [x[i]]
+  for j in range(i + 1, N):
+    y = shl(x[j], 1)
+    if j > i + 1: # the top bit of x[i] is not a part of 2 sum_{j>i}
+      y = or_(y, lshr(x[j - 1], unit - 1))
+    ys.append(y)
+  xy = [mul(zext(x[i], unit2), zext(y, unit2)) for y in ys]
+  w = (N - i + 1) * unit
+  LL = zext(pack([trunc(v, unit) for v in xy]), w)
+  HH = zext(pack([trunc(lshr(v, unit), unit) for v in xy]), w)
+  return add(LL, shl(HH, unit))
+
+
+# returns x^2 R^-1 mod p in [0, 2p) (i{N unit}) for x = [x[0], ..., x[N-1]] < p.
+# The loop of emit_mont with the rows of emit_sqrRow (N(N+1)/2 muls instead of
+# N^2), the same as gen_montSqrWoAdx of fp_generator.hpp. Only the N+1 unit
+# accumulator t is live, unlike sqrPre_raw + emit_montRed.
+# Requires p < R/4. With B = 2^unit:
+#   row < B 2p <= B R/2 and t < 3p + R/B < R before each row, so t + row < B R,
+#   the last t = (x^2 + Q p)/R < p/4 + p.
+def emit_montSqr(unit, x, pp, rp, mulPv):
+  N = len(x)
+  bu = N * unit + unit
+  for i in range(N):
+    xy = emit_sqrRow(unit, x, i)
+    if i == 0:
+      t = xy
+    else:
+      t = add(t, shl(zext(xy, bu), i * unit))
+    q = mul(trunc(t, unit), rp)
+    t = emit_montAddShr(t, call(mulPv, pp, q), unit)
+  return trunc(t, N * unit)
+
+
+# sqr: z = x^2 R^-1 mod p.
+# If mulPv is given (p < R/4, i.e. fs.nocarry, is required) then the dedicated
+# squaring emit_montSqr: 57 (N=6) / 26 (N=4) muls + N for q vs 72 / 32 + N of
+# mul(x, x). On Xeon w9-3495X it is 3-10% (latency) / 11-19% (throughput)
+# faster than mul(x, x) for N=6, and about the same / 7-9% for N=4
+# (memo.md 2026-12-16).
+# Otherwise a call to mul(z, x, x), where mulF is the mul of the same shape.
+# Another variant, sqrPre_raw + emit_montRed in one function, has the same
+# number of muls as emit_montSqr but loses to mul(x, x) in latency on both
+# Xeon w9-3495X and Apple M4: sqrPre_raw keeps the whole 2N-limb product live
+# when the serial reduction starts, which the register file cannot hold, and
+# the saved muls are eaten by spills (mcl-ff memo.md 2026-07-27).
+def gen_fp_sqr(name, fs, mulF, mulPv=None):
   unit = fs.unit
+  N = fs.N
   resetGlobalIdx()
   pz = IntPtr(unit)
   px = IntPtr(unit)
   args = [pz, px] + fs.extraArgs()
+  if mulPv is not None:
+    assert not fs.isFullBit and fs.nocarry
+    with Function(name, Void, *args, private=False, noalias=False) as f:
+      pp = fs.getPP(args)
+      rp = fs.getRp(pp)
+      x = [load(getelementptr(px, i)) for i in range(N)]
+      t = emit_montSqr(unit, x, pp, rp, mulPv)
+      storeN(emit_condSubP(unit, t, loadN(pp, N)), pz)
+      ret(Void)
+    return f
   with Function(name, Void, *args, private=False) as f:
     call(mulF, pz, px, px, *fs.passArgs(args))
     ret(Void)
@@ -1305,17 +1361,22 @@ def gen_fp2Dbl_mul_xi(name, fs, offsetDbl, u=1, xi_a=1):
 #   mcl_fp_neg{N}L(y, x, p) and, for isFullBit in (True, False) with the
 #   suffix '_' / 'NF' (mul2) or '' / 'NF' (sqr), mcl_fp_mul2_{N}L /
 #   mcl_fp_mul2NF{N}L(y, x, p) = add(y, x, x, p) and mcl_fp_sqr{N}L /
-#   mcl_fp_sqrNF{N}L(y, x, p) = mont(y, x, x, p).
+#   mcl_fp_sqrNF{N}L(y, x, p) = mont(y, x, x, p),
+#   mcl_fp_sqrNC{N}L(y, x, p) : the dedicated squaring for p < R/4 (nocarry),
+#   only for unit = 64 (not measured for unit = 32).
 # addF[isFullBit] / montF[isFullBit] : the Functions of mcl_fp_add{NF}{N}L / mcl_fp_mont{NF}{N}L
+# mulPv(px, y) returns i{N*unit+unit} = px[0..N] * y.
 # The list of the functions is also in src/gen_llvm_proto.py (prototypes and
 # the registration to Op); update both.
-def gen_generic_fp(unit, N, addF, montF):
+def gen_generic_fp(unit, N, addF, montF, mulPv):
   gen_fp_neg(f'mcl_fp_neg{N}L', FieldShape(unit, N, False, False))
   for isFullBit in (True, False):
     fs = FieldShape(unit, N, isFullBit, False)
     nf = '' if isFullBit else 'NF'
     gen_mul2(f'mcl_fp_mul2{"_" if isFullBit else "NF"}{N}L', fs, addF[isFullBit])
     gen_fp_sqr(f'mcl_fp_sqr{nf}{N}L', fs, montF[isFullBit])
+  if unit == 64:
+    gen_fp_sqr(f'mcl_fp_sqrNC{N}L', FieldShape(unit, N, False, True), montF[False], mulPv)
 
 
 # name(z, x, n, p): z = x^(2^n) (n >= 1 is not checked) by n Montgomery

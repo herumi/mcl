@@ -129,6 +129,7 @@ gen_fp2Dbl_u_tbl = [
 # bit = 256 and 384 and the (u, xi_a) of the pairing curves of primetbl.py:
 #   mcl_fp_{add,sub,mont,montRed}{NF}{N}L, mcl_fpDbl_{add,sub}{N}L (above),
 #   mcl_fp_neg{N}L, mcl_fp_mul2_{N}L / mcl_fp_mul2NF{N}L, mcl_fp_sqr{N}L / mcl_fp_sqrNF{N}L,
+#   mcl_fp_sqrNC{N}L (p < R/4, unit = 64 only),
 #   mcl_fp2_{add,sub,neg}{N}L, mcl_fp2_mul2_{N}L,
 #   mcl_fp2_{mul,sqr}_u{u}_{N}L, mcl_fp2Dbl_{mulPre,sqrPre}_u{u}_{N}L,
 #   mcl_fp2_mul_xi_u{u}x{xi_a}_{N}L, mcl_fp2Dbl_mul_xi_u{u}x{xi_a}_{N}L
@@ -215,6 +216,9 @@ print('#if MCL_SIZEOF_UNIT == 4')
 gen_generic_proto(genN32tbl, 32)
 print('#else')
 gen_generic_proto(genN64tbl, 64)
+print('// z = x^2 for p < R/4 (common.gen_fp_sqr with mulPv)')
+for N in genN64tbl:
+	print(f'void mcl_fp_sqrNC{N}L({void3u});')
 print('// z = x^(2^n) for n >= 1 (common.gen_fp_sqrLoop)')
 for N in genN64tbl:
 	print(f'void mcl_fp_sqrLoopNF{N}L(Unit*, const Unit*, size_t, const Unit*);')
@@ -234,6 +238,22 @@ print('	default: return false;')
 print('	}')
 print('	op.fp_mul = op.fp_mulA_; // used in toMont/fromMont')
 print('	return true;')
+print('}')
+print('// replace op.fp_sqrA_ by the dedicated squaring of N units; false if N is not supported (then op is not changed).')
+print('// The caller checks p not full bit and p < R/4.')
+print('static inline bool set_llvm_fp_sqrNC(Op& op, size_t N)')
+print('{')
+print('#if MCL_SIZEOF_UNIT == 8')
+print('	switch (N) {')
+for N in genN64tbl:
+	print(f'	case {N}: op.fp_sqrA_ = mcl_fp_sqrNC{N}L; return true;')
+print('	default: return false;')
+print('	}')
+print('#else')
+print('	(void)op;')
+print('	(void)N;')
+print('	return false;')
+print('#endif')
 print('}')
 print('// set op.fp_sqrLoop of N units; false if N is not supported (then op is not changed).')
 print('// The caller checks p not full bit and p < R/4.')
