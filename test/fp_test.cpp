@@ -448,6 +448,36 @@ void powTest()
 	CYBOZU_TEST_EQUAL(z, x);
 }
 
+// compare pow with the binary method for large exponents
+void powLargeTest()
+{
+	const size_t bitN = Fp::getOp().bitSize;
+	cybozu::XorShift rg;
+	for (int i = 0; i < 200; i++) {
+		mpz_class e;
+		if (i < 50) {
+			// a long run of zeros in the middle
+			e = (mpz_class(1) << (bitN - 1 - i)) + i;
+		} else if (i < 100) {
+			// trailing zeros
+			e = mpz_class(i * 2 + 1) << (i - 50);
+		} else {
+			mcl::gmp::getRand(e, 1 + (i * 7) % bitN, rg);
+		}
+		Fp x, y, z;
+		x.setByCSPRNG(rg);
+		y = 1;
+		for (size_t j = mcl::gmp::getBitSize(e); j > 0; j--) {
+			Fp::sqr(y, y);
+			if (mcl::gmp::testBit(e, j - 1)) y *= x;
+		}
+		Fp::pow(z, x, e);
+		CYBOZU_TEST_EQUAL(z, y);
+		Fp::pow(x, x, e); // the same variable
+		CYBOZU_TEST_EQUAL(x, y);
+	}
+}
+
 void mulUnitTest()
 {
 	Fp x(-1), y, z;
@@ -1089,6 +1119,7 @@ void mainTest()
 		opeTest();
 		mulUnitTest();
 		powTest();
+		powLargeTest();
 		powNegTest();
 		powFpTest();
 		powGmp();

@@ -22,6 +22,8 @@
 
 namespace mcl {
 
+template<int tag, size_t maxBitSize> class FpT;
+
 namespace local {
 
 template<class T>
@@ -194,6 +196,22 @@ inline size_t argminWforPow(size_t size)
 	return 5;
 }
 
+// z = z^(2^n)
+template<class F>
+void sqrLoopT(F& z, size_t n)
+{
+	for (size_t i = 0; i < n; i++) {
+		F::sqr(z, z);
+	}
+}
+
+// FpT has the dedicated function (n >= 1)
+template<int tag, size_t maxBitSize>
+void sqrLoopT(FpT<tag, maxBitSize>& z, size_t n)
+{
+	FpT<tag, maxBitSize>::sqrLoop(z, z, n);
+}
+
 // z = x^y[yn]
 template<class F>
 void powUnit(F& z, const F& x, const Unit *y, size_t yn)
@@ -240,14 +258,20 @@ void powUnit(F& z, const F& x, const Unit *y, size_t yn)
 	for (size_t i = 1; i < tblSize; i++) {
 		F::mul(tbl[i], tbl[i - 1], x2);
 	}
-	z = 1;
-	for (size_t i = 0; i < bn; i++) {
-		F::sqr(z, z);
+	// y != 0, so the top digit bin[bn-1] is not zero
+	assert(bin[bn-1]);
+	z = tbl[(bin[bn-1]-1)/2];
+	size_t sqrN = 0; // the number of pending squarings
+	for (size_t i = 1; i < bn; i++) {
+		sqrN++;
 		uint8_t v = bin[bn-1-i];
 		if (v) {
+			sqrLoopT(z, sqrN);
 			F::mul(z, z, tbl[(v-1)/2]);
+			sqrN = 0;
 		}
 	}
+	if (sqrN) sqrLoopT(z, sqrN);
 }
 
 template<class T>
