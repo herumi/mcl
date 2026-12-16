@@ -462,7 +462,7 @@ void powLargeTest()
 			// trailing zeros
 			e = mpz_class(i * 2 + 1) << (i - 50);
 		} else {
-			mcl::gmp::getRand(e, 1 + (i * 7) % bitN, rg);
+			mcl::gmp::getRand(e, 2 + (i * 7) % (bitN - 1), rg);
 		}
 		Fp x, y, z;
 		x.setByCSPRNG(rg);
