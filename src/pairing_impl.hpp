@@ -309,31 +309,35 @@ inline void fasterSqrN(Fp12& y, size_t n)
 }
 /*
 	y = x^z for z = 0x44e992b44a6909f1 of BN_SNARK1 and x in the cyclotomic subgroup
-	an addition-subtraction chain with x^15 and x^19 : 62 sqr + 13 mul
-	z = 19 * (2^58 - 2^55 + 2^53 + 2^47 + 2^40 - 2^34 + 2^26 - 2^19 + 2^12 - 2^9) - 2^24 - 15
-	found by misc/snark1_chain.py
+	an addition-subtraction chain with the dictionary {15, 19, 133} : 62 sqr + 12 mul
+	z = 133 2^55 + 19 2^53 + 19 2^47 + 19 2^40 - 19 2^34 + 19 2^26 - 2^24 - 19 2^19 + 133 2^9 - 15
+	found by misc/snark1_chain.cpp (the previous chain with {15, 19} was 62 sqr + 13 mul)
 */
 inline void pow_zSNARK1(Fp12& y, const Fp12& x)
 {
-	// tbl[0] = x^19, tbl[1] = x^-19, tbl[2] = x^-1, tbl[3] = x^-15
-	Fp12 tbl[4], x4, x15, t;
+	// tbl[0] = x^19, tbl[1] = x^-19, tbl[2] = x^-1, tbl[3] = x^-15, tbl[4] = x^133
+	Fp12 tbl[5], x4, x15, t;
 	Fp12::unitaryInv(tbl[2], x);
 	fasterSqr(t, x);
 	fasterSqr(x4, t);
 	fasterSqr(t, x4);
 	fasterSqr(t, t); // x^16
 	Fp12::mul(x15, t, tbl[2]);
-	Fp12::mul(tbl[0], x15, x4);
+	Fp12::mul(tbl[0], x15, x4); // x^19
 	Fp12::unitaryInv(tbl[1], tbl[0]);
 	Fp12::unitaryInv(tbl[3], x15);
+	fasterSqr(t, tbl[0]);
+	fasterSqr(t, t);
+	fasterSqr(t, t); // x^152
+	Fp12::mul(tbl[4], t, tbl[1]); // x^133
 	// t = (t^(2^shift)) * tbl[idx] from the top digit
 	static const struct {
 		uint8_t shift;
 		uint8_t idx;
 	} step[] = {
-		{ 3, 1 }, { 2, 0 }, { 6, 0 }, { 7, 0 }, { 6, 1 }, { 8, 0 }, { 2, 2 }, { 5, 1 }, { 7, 0 }, { 3, 1 }, { 9, 3 },
+		{ 2, 0 }, { 6, 0 }, { 7, 0 }, { 6, 1 }, { 8, 0 }, { 2, 2 }, { 5, 1 }, { 10, 4 }, { 9, 3 },
 	};
-	t = tbl[0];
+	t = tbl[4];
 	for (size_t i = 0; i < CYBOZU_NUM_OF_ARRAY(step); i++) {
 		fasterSqrN(t, step[i].shift);
 		t *= tbl[step[i].idx];
