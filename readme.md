@@ -11,6 +11,10 @@ which supports the optimal Ate pairing over bn254 (a.k.a. alt_bn128; `BN_SNARK1`
 It also supports the group operations of the Grumpkin curves (the 2-cycle partners of BN curves).
 
 # News
+- v4.48
+  - improve the performance of Fp::squareRoot for bn254 and BLS12-381 (thanks to verifyhash in [PR #246](https://github.com/herumi/mcl/pull/246))
+  - improve the performance of Fp::pow for x64/M4 and Fp::sqr for M4
+  - update the list of supported curves
 - v4.47
   - improve the performance of Fp::mul on aarch64 and on Intel E-cores
   - improve the performance of mulVec (MSM) on Apple M4 by considering P/E cores
@@ -114,11 +118,17 @@ Core Ultra: 1 thread on a P-core (16 threads)
   - BN254: a BN curve over the 254-bit prime p(z) where z = -(2^62 + 2^55 + 1). This is not the curve called bn254 (alt_bn128) in other libraries.
   - BN\_SNARK1: the curve called bn254 or alt_bn128 in other libraries (Ethereum, gnark, ...); a BN curve over a 254-bit prime p such that n := p + 1 - t has high 2-adicity.
   - BN382 (= BN381\_1): a BN curve over the 382-bit prime p(z) where z = -(2^94 + 2^76 + 2^72 + 1).
-  - BN462: a BN curve over the 462-bit prime p(z) where z = 2^114 + 2^101 - 2^14 - 1 (not available in the default build, which supports up to 384 bits; see [Compatibility](#compatibility)).
+  - BN462: a BN curve over the 462-bit prime p(z) where z = 2^114 + 2^101 - 2^14 - 1 (see the note below).
 - BLS12\_381
 - BLS12\_377
+- BLS12\_461: a BLS12 curve over a 461-bit prime where z = -(2^77 - 2^50 - 2^33) (see the note below).
 - Grumpkin: y^2 = x^3 - 17 over the Fr of BN\_SNARK1 (the 2-cycle with BN\_SNARK1, class `GG`, the group operations only, requires `MCL_USE_GRUMPKIN=1` and `MCL_FP_BIT=256`)
 - Grumpkin382: y^2 = x^3 + 2 over the Fr of BN382 (the 2-cycle with BN382, class `GG`, the group operations only, requires `MCL_USE_GRUMPKIN=2` and `MCL_FP_BIT=MCL_FR_BIT=384`)
+
+See [How to build with Grumpkin](#how-to-build-with-grumpkin) to use the Grumpkin curves.
+
+Note: BN462 and BLS12\_461 require `MCL_FP_BIT` > 384, which is not available by default because `MCL_FP_BIT` and `MCL_FR_BIT` must be at most 384.
+See [Compatibility](#version-v3-includes-breaking-changes-to-libdll-specifications) to enlarge the limit. These curves are not covered by the regular tests.
 
 # BLS signature
 See [bls](https://github.com/herumi/bls) if you want mcl for BLS-signature.
@@ -152,6 +162,25 @@ make -j4 CXX=clang++
 
 - `lib/libmcl.a`: static library
 - `lib/libmcl.so`: shared library
+
+## How to build with Grumpkin
+
+The class `GG` (the Grumpkin curves) is not available in the default build. `MCL_USE_GRUMPKIN` enables it and fixes the pairing curve.
+
+```
+# BN_SNARK1 and Grumpkin
+mkdir -p lib256 obj256 bin256
+make -j4 bin256/grumpkin_test.exe MCL_FP_BIT=256 MCL_FR_BIT=256 MCL_USE_GRUMPKIN=1 LIB_DIR=lib256 OBJ_DIR=obj256 EXE_DIR=bin256
+bin256/grumpkin_test.exe
+
+# BN382 and Grumpkin382
+mkdir -p lib384 obj384 bin384
+make -j4 bin384/grumpkin_test.exe MCL_FP_BIT=384 MCL_FR_BIT=384 MCL_USE_GRUMPKIN=2 LIB_DIR=lib384 OBJ_DIR=obj384 EXE_DIR=bin384
+bin384/grumpkin_test.exe
+```
+- `lib256/libmcl.a` and `lib384/libmcl.a` are the static libraries. Compile your program with the same `MCL_FP_BIT`, `MCL_FR_BIT`, and `MCL_USE_GRUMPKIN` as the library.
+- Call `initGrumpkin()` instead of `initPairing()`. The initialization of another curve fails (see [api.md](api.md#parameter-settings-and-supported-curves)).
+- See [How to build on 64-bit Windows with Visual Studio](#how-to-build-on-64-bit-windows-with-visual-studio) for `mklib.bat`.
 
 ## How to make from src/{base,bint}{32,64}.ll
 
