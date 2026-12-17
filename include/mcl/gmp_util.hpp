@@ -1098,7 +1098,16 @@ struct Modp {
 			if (N > maxUnitSize) return false;
 			// x < 2^((N-1) BIT) < p because (N-1) BIT + 2 <= bitLen(p)
 			bint::copyN(y, x, xN);
-			bint::clearN(y + xN, N - xN);
+			// false positive of gcc -O3: y has N units, but gcc knows only N <= maxUnitSize (e.g. Fr of BLS12-381 with MCL_FP_BIT=384)
+#if defined(__GNUC__) && !defined(__clang__)
+	#pragma GCC diagnostic push
+	#pragma GCC diagnostic ignored "-Warray-bounds"
+	#pragma GCC diagnostic ignored "-Wstringop-overflow"
+#endif
+			for (size_t i = xN; i < N; i++) y[i] = 0;
+#if defined(__GNUC__) && !defined(__clang__)
+	#pragma GCC diagnostic pop
+#endif
 			return true;
 		}
 		// xx[N+1] = r 2^BIT + w ; r is kept in xx[1..N] ; two buffers because modp1 does not accept overlap

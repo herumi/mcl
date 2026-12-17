@@ -168,7 +168,16 @@ private:
 			z.isNeg_ = yNeg;
 			return;
 		}
-		if (x.size() > 1 || x.buf_[0] >= (Unit)y) {
+		// false positive of gcc: buf_[0] is always set because size() >= 1
+#if defined(__GNUC__) && !defined(__clang__)
+	#pragma GCC diagnostic push
+	#pragma GCC diagnostic ignored "-Wmaybe-uninitialized"
+#endif
+		const bool isGe = x.size() > 1 || x.buf_[0] >= (Unit)y;
+#if defined(__GNUC__) && !defined(__clang__)
+	#pragma GCC diagnostic pop
+#endif
+		if (isGe) {
 			usub1(z, x.buf_, x.size(), y);
 			z.isNeg_ = x.isNeg_;
 		} else {
