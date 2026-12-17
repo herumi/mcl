@@ -1,0 +1,52 @@
+e c19139cb84c680a6e14116da060561765e05aa45a1c72a34f082305b61f3f51
+cost 289
+tbl 2 1 1
+tbl 3 1 2
+tbl 5 2 3
+tbl 10 5 5
+tbl 13 3 10
+tbl 15 2 13
+tbl 30 15 15
+tbl 45 15 30
+tbl 75 30 45
+tbl 150 75 75
+tbl 163 13 150
+tbl 313 150 163
+tbl 343 30 313
+tbl 686 343 343
+tbl 1029 343 686
+tbl 1034 5 1029
+tbl 2063 1029 1034
+first 1034
+sqrmul 0 2063
+sqrmul 12 313
+sqrmul 3 1
+sqrmul 6 343
+sqrmul 11 75
+sqrmul 5 45
+sqrmul 16 313
+sqrmul 2 75
+sqrmul 7 1029
+sqrmul 16 1029
+sqrmul 2 343
+sqrmul 6 163
+sqrmul 5 163
+sqrmul 15 343
+sqrmul 7 163
+sqrmul 5 313
+sqrmul 5 2063
+sqrmul 15 343
+sqrmul 4 313
+sqrmul 9 45
+sqrmul 8 13
+sqrmul 8 313
+sqrmul 9 163
+sqrmul 8 75
+sqrmul 9 2063
+sqrmul 7 163
+sqrmul 14 343
+sqrmul 1 45
+sqrmul 8 15
+sqrmul 9 313
+sqrmul 5 163
+sqrmul 3 313

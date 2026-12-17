@@ -2390,12 +2390,8 @@ bool initMsm(int curveType, uint32_t (*splitRaw)(Unit *a, Unit *b, const Unit *x
 	const MsmCurvePara *para = 0;
 	for (size_t i = 0; i < CYBOZU_NUM_OF_ARRAY(g_msmCurveTbl); i++) {
 		const MsmCurvePara& t = g_msmCurveTbl[i];
-		if (t.curveType != curveType || t.pN != op.N) continue;
-		bool eq = true;
-		for (size_t j = 0; j < op.N; j++) {
-			if (t.p[j] != op.p[j]) eq = false;
-		}
-		if (eq) {
+		// curveType : b3 depends on the curve, pId : the modulus of Fp is that of the curve
+		if (t.curveType == curveType && t.pId == op.pId) {
 			para = &t;
 			break;
 		}

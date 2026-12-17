@@ -3,22 +3,21 @@
 	the constants of the curves for the AVX-512 IFMA MSM (src/msm_avx.cpp)
 	Fp is represented by MSM_N limbs of 52 bits in the Montgomery form with R52 = 2^(52 MSM_N) (FpM),
 	while the Montgomery form of Fp uses R64 = 2^(64 pN). The curves with bits(p) <= 52 MSM_N - 2 are listed.
-	initMsm selects the entry by p and expands the constants to the SIMD lanes.
+	initMsm selects the entry by the curve type and the id of p, and expands the constants to the SIMD lanes.
 */
 struct MsmCurvePara {
 	int curveType; // MCL_BN254, MCL_BLS12_381, ...
-	size_t pN; // the number of 64-bit limbs of p (= Fp::getOp().N)
-	int b; // y^2 = x^3 + b (EcMT::specialB_ : Plus1 / Plus4 / GenericB ; may be negative)
-	uint64_t p[6]; // p in 64-bit limbs
+	int pId;
+	int b; // y^2 = x^3 + b (EcMT::specialB_: Plus1 / Plus4 / GenericB; may be negative)
 	uint64_t rp; // -p^-1 mod 2^52
 	uint64_t ap[8]; // p in 52-bit limbs
 	uint64_t R[8]; // R52 mod p (one)
 	uint64_t R2[8]; // R52^2 mod p
 	uint64_t rawOne[8]; // 1
-	uint64_t m64to52[8]; // R52 (R52 / R64) mod p : Fp -> FpM by FpM::mul
-	uint64_t m52to64[8]; // R52 (R64 / R52) mod p : FpM -> Fp by FpM::mul
-	uint64_t m52to64s[6]; // R64 (R64 / R52) mod p in 64-bit limbs : FpM -> Fp by Fp::mul
-	uint64_t invR52[6]; // R52^-1 mod p in 64-bit limbs : FpM -> Fp by Fp::mul if Fp is not in the Montgomery form (secp256k1)
+	uint64_t m64to52[8]; // R52 (R52 / R64) mod p: Fp -> FpM by FpM::mul
+	uint64_t m52to64[8]; // R52 (R64 / R52) mod p: FpM -> Fp by FpM::mul
+	uint64_t m52to64s[6]; // R64 (R64 / R52) mod p in 64-bit limbs: FpM -> Fp by Fp::mul
+	uint64_t invR52[6]; // R52^-1 mod p in 64-bit limbs: FpM -> Fp by Fp::mul if Fp is not in the Montgomery form (secp256k1)
 	uint64_t rw[8]; // a primitive cube root of unity (for mulLambda)
 	uint64_t b3[8]; // 3 b of y^2 = x^3 + b
 };
@@ -26,8 +25,7 @@ struct MsmCurvePara {
 static const size_t MSM_N = 5; // the number of 52-bit limbs
 static const MsmCurvePara g_msmCurveTbl[] = {
 	{ // BN254
-		0, 4, 2,
-		{ 0xa700000000000013, 0x6121000000000013, 0xba344d8000000008, 0x2523648240000001, 0x0, 0x0 }, // p
+		0, mcl::fp::PRIME_BN254_P, 2,
 		0x35e50d79435e5, // rp
 		{ 0x13, 0x13a70, 0x8612100, 0x1ba344d800, 0x252364824000 }, // ap
 		{ 0xffffffffff7d6, 0xfffffff78e3df, 0xffffc6643d1ff, 0xff41fd86b2fff, 0xacad0087fff }, // R
@@ -41,8 +39,7 @@ static const MsmCurvePara g_msmCurveTbl[] = {
 		{ 0xfffffffffcef1, 0xffffffcd41ccf, 0xfffea5d35caff, 0xfb8a36f3e47ff, 0x1b9d7bb0bfff }, // b3
 	},
 	{ // BN-SNARK
-		4, 4, 3,
-		{ 0x3c208c16d87cfd47, 0x97816a916871ca8d, 0xb85045b68181585d, 0x30644e72e131a029, 0x0, 0x0 }, // p
+		4, mcl::fp::PRIME_BN_SNARK1_P, 3,
 		0x20782e4866389, // rp
 		{ 0x8c16d87cfd47, 0x916871ca8d3c2, 0x181585d97816a, 0xa029b85045b68, 0x30644e72e131 }, // ap
 		{ 0x20880f6fce4b4, 0x49baa989a8455, 0x18f014a498908, 0x724f85a9201d8, 0x1f16424e1bb7 }, // R
@@ -56,8 +53,7 @@ static const MsmCurvePara g_msmCurveTbl[] = {
 		{ 0xf9016747317f1, 0xc085bce228433, 0x68051c8a04a35, 0xe3fb1960c4790, 0x25d2cc80937a }, // b3
 	},
 	{ // secp256k1
-		102, 4, 7,
-		{ 0xfffffffefffffc2f, 0xffffffffffffffff, 0xffffffffffffffff, 0xffffffffffffffff, 0x0, 0x0 }, // p
+		102, mcl::fp::PRIME_SECP256K1_P, 7,
 		0x8091dd2253531, // rp
 		{ 0xffffefffffc2f, 0xfffffffffffff, 0xfffffffffffff, 0xfffffffffffff, 0xffffffffffff }, // ap
 		{ 0x1000003d10, 0x0, 0x0, 0x0, 0x0 }, // R
@@ -71,8 +67,7 @@ static const MsmCurvePara g_msmCurveTbl[] = {
 		{ 0x15000050250, 0x0, 0x0, 0x0, 0x0 }, // b3
 	},
 	{ // Grumpkin
-		110, 4, -17,
-		{ 0x43e1f593f0000001, 0x2833e84879b97091, 0xb85045b68181585d, 0x30644e72e131a029, 0x0, 0x0 }, // p
+		110, mcl::fp::PRIME_BN_SNARK1_R, -17,
 		0x1f593efffffff, // rp
 		{ 0x1f593f0000001, 0x4879b9709143e, 0x181585d2833e8, 0xa029b85045b68, 0x30644e72e131 }, // ap
 		{ 0xb6b753fffffac, 0x380f271055b9d, 0x18f016ecef7c8, 0x724f85a9201d8, 0x1f16424e1bb7 }, // R
@@ -91,8 +86,7 @@ static const MsmCurvePara g_msmCurveTbl[] = {
 static const size_t MSM_N = 8; // the number of 52-bit limbs
 static const MsmCurvePara g_msmCurveTbl[] = {
 	{ // BN254
-		0, 4, 2,
-		{ 0xa700000000000013, 0x6121000000000013, 0xba344d8000000008, 0x2523648240000001, 0x0, 0x0 }, // p
+		0, mcl::fp::PRIME_BN254_P, 2,
 		0x35e50d79435e5, // rp
 		{ 0x13, 0x13a70, 0x8612100, 0x1ba344d800, 0x252364824000, 0x0, 0x0, 0x0 }, // ap
 		{ 0xef7c253ac8e10, 0x2390d3637da1a, 0x1c7f3b7f7ac18, 0x3f95f57c58e5f, 0x89bc5c02a69, 0x0, 0x0, 0x0 }, // R
@@ -106,8 +100,7 @@ static const MsmCurvePara g_msmCurveTbl[] = {
 		{ 0x9ce8df60b544d, 0xd564f454de231, 0xaafb6476ce790, 0x7d8206b5c7e3a, 0xe833dfebe77, 0x0, 0x0, 0x0 }, // b3
 	},
 	{ // BN-SNARK
-		4, 4, 3,
-		{ 0x3c208c16d87cfd47, 0x97816a916871ca8d, 0xb85045b68181585d, 0x30644e72e131a029, 0x0, 0x0 }, // p
+		4, mcl::fp::PRIME_BN_SNARK1_P, 3,
 		0x20782e4866389, // rp
 		{ 0x8c16d87cfd47, 0x916871ca8d3c2, 0x181585d97816a, 0xa029b85045b68, 0x30644e72e131, 0x0, 0x0, 0x0 }, // ap
 		{ 0xe8446cfc4da46, 0xf0d3cf3fbccd9, 0x4c97a69608145, 0x34b7c85e3197, 0x1798cd75599e, 0x0, 0x0, 0x0 }, // R
@@ -121,8 +114,7 @@ static const MsmCurvePara g_msmCurveTbl[] = {
 		{ 0x7621ebf7b75a, 0x31d082136e4a1, 0x50fec3e0685cb, 0x9d007f73e50b1, 0x12cdff54a1c7, 0x0, 0x0, 0x0 }, // b3
 	},
 	{ // BLS12-381
-		5, 6, 4,
-		{ 0xb9feffffffffaaab, 0x1eabfffeb153ffff, 0x6730d2a0f6b0f624, 0x64774b84f38512bf, 0x4b1ba7b6434bacd7, 0x1a0111ea397fe69a }, // p
+		5, mcl::fp::PRIME_BLS12_381_P, 4,
 		0x3fffcfffcfffd, // rp
 		{ 0xeffffffffaaab, 0xfeb153ffffb9f, 0x6b0f6241eabff, 0x12bf6730d2a0f, 0x764774b84f385, 0x1ba7b6434bacd, 0x1ea397fe69a4b, 0x1a011 }, // ap
 		{ 0x6480ea8e9b9af, 0x65766c8fe444f, 0x8b540fea96f7d, 0x3b2ee82efd422, 0xa6723e5f0ade5, 0xff6eb6fdd4230, 0xe06ef23c24a25, 0x14c8e }, // R
@@ -136,8 +128,7 @@ static const MsmCurvePara g_msmCurveTbl[] = {
 		{ 0x460afeaf7b431, 0xcd5122beb5b19, 0xc4664aadd2de0, 0x1d78417c77713, 0xa4d7d1f9b9711, 0x4b2b884890e, 0x717302e000d24, 0xf618 }, // b3
 	},
 	{ // BLS12-377
-		8, 6, 1,
-		{ 0x8508c00000000001, 0x170b5d4430000000, 0x1ef3622fba094800, 0x1a22d9f300f5138f, 0xc63b05c06ca1493b, 0x1ae3a4617c510ea }, // p
+		8, mcl::fp::PRIME_BLS12_377_P, 1,
 		0x8bfffffffffff, // rp
 		{ 0x8c00000000001, 0x4430000000850, 0xa094800170b5d, 0x138f1ef3622fb, 0xb1a22d9f300f5, 0x3b05c06ca1493, 0xa4617c510eac6, 0x1ae3 }, // ap
 		{ 0x33f67abdcbccf, 0x13a714cde2ff1, 0x80ef04efd57bd, 0x68acd5a37c3a6, 0x8c63c8655a9bd, 0x7b4891129d194, 0xb78d3aa6ef92f, 0x28 }, // R
@@ -151,8 +142,7 @@ static const MsmCurvePara g_msmCurveTbl[] = {
 		{ 0x9be370396366d, 0x3af53e69a8fd3, 0x82cd0ecf80737, 0x3a0680ea74af3, 0xa52b59300fd38, 0x71d9b337d74bd, 0x26a7aff4ceb8e, 0x7a }, // b3
 	},
 	{ // secp256k1
-		102, 4, 7,
-		{ 0xfffffffefffffc2f, 0xffffffffffffffff, 0xffffffffffffffff, 0xffffffffffffffff, 0x0, 0x0 }, // p
+		102, mcl::fp::PRIME_SECP256K1_P, 7,
 		0x8091dd2253531, // rp
 		{ 0xffffefffffc2f, 0xfffffffffffff, 0xfffffffffffff, 0xfffffffffffff, 0xffffffffffff, 0x0, 0x0, 0x0 }, // ap
 		{ 0x0, 0x0, 0x0, 0x1000003d10, 0x0, 0x0, 0x0, 0x0 }, // R
@@ -166,8 +156,7 @@ static const MsmCurvePara g_msmCurveTbl[] = {
 		{ 0x0, 0x0, 0x0, 0x15000050250, 0x0, 0x0, 0x0, 0x0 }, // b3
 	},
 	{ // Grumpkin
-		110, 4, -17,
-		{ 0x43e1f593f0000001, 0x2833e84879b97091, 0xb85045b68181585d, 0x30644e72e131a029, 0x0, 0x0 }, // p
+		110, mcl::fp::PRIME_BN_SNARK1_R, -17,
 		0x1f593efffffff, // rp
 		{ 0x1f593f0000001, 0x4879b9709143e, 0x181585d2833e8, 0xa029b85045b68, 0x30644e72e131, 0x0, 0x0, 0x0 }, // ap
 		{ 0x81bd8ebb7ae00, 0x9c483e9406ee8, 0x84bf72d076add, 0xfbf4e590c2b81, 0x1df79fc3ff54, 0x0, 0x0, 0x0 }, // R
@@ -181,8 +170,7 @@ static const MsmCurvePara g_msmCurveTbl[] = {
 		{ 0x126470a685620, 0xecd2b694c6f72, 0x908cdac8c32e2, 0xd36d4e31ec235, 0x1434fa504845, 0x0, 0x0, 0x0 }, // b3
 	},
 	{ // BN382
-		1, 6, 2,
-		{ 0x13, 0x1380052e00, 0x4004620095040000, 0x5b710818ac000008, 0xe42de125b0015840, 0x240026400f3d82b2 }, // p
+		1, mcl::fp::PRIME_BN382_P, 2,
 		0x35e50d79435e5, // rp
 		{ 0x13, 0x1380052e00000, 0x5040000000000, 0x8400462009, 0x5b710818ac00, 0x2de125b001584, 0x6400f3d82b2e4, 0x24002 }, // ap
 		{ 0xfff78e41dc6c8, 0x25cd3e4ffffff, 0x45fff7555c3d5, 0x7ff84ef0eb381, 0xfa6c40bc97574, 0x4747601ebc7f4, 0x5f4cf61c45004, 0x149fb }, // R
@@ -196,8 +184,7 @@ static const MsmCurvePara g_msmCurveTbl[] = {
 		{ 0xffcd558b2a877, 0xa84f6655fffff, 0xb33fcc00296fe, 0xffb919985d4eb, 0xcd6452e6ebcba, 0x2208cfa866f31, 0xfcae9211c76d, 0xfbdd }, // b3
 	},
 	{ // Grumpkin382
-		111, 6, 2,
-		{ 0xd, 0x1080046200, 0xe0042f008e3e0000, 0x5b710818ac000007, 0xe42de125b0015840, 0x240026400f3d82b2 }, // p
+		111, mcl::fp::PRIME_BN382_R, 2,
 		0xb13b13b13b13b, // rp
 		{ 0xd, 0x1080046200000, 0xe3e0000000000, 0x7e0042f008, 0x5b710818ac00, 0x2de125b001584, 0x6400f3d82b2e4, 0x24002 }, // ap
 		{ 0xfffa38e9b1c38, 0x8272972ffffff, 0x7cfff8aab082a, 0xbff8a8719ab58, 0xfa6c40bcc201d, 0x4747601ebc7f4, 0x5f4cf61c45004, 0x149fb }, // R

@@ -8,6 +8,7 @@
 #define MCL_DLL_EXPORT
 #include <mcl/bn.hpp>
 #include <stdint.h>
+#include "prime_tbl.hpp" // PrimeId (the key of msm_avx_para.h)
 /*
 	the kernel is in msm_avx_impl.hpp, included twice: for G1 (mcl::msm) and for GG (Grumpkin / Grumpkin382, mcl::msm_gg, only if MCL_USE_GRUMPKIN != 0)
 	MCL_MSM_IFMA=1: the 256-bit version by AVX2 + AVX-IFMA (src/avx_ifma.hpp, 4 lanes) in mcl::msm_ifma (and mcl::msm_ifma_gg)

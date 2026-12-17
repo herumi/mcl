@@ -242,14 +242,19 @@ void testBench(const G1& P, const G2& Q)
 	CYBOZU_TEST_EQUAL(e1, e2);
 }
 
-inline void SquareRootPrecomputeTest(const mpz_class& p)
+#include "../src/prime_tbl.hpp"
+
+// the precomputed values of the prime table are the same as the computed ones
+inline void SquareRootPrecomputeTest(const mcl::fp::Op& op, int pId)
 {
-	mcl::SquareRoot sq1, sq2;
-	bool b;
-	sq1.set(&b, p, true);
-	CYBOZU_TEST_ASSERT(b);
+	const mcl::SquareRoot& sq1 = op.sq;
+	CYBOZU_TEST_EQUAL(op.pId, pId);
 	CYBOZU_TEST_ASSERT(sq1.isPrecomputed());
-	sq2.set(&b, p, false);
+	mcl::SquareRoot sq2;
+	bool b;
+	sq2.set(&b, op.mp);
+	CYBOZU_TEST_ASSERT(b);
+	CYBOZU_TEST_ASSERT(!sq2.isPrecomputed());
 	CYBOZU_TEST_ASSERT(sq1 == sq2);
 	if (sq1 != sq2) {
 		puts("dump");
@@ -263,10 +268,18 @@ inline void SquareRootPrecomputeTest(const mpz_class& p)
 
 void testSquareRoot()
 {
-	if (getCurveParam() == mcl::BN254 || getCurveParam() == mcl::BLS12_381) {
-		SquareRootPrecomputeTest(Fp::getOp().mp);
-		SquareRootPrecomputeTest(Fr::getOp().mp);
+	const int curveType = getCurveParam().curveType;
+	const int pId = mcl::fp::getPrimeIdOfCurve(curveType, false);
+	const int rId = mcl::fp::getPrimeIdOfCurve(curveType, true);
+	if (pId == mcl::fp::PRIME_UNKNOWN) {
+		// not in the table of the supported primes
+		CYBOZU_TEST_EQUAL(Fp::getOp().pId, 0);
+		CYBOZU_TEST_EQUAL(Fr::getOp().pId, 0);
+		CYBOZU_TEST_ASSERT(!Fp::getOp().sq.isPrecomputed());
+		return;
 	}
+	SquareRootPrecomputeTest(Fp::getOp(), pId);
+	SquareRootPrecomputeTest(Fr::getOp(), rId);
 }
 
 void testLagrange()

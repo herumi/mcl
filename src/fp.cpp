@@ -167,6 +167,7 @@ CoreNum getCoreNum()
 #include <mcl/gg_def.hpp>
 #endif
 #include "fp_tower_impl.hpp"
+#include "prime_tbl.hpp"
 
 namespace mcl {
 
@@ -504,6 +505,9 @@ static void setLLVMCode(Op& op)
 		set_llvm_fp2(op, N, op.u, op.xi_a); // no change if (N, u, xi_a) is not supported
 	}
 	if (!op.isFullBit && nocarry) {
+		set_llvm_fp_sqrNC(op, N); // no change if N is not supported
+	}
+	if (op.p[N - 1] < Unit(-1) / 5) { // p < R/5
 		set_llvm_fp_sqrLoop(op, N); // no change if N is not supported
 	}
 	// fpDbl_mulPre / fpDbl_sqrPre stay bint::get_mul(N) / get_sqr(N): they do
@@ -552,18 +556,48 @@ static bool initForMont(Op& op, const Unit *p, Mode mode)
 	return true;
 }
 
+/*
+	return the id of p[0..N) in the table of the supported primes (PRIME_UNKNOWN if not found)
+	This is the only place where a modulus is compared with the known primes.
+*/
+static int findPrimeId(const Unit *p, size_t N, size_t bitSize)
+{
+	for (int id = 1; id < PRIME_NUM; id++) {
+		const PrimeInfo& info = primeInfoTbl[id];
+		if (info.bitSize != bitSize) continue;
+		const size_t n64 = (bitSize + 63) / 64;
+		bool same = true;
+		for (size_t i = 0; i < n64; i++) {
+#if MCL_SIZEOF_UNIT == 8
+			const uint64_t v = p[i];
+#else
+			uint64_t v = p[i * 2];
+			if (i * 2 + 1 < N) v |= uint64_t(p[i * 2 + 1]) << 32;
+#endif
+			if (v != info.p[i]) {
+				same = false;
+				break;
+			}
+		}
+		if (same) return id;
+	}
+	(void)N;
+	return PRIME_UNKNOWN;
+}
+
 #if MCL_USE_GRUMPKIN != 0
 // return true if x is the p or the r of the fixed curve
 static bool isFixedCurveModulus(const mpz_class& x)
 {
-	const char *tbl[] = { MCL_FIXED_GG_PARAM.n, MCL_FIXED_GG_PARAM.p };
-	for (size_t i = 0; i < CYBOZU_NUM_OF_ARRAY(tbl); i++) {
-		bool b;
-		mpz_class m;
-		gmp::setStr(&b, m, tbl[i]);
-		if (b && x == m) return true;
-	}
-	return false;
+	const size_t bitSize = gmp::getBitSize(x);
+	const size_t N = roundUp(bitSize, UnitBitSize);
+	Unit buf[maxUnitSize];
+	if (N > maxUnitSize) return false;
+	bool b;
+	gmp::getArray(&b, buf, N, x);
+	if (!b) return false;
+	const int id = findPrimeId(buf, N, bitSize);
+	return id != PRIME_UNKNOWN && (id == getPrimeIdOfCurve(MCL_FIXED_GG_TYPE, false) || id == getPrimeIdOfCurve(MCL_FIXED_GG_TYPE, true));
 }
 #endif
 
@@ -594,6 +628,8 @@ bool Op::init(const mpz_class& _p, int _u, int _xi_a, int tag, size_t sizeofF)
 		if (!b) return false;
 	}
 	mp = _p;
+	pId = findPrimeId(p, N, bitSize);
+	const PrimeInfo& primeInfo = primeInfoTbl[pId];
 	modp.init(mp);
 	pmod4 = gmp::getUnit(mp, 0) % 4;
 	this->u = _u;
@@ -630,37 +666,18 @@ bool Op::init(const mpz_class& _p, int _u, int _xi_a, int tag, size_t sizeofF)
 	isFullBit = (bitSize % UnitBitSize) == 0;
 	isLtQuad = bitSize <= N * UnitBitSize - 2;
 
+	// use fastMode for special primes
 #if defined(MCL_USE_LLVM) || defined(MCL_USE_XBYAK)
 	if (mode == FP_AUTO || mode == FP_LLVM || mode == FP_XBYAK) {
-		const struct {
-			PrimeMode mode;
-			const char *str;
-		} tbl[] = {
-			{ PM_NIST_P192, "0xfffffffffffffffffffffffffffffffeffffffffffffffff" },
-#if MCL_FP_BIT >= 521
-			{ PM_NIST_P521, "0x1ffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff" },
-#endif
-		};
-		// use fastMode for special primes
-		for (size_t i = 0; i < CYBOZU_NUM_OF_ARRAY(tbl); i++) {
-			bool b;
-			mpz_class target;
-			gmp::setStr(&b, target, tbl[i].str);
-			if (b && mp == target) {
-				primeMode = tbl[i].mode;
-				isMont = false;
-				isFastMod = true;
-				break;
-			}
+		if (primeInfo.primeMode == PM_NIST_P192 || primeInfo.primeMode == PM_NIST_P521) {
+			primeMode = PrimeMode(primeInfo.primeMode);
+			isMont = false;
+			isFastMod = true;
 		}
 	}
 #endif
 	if (mode == FP_XBYAK || mode != FP_LLVM) {
-		const char *secp256k1Str = "0xfffffffffffffffffffffffffffffffffffffffffffffffffffffffefffffc2f";
-		bool b;
-		mpz_class secp256k1;
-		gmp::setStr(&b, secp256k1, secp256k1Str);
-		if (b && mp == secp256k1) {
+		if (primeInfo.primeMode == PM_SECP256K1) {
 			primeMode = PM_SECP256K1;
 			isMont = false;
 			isFastMod = true;
@@ -719,7 +736,14 @@ bool Op::init(const mpz_class& _p, int _u, int _xi_a, int tag, size_t sizeofF)
 	} else {
 		hash = sha512;
 	}
-	{
+	if (pId != PRIME_UNKNOWN) {
+		// the values of the table are verified by src/gen_prime_tbl.py
+		bool b;
+		mpz_class s;
+		gmp::setArray(&b, s, primeInfo.s, (primeInfo.bitSize + 63) / 64);
+		if (!b) return false;
+		sq.setPrecomputed(mp, int(primeInfo.g), int(primeInfo.r), s, int(primeInfo.recipSqrtChain));
+	} else {
 		bool b;
 		sq.set(&b, mp);
 		if (!b) return false;
@@ -803,7 +827,7 @@ namespace mcl {
 void initG1onlyGLV(int curveType)
 {
 	typedef GLV1T<G1> GLV1;
-	if (!GLV1::useParamTbl(curveType)) return;
+	if (!GLV1::useParamTbl()) return; // by the id of the primes of Fp and Fr
 	G1::setMulVecGLV(mcl::ec::mulVecGLVT<GLV1, G1>);
 	G1::setFoldVecOpti(mcl::ec::foldVecGLV1T<G1>);
 #if MCL_MSM == 1
@@ -854,7 +878,7 @@ void initGrumpkin(bool *pb, int mode)
 	}
 	// #E = p is prime (cofactor 1), so every point on the curve is in the group : no setOrder
 	typedef GLV1T<GG> GLVGG;
-	*pb = GLVGG::useParamTbl(MCL_FIXED_GG_TYPE);
+	*pb = GLVGG::useParamTbl();
 	if (!*pb) return;
 	GG::setMulVecGLV(mcl::ec::mulVecGLVT<GLVGG, GG>);
 	GG::setFoldVecOpti(mcl::ec::foldVecGLV1T<GG>);

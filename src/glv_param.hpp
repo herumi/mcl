@@ -7,7 +7,8 @@
 	|a|, |b| < 2^128 for all x in [0, r)
 */
 struct GLV1ParamBN {
-	int curveType;
+	int pId;
+	int rId;
 	const char *rw; // hex
 	uint32_t shift;
 	uint64_t v0[4];
@@ -18,7 +19,7 @@ struct GLV1ParamBN {
 static const GLV1ParamBN glv1ParamBNTbl[] = {
 	{
 		// BN254
-		0, "49b36240000000024909000000000006cd80000000000007", 320,
+		fp::PRIME_BN254_P, fp::PRIME_BN254_R, "49b36240000000024909000000000006cd80000000000007", 320,
 		{ 0xc9c375f2f9246c37, 0xc0eb31ff36bf3357, 0xa01fab7e04a017b9, 0x0000000000000002 },
 		{ 0xb90d84edf5049d26, 0x7937ca688a6b4904, 0x0000000000000003, 0x0000000000000000 },
 		{
@@ -29,7 +30,7 @@ static const GLV1ParamBN glv1ParamBNTbl[] = {
 	},
 	{
 		// BN-SNARK
-		4, "30644e72e131a0295e6dd9e7e0acccb0c28f069fbb966e3de4bd44e5607cfd48", 320,
+		fp::PRIME_BN_SNARK1_P, fp::PRIME_BN_SNARK1_R, "30644e72e131a0295e6dd9e7e0acccb0c28f069fbb966e3de4bd44e5607cfd48", 320,
 		{ 0x149d540fd5e495cc, 0x5398fd0300ff6565, 0x4ccef014a773d2d2, 0x0000000000000002 },
 		{ 0x6eb9c714773a6ef2, 0xd91d232ec7e0b3d7, 0x0000000000000002, 0x0000000000000000 },
 		{
@@ -40,7 +41,7 @@ static const GLV1ParamBN glv1ParamBNTbl[] = {
 	},
 	{
 		// secp256k1
-		102, "7ae96a2b657c07106e64479eac3434e99cf0497512f58995c1396c28719501ee", 320,
+		fp::PRIME_SECP256K1_P, fp::PRIME_SECP256K1_R, "7ae96a2b657c07106e64479eac3434e99cf0497512f58995c1396c28719501ee", 320,
 		{ 0x3daa8a1471e8ca7f, 0xe86c90e49284eb15, 0x3086d221a7d46bcd, 0x0000000000000000 },
 		{ 0x221208ac9df506c6, 0x6f547fa90abfe4c4, 0xe4437ed6010e8828, 0x0000000000000000 },
 		{
@@ -51,7 +52,7 @@ static const GLV1ParamBN glv1ParamBNTbl[] = {
 	},
 	{
 		// Grumpkin
-		110, "30644e72e131a029048b6e193fd84104cc37a73fec2bc5e9b8ca0b2d36636f23", 320,
+		fp::PRIME_BN_SNARK1_R, fp::PRIME_BN_SNARK1_P, "30644e72e131a029048b6e193fd84104cc37a73fec2bc5e9b8ca0b2d36636f23", 320,
 		{ 0xca560de9b2444b57, 0x5398fd0300ff655f, 0x4ccef014a773d2d2, 0x0000000000000002 },
 		{ 0x247280ee539a2471, 0xd91d232ec7e0b3d2, 0x0000000000000002, 0x0000000000000000 },
 		{
@@ -67,7 +68,8 @@ static const GLV1ParamBN glv1ParamBNTbl[] = {
 	0 <= a < 2L for all x in [0, r), so one correction (a -= L, b += 1 if a >= L) gives 0 <= a < L, 0 <= b <= L + 1
 */
 struct GLV1ParamBLS12 {
-	int curveType;
+	int pId;
+	int rId;
 	const char *rw; // hex
 	uint32_t rBitSize;
 	uint64_t L[2];
@@ -76,13 +78,13 @@ struct GLV1ParamBLS12 {
 static const GLV1ParamBLS12 glv1ParamBLS12Tbl[] = {
 	{
 		// BLS12-381
-		5, "1a0111ea397fe699ec02408663d4de85aa0d857d89759ad4897d29650fb85f9b409427eb4f49fffd8bfd00000000aaac", 255,
+		fp::PRIME_BLS12_381_P, fp::PRIME_BLS12_381_R, "1a0111ea397fe699ec02408663d4de85aa0d857d89759ad4897d29650fb85f9b409427eb4f49fffd8bfd00000000aaac", 255,
 		{ 0x00000000ffffffff, 0xac45a4010001a402 },
 		{ 0xb1fb72917b67f718, 0xbe35f678f00fd56e },
 	},
 	{
 		// BLS12-377
-		8, "9b3af05dd14f6ec619aaf7d34594aabc5ed1347970dec00452217cc900000008508c00000000001", 253,
+		fp::PRIME_BLS12_377_P, fp::PRIME_BLS12_377_R, "9b3af05dd14f6ec619aaf7d34594aabc5ed1347970dec00452217cc900000008508c00000000001", 253,
 		{ 0x0a11800000000000, 0x452217cc90000001 },
 		{ 0x0fee5da655f20305, 0x767ef552d3fa6e2c },
 	},
@@ -96,7 +98,8 @@ static const GLV1ParamBLS12 glv1ParamBLS12Tbl[] = {
 	|a|, |b| < 2^193 for all x in [0, r)
 */
 struct GLV1ParamWide {
-	int curveType;
+	int pId;
+	int rId;
 	const char *rw; // hex
 	uint32_t shift;
 	uint64_t v0[6];
@@ -107,7 +110,7 @@ struct GLV1ParamWide {
 static const GLV1ParamWide glv1ParamWideTbl[] = {
 	{
 		// BN382
-		1, "480039600f3d8159720000024001320028a4000000000006c001cb000000000000000007", 448,
+		fp::PRIME_BN382_P, fp::PRIME_BN382_R, "480039600f3d8159720000024001320028a4000000000006c001cb000000000000000007", 448,
 		{ 0x7d8c3020143d8023, 0xc0f0d8b0f38b2dca, 0xbba8b283a65f6a4a, 0xaaa94000907fccd2, 0x0000000000000002, 0x0000000000000000 },
 		{ 0x38d25c8925b866ca, 0x64e2e3a20b148db2, 0x000000038e360e3a, 0x0000000000000000, 0x0000000000000000, 0x0000000000000000 },
 		{
@@ -118,7 +121,7 @@ static const GLV1ParamWide glv1ParamWideTbl[] = {
 	},
 	{
 		// Grumpkin382
-		111, "900072c01e7b02b2e4000005a002fd00659a00000000001380052e000000000000000016", 448,
+		fp::PRIME_BN382_R, fp::PRIME_BN382_P, "900072c01e7b02b2e4000005a002fd00659a00000000001380052e000000000000000016", 448,
 		{ 0x553c9571b860671a, 0x64e2e3a20b148db9, 0x000000038e360e3a, 0x0000000000000000, 0x0000000000000000, 0x0000000000000000 },
 		{ 0x6121f73781957fd4, 0xc0f0d8b0f38b2dc3, 0xbba8b283a65f6a4a, 0xaaa94000907fccd2, 0x0000000000000002, 0x0000000000000000 },
 		{
