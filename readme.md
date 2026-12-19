@@ -32,7 +32,7 @@ It also supports the group operations of the Grumpkin curves (the 2-cycle partne
 
 "ratio" is (the time of the other library) / (the time of mcl v4.47), so mcl is faster if it is greater than 1.
 
-mcl is built with the default `MCL_FP_BIT=384` and `MCL_FR_BIT=256`. "bn254 (256)" is the value of mcl built with `MCL_FP_BIT=256`.
+mcl is built with the default `MCL_FP_BIT=384` and `MCL_FR_BIT=256` unless otherwise noted.
 
 ## Pairing
 
@@ -63,15 +63,14 @@ Core Ultra (pinned to a P-core)
 ## MSM (multi-scalar multiplication)
 
 The comparison of `G1::mulVecMT` with `MultiExp` of gnark-crypto for n affine points of G1 and n random scalars of Fr (msec).
+The values of bn254 are those of mcl built with `MCL_FP_BIT=256`. With the default `MCL_FP_BIT=384`, bn254 is 1.1-1.5x slower on Xeon and Core Ultra, and 1-6% slower on M4.
 
 Xeon: 1 thread (56 threads)
 
 | | n | mcl | gnark | ratio |
 |---|---|--:|--:|--:|
-| bn254 | 2^8 | 1.168 (0.208) | 2.130 (0.256) | 1.82 (1.23) |
-| bn254 (256) | 2^8 | 0.878 (0.168) | 2.130 (0.256) | 2.43 (1.52) |
-| bn254 | 2^16 | 107.6 (5.015) | 204.5 (11.43) | 1.90 (2.28) |
-| bn254 (256) | 2^16 | 70.43 (3.386) | 204.5 (11.43) | 2.90 (3.38) |
+| bn254 | 2^8 | 0.878 (0.168) | 2.130 (0.256) | 2.43 (1.52) |
+| bn254 | 2^16 | 70.43 (3.386) | 204.5 (11.43) | 2.90 (3.38) |
 | BLS12-381 | 2^8 | 1.554 (0.208) | 3.881 (0.398) | 2.50 (1.91) |
 | BLS12-381 | 2^16 | 109.8 (5.187) | 335.7 (19.27) | 3.06 (3.71) |
 
@@ -79,10 +78,8 @@ M4: 1 thread (14 threads)
 
 | | n | mcl | gnark | ratio |
 |---|---|--:|--:|--:|
-| bn254 | 2^8 | 0.916 (0.183) | 1.560 (0.255) | 1.70 (1.39) |
-| bn254 (256) | 2^8 | 0.907 (0.182) | 1.560 (0.255) | 1.72 (1.40) |
-| bn254 | 2^16 | 97.75 (13.27) | 161.5 (19.05) | 1.65 (1.44) |
-| bn254 (256) | 2^16 | 91.99 (12.52) | 161.5 (19.05) | 1.76 (1.52) |
+| bn254 | 2^8 | 0.907 (0.182) | 1.560 (0.255) | 1.72 (1.40) |
+| bn254 | 2^16 | 91.99 (12.52) | 161.5 (19.05) | 1.76 (1.52) |
 | BLS12-381 | 2^8 | 1.510 (0.271) | 2.521 (0.378) | 1.67 (1.39) |
 | BLS12-381 | 2^16 | 157.0 (18.99) | 235.1 (27.69) | 1.50 (1.46) |
 
@@ -90,10 +87,8 @@ Core Ultra: 1 thread on a P-core (16 threads)
 
 | | n | mcl | gnark | ratio |
 |---|---|--:|--:|--:|
-| bn254 | 2^8 | 1.348 (0.473) | 2.112 (0.604) | 1.57 (1.28) |
-| bn254 (256) | 2^8 | 1.120 (0.436) | 2.112 (0.604) | 1.89 (1.39) |
-| bn254 | 2^16 | 146.4 (36.18) | 198.6 (45.35) | 1.36 (1.25) |
-| bn254 (256) | 2^16 | 100.5 (27.78) | 198.6 (45.35) | 1.98 (1.63) |
+| bn254 | 2^8 | 1.120 (0.436) | 2.112 (0.604) | 1.89 (1.39) |
+| bn254 | 2^16 | 100.5 (27.78) | 198.6 (45.35) | 1.98 (1.63) |
 | BLS12-381 | 2^8 | 2.306 (0.755) | 3.660 (0.942) | 1.59 (1.25) |
 | BLS12-381 | 2^16 | 211.1 (54.50) | 316.8 (74.66) | 1.50 (1.37) |
 
