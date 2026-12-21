@@ -688,7 +688,7 @@ void benchSmallModP(const char *name)
 	x.setByCSPRNG(rg);
 	const Unit *px = x.getUnit();
 	for (int i = 0; i < 1000; i++) {
-		const Unit y = rg.get32() % 10000; // SmallModP requires x y < p 2^14
+		const Unit y = rg.get32() % 8192; // SmallModP requires bitSize(x y) <= bitSize(p) + 13
 		Unit z1[N], z2[N], z3[N];
 		mcl::Unit xy[N + 1];
 		xy[N] = mcl::bint::mulUnitT<N>(xy, px, y);

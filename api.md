@@ -481,6 +481,8 @@ C++
 ```cpp
 void T::setByCSPRNG()
 ```
+- `x` is (bitSize of the field + 128) random bits modulo the characteristic, so the statistical distance from the uniform distribution is less than 2^-128.
+- The value made from the same random bytes differs from that of mcl before this change (it took the bits masked to bitSize, which was not uniform).
 
 ### Change random generator function
 ```c
