@@ -490,12 +490,21 @@ public:
 	void setByCSPRNG(bool *pb, fp::RandGen rg = fp::RandGen())
 	{
 		if (rg.isZero()) rg = fp::RandGen::get();
-		uint8_t x[sizeof(*this)];
-		const size_t n = op_.N * sizeof(Unit);
+		/*
+			read (bitSize + 128) bits and reduce them mod p.
+			The statistical distance from the uniform distribution is less than 2^-128.
+			(setArrayMask is not uniform: some values appear twice as often as the others)
+			bitSize <= MCL_BINT_MAX_BIT, so n <= MCL_MAX_BUF_BYTE_SIZE
+		*/
+		uint8_t x[MCL_MAX_BUF_BYTE_SIZE];
+		const size_t n = (op_.bitSize + 128 + 7) / 8;
+		if (n > sizeof(x)) {
+			*pb = false;
+			return;
+		}
 		rg.read(pb, x, n); // byte size
 		if (!*pb) return;
-		fp::convertArrayAsLE(v_, op_.N, x, n);
-		setArrayMask(v_, op_.N);
+		setArrayMod(pb, x, n);
 	}
 #ifndef CYBOZU_DONT_USE_EXCEPTION
 	void setLittleEndianMod(const uint8_t *buf, size_t bufSize)

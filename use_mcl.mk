@@ -57,6 +57,9 @@ $(MCL_DEFS): FORCE
 	@$(RM) $@.tmp
 endif
 
+# FORCE must be phony: if the caller has `.SECONDARY:` (all the targets are secondary),
+# a prerequisite which does not exist does not remake its targets, and libmcl.a is never updated.
+.PHONY: FORCE
 FORCE:
 
 .DEFAULT_GOAL:=$(MCL_SAVED_DEFAULT_GOAL)

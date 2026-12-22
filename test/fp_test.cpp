@@ -6,6 +6,7 @@
 #include "../src/llvm_proto.hpp"
 #include "../src/prime_tbl.hpp"
 #include <time.h>
+#include <math.h>
 #include <cybozu/benchmark.hpp>
 #include <cybozu/sha2.hpp>
 #include <cybozu/xorshift.hpp>
@@ -585,6 +586,60 @@ void setArrayModTest()
 	}
 }
 
+struct RecordRg {
+	cybozu::XorShift rg;
+	uint8_t buf[128];
+	uint32_t n;
+	RecordRg() : n(0) {}
+	static uint32_t read(void *self, void *out, uint32_t byteSize)
+	{
+		RecordRg& r = *static_cast<RecordRg*>(self);
+		if (byteSize > sizeof(r.buf)) return 0;
+		r.rg.read(r.buf, byteSize);
+		memcpy(out, r.buf, byteSize);
+		r.n = byteSize;
+		return byteSize;
+	}
+};
+
+/*
+	setByCSPRNG reads (bitSize + 128) bits and reduces them mod p.
+	The old one (setArrayMask) took the values of H = [p - 2^(bitSize-1), 2^(bitSize-1)) twice as often as the others.
+*/
+void setByCSPRNGTest()
+{
+	const mpz_class& p = Fp::getOp().mp;
+	const size_t bitSize = Fp::getBitSize();
+	const size_t byteSize = (bitSize + 128 + 7) / 8;
+	const mpz_class half = mpz_class(1) << (bitSize - 1);
+	const mpz_class lo = p - half;
+	// q = Pr[x in H] for the uniform x = (2^bitSize - p) / p
+	const mpz_class q30 = ((half - lo) << 30) / p;
+	const double q = double(mcl::gmp::getUnit(q30, 0)) / double(1 << 30);
+	const int N = 20000;
+	RecordRg rec;
+	mcl::fp::RandGen rg(&rec, RecordRg::read);
+	int c = 0;
+	for (int i = 0; i < N; i++) {
+		Fp x;
+		bool b;
+		x.setByCSPRNG(&b, rg);
+		CYBOZU_TEST_ASSERT(b);
+		mpz_class v = x.getMpz();
+		if (i < 100) {
+			CYBOZU_TEST_EQUAL(rec.n, byteSize);
+			mpz_class t = 0;
+			for (size_t j = 0; j < rec.n; j++) {
+				t = (t << 8) + rec.buf[rec.n - 1 - j];
+			}
+			CYBOZU_TEST_EQUAL(v, t % p);
+		}
+		if (v >= lo && v < half) c++;
+	}
+	const double sigma = sqrt(N * q * (1 - q));
+	CYBOZU_TEST_ASSERT(fabs(c - N * q) <= 5 * sigma + 1);
+}
+
 CYBOZU_TEST_AUTO(set64bit)
 {
 #if MCL_USE_GRUMPKIN != 0
@@ -1126,6 +1181,7 @@ void mainTest()
 		setArrayTest1();
 		setArrayMaskTest1();
 		setArrayModTest();
+		setByCSPRNGTest();
 		getUint64Test();
 		getInt64Test();
 		getLittleEndianTest();

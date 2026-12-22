@@ -11,6 +11,8 @@ which supports the optimal Ate pairing over bn254 (a.k.a. alt_bn128; `BN_SNARK1`
 It also supports the group operations of the Grumpkin curves (the 2-cycle partners of BN curves).
 
 # News
+- v4.49
+  - make setByCSPRNG uniform by reducing bitSize + 128 random bits mod p
 - v4.48
   - improve the performance of Fp::squareRoot for bn254 and BLS12-381 (thanks to verifyhash in [PR #246](https://github.com/herumi/mcl/pull/246))
   - improve the performance of Fp::pow for x64/M4 and Fp::sqr for M4

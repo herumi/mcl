@@ -1998,7 +1998,7 @@ CYBOZU_TEST_AUTO(com_fixed)
 	CYBOZU_TEST_ASSERT(t.verify(proof, discIdxs, 4, g, comIdxs, 3));
 	uint8_t md[32];
 	cybozu::Sha256().digest(md, sizeof(md), proof.data(), proof.size());
-	CYBOZU_TEST_EQUAL(toHex(md, sizeof(md)), "cea10e6ac584c537c75506226ec38524b5a35405d8b98d722b3279bf26e47f3f");
+	CYBOZU_TEST_EQUAL(toHex(md, sizeof(md)), "176675310687eec0e13eeafa3a2dadae7ee19de4be1e7762876ad5f02ca5799b");
 
 	// the signature on a commitment is deterministic
 	const uint32_t holderIdxs[] = { 0, 1, 3, 4, 7 };
