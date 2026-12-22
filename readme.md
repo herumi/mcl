@@ -10,6 +10,8 @@ mcl is a library for pairing-based cryptography,
 which supports the optimal Ate pairing over bn254 (a.k.a. alt_bn128; `BN_SNARK1` in mcl), BLS12-381, and other BN / BLS12 curves.
 It also supports the group operations of the Grumpkin curves (the 2-cycle partners of BN curves).
 
+[mzkp](https://github.com/herumi/mzkp) is a library of zero-knowledge proofs (Nova IVC, Spartan, Groth16) built on mcl.
+
 # News
 - v4.49
   - make setByCSPRNG uniform by reducing bitSize + 128 random bits mod p
