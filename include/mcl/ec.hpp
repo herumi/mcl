@@ -1896,17 +1896,19 @@ public:
 	// multi thread version of mulVec with cpuN threads (the number of the processors if cpuN = 0) : see api.md
 	static inline void mulVecMT(EcT& z, const EcT *xVec, const Fr *yVec, size_t n, size_t cpuN = 0, size_t b = 0)
 	{
-		mulVecConstRefPar(z, xVec, yVec, n, b, ec::getParallelForOrThread(cpuN));
+		mulVecPar(z, xVec, yVec, n, b, ec::getParallelForOrThread(cpuN));
 	}
-	/*
-		z = sum_{i<n} xVec[i] yVec[i]
-		the same as mulVec (kept for compatibility: mulVec did not take const xVec before)
-	*/
+	// aliases of mulVec / mulVecPar (kept for compatibility: mulVec did not take const xVec before)
 	static inline void mulVecConstRef(EcT& z, const EcT *xVec, const Fr *yVec, size_t n, size_t b = 0)
 	{
-		mulVecConstRefPar(z, xVec, yVec, n, b, ec::getParallelForOrThread(1));
+		mulVec(z, xVec, yVec, n, b);
 	}
 	static inline void mulVecConstRefPar(EcT& z, const EcT *xVec, const Fr *yVec, size_t n, size_t b, const ec::ParallelFor& par)
+	{
+		mulVecPar(z, xVec, yVec, n, b, par);
+	}
+	// mulVec with the parallel-for par
+	static inline void mulVecPar(EcT& z, const EcT *xVec, const Fr *yVec, size_t n, size_t b, const ec::ParallelFor& par)
 	{
 		if (n == 0) {
 			z.clear();
@@ -1932,13 +1934,13 @@ public:
 		(the linear combination of the yn vectors of zn points xVec + t * stride (t < yn) with the common scalars yVec)
 		z[i] is affine or zero. z must not overlap xVec.
 		The scalars are common to all i, so the batch affine addition is used over i if foldVecOpti is set
-		and xVec is normalized (see foldVecGLV1T in src/glv.hpp : yn <= 16 and zn >= 32). Otherwise zn calls of mulVecConstRef.
+		and xVec is normalized (see foldVecGLV1T in src/glv.hpp : yn <= 16 and zn >= 32). Otherwise zn calls of mulVec.
 		single thread (the caller may split [0, zn) : foldVec(z + begin, xVec + begin, yVec, yn, end - begin, stride))
 	*/
 	static void foldVec(EcT *z, const EcT *xVec, const Fr *yVec, size_t yn, size_t zn, size_t stride)
 	{
 		if (foldVecOpti && foldVecOpti(z, xVec, yVec, yn, zn, stride)) return;
-		// one mulVecConstRef of yn points per output (blocks of N points if the allocation fails or MCL_DONT_USE_MALLOC)
+		// one mulVec of yn points per output (blocks of N points if the allocation fails or MCL_DONT_USE_MALLOC)
 		const size_t N = 16;
 		EcT buf[N];
 		EcT *t = buf;
@@ -1957,7 +1959,7 @@ public:
 				const size_t c = (yn - pos < cap) ? yn - pos : cap;
 				for (size_t j = 0; j < c; j++) t[j] = xVec[(pos + j) * stride + i];
 				EcT s;
-				mulVecConstRef(s, t, yVec + pos, c);
+				mulVec(s, t, yVec + pos, c);
 				r += s;
 			}
 			z[i] = r;
