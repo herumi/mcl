@@ -1045,7 +1045,6 @@ struct StaticMember {
 	void *verifyOrder;
 	void *order;
 	void *mulVecGLV;
-	void *mulVecOpti;
 	void *mulEachOpti;
 	void *msmKernel;
 	void *isValidOrderFast;
@@ -1078,7 +1077,6 @@ public:
 	typedef _Fr Fr; // the scalar field (the order of the group) : mcl::Fr for G1 / G2, mcl::Fp for GG (Grumpkin)
 	Fp x, y, z;
 	typedef bool (*MulVecGLVFunc)(EcT& z, const EcT *xVec, const void *yVec, size_t n, bool constTime, size_t b, const ec::ParallelFor& par);
-	typedef void (*MulVecOptiFunc)(EcT& z, EcT *xVec, const Fr *yVec, size_t n, size_t b, const ec::ParallelFor& par);
 	typedef void (*MulEachOptiFunc)(EcT *xVec, const Fr *yVec, size_t n);
 	typedef bool (*FoldVecOptiFunc)(EcT *z, const EcT *xVec, const void *yVec, size_t yn, size_t zn, size_t stride);
 	typedef bool (*IsValidOrderFastFunc)(const EcT& x);
@@ -1097,7 +1095,6 @@ public:
 	MCL_DLL_STATIC(bool) verifyOrder_;
 	MCL_DLL_STATIC(mpz_class) order_;
 	MCL_DLL_STATIC(MulVecGLVFunc) mulVecGLV;
-	MCL_DLL_STATIC(MulVecOptiFunc) mulVecOpti;
 	MCL_DLL_STATIC(MulEachOptiFunc) mulEachOpti;
 	MCL_DLL_STATIC(MsmKernelPtr) msmKernel; // the SIMD kernel of the batch affine addition of mulVec (0 if none)
 	MCL_DLL_STATIC(IsValidOrderFastFunc) isValidOrderFast;
@@ -1115,7 +1112,6 @@ public:
 		sm.verifyOrder = &verifyOrder_;
 		sm.order = &order_;
 		sm.mulVecGLV = &mulVecGLV;
-		sm.mulVecOpti = &mulVecOpti;
 		sm.mulEachOpti = &mulEachOpti;
 		sm.msmKernel = &msmKernel;
 		sm.isValidOrderFast = &isValidOrderFast;
@@ -1189,7 +1185,6 @@ public:
 		verifyOrder_ = false;
 		order_ = 0;
 		mulVecGLV = 0;
-		mulVecOpti = 0;
 		mulEachOpti = 0;
 		msmKernel = 0;
 		isValidOrderFast = 0;
@@ -1218,10 +1213,6 @@ public:
 	static void setMulVecGLV(MulVecGLVFunc f)
 	{
 		mulVecGLV = f;
-	}
-	static void setMulVecOpti(MulVecOptiFunc f)
-	{
-		mulVecOpti = f;
 	}
 	static void setMulEachOpti(void f(EcT *xVec, const Fr *yVec, size_t yn))
 	{
@@ -1898,24 +1889,18 @@ public:
 		GLV : 7680, 15360, 30720
 		Long: 9779, 16322, 24533
 	*/
-	static inline void mulVec(EcT& z, EcT *xVec, const Fr *yVec, size_t n, size_t b = 0)
+	static inline void mulVec(EcT& z, const EcT *xVec, const Fr *yVec, size_t n, size_t b = 0)
 	{
 		mulVecMT(z, xVec, yVec, n, 1, b);
 	}
 	// multi thread version of mulVec with cpuN threads (the number of the processors if cpuN = 0) : see api.md
-	static inline void mulVecMT(EcT& z, EcT *xVec, const Fr *yVec, size_t n, size_t cpuN = 0, size_t b = 0)
+	static inline void mulVecMT(EcT& z, const EcT *xVec, const Fr *yVec, size_t n, size_t cpuN = 0, size_t b = 0)
 	{
-		const ec::ParallelFor par = ec::getParallelForOrThread(cpuN);
-		if (mulVecOpti && n >= 128) {
-			mulVecOpti(z, xVec, yVec, n, b, par);
-			return;
-		}
-		mulVecConstRefPar(z, xVec, yVec, n, b, par);
+		mulVecConstRefPar(z, xVec, yVec, n, b, ec::getParallelForOrThread(cpuN));
 	}
 	/*
 		z = sum_{i<n} xVec[i] yVec[i]
-		xVec is not modified (mulVec may normalize xVec in place by mulVecOpti)
-		mulVecOpti is not used, so mulVec is faster for large n if mulVecOpti is set
+		the same as mulVec (kept for compatibility: mulVec did not take const xVec before)
 	*/
 	static inline void mulVecConstRef(EcT& z, const EcT *xVec, const Fr *yVec, size_t n, size_t b = 0)
 	{
@@ -2057,7 +2042,6 @@ MCL_EC_STATIC_REF(int, ioMode_, ioMode)
 MCL_EC_STATIC_REF(bool, verifyOrder_, verifyOrder)
 MCL_EC_STATIC_REF(mpz_class, order_, order)
 MCL_EC_STATIC_REF(typename EcT<Fp MCL_COMMA Fr>::MulVecGLVFunc, mulVecGLV, mulVecGLV)
-MCL_EC_STATIC_REF(typename EcT<Fp MCL_COMMA Fr>::MulVecOptiFunc, mulVecOpti, mulVecOpti)
 MCL_EC_STATIC_REF(typename EcT<Fp MCL_COMMA Fr>::IsValidOrderFastFunc, isValidOrderFast, isValidOrderFast)
 MCL_EC_STATIC_REF(int, mode_, mode)
 MCL_EC_STATIC_REF(typename EcT<Fp MCL_COMMA Fr>::MulEachOptiFunc, mulEachOpti, mulEachOpti)
@@ -2077,7 +2061,6 @@ template<class Fp, class Fr> int EcT<Fp, Fr>::ioMode_;
 template<class Fp, class Fr> bool EcT<Fp, Fr>::verifyOrder_;
 template<class Fp, class Fr> mpz_class EcT<Fp, Fr>::order_;
 template<class Fp, class Fr> typename EcT<Fp, Fr>::MulVecGLVFunc EcT<Fp, Fr>::mulVecGLV;
-template<class Fp, class Fr> typename EcT<Fp, Fr>::MulVecOptiFunc EcT<Fp, Fr>::mulVecOpti;
 template<class Fp, class Fr> typename EcT<Fp, Fr>::IsValidOrderFastFunc EcT<Fp, Fr>::isValidOrderFast;
 template<class Fp, class Fr> int EcT<Fp, Fr>::mode_;
 template<class Fp, class Fr> typename EcT<Fp, Fr>::MulEachOptiFunc EcT<Fp, Fr>::mulEachOpti;

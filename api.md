@@ -660,18 +660,18 @@ T::mulCT(T& z, const T& x, const Fr& y);
 
 ### multi-scalar multiplication
 ```c
-void mclBnG1_mulVec(mclBnG1 *z, mclBnG1 *x, const mclBnFr *y, mclSize n);
-void mclBnG2_mulVec(mclBnG2 *z, mclBnG2 *x, const mclBnFr *y, mclSize n);
+void mclBnG1_mulVec(mclBnG1 *z, const mclBnG1 *x, const mclBnFr *y, mclSize n);
+void mclBnG2_mulVec(mclBnG2 *z, const mclBnG2 *x, const mclBnFr *y, mclSize n);
 void mclBnGT_powVec(mclBnGT *z, const mclBnGT *x, const mclBnFr *y, mclSize n);
 ```
 C++
 ```cpp
-T::mulVec(T& z, T* x, const Fr *y, size_t n);
+T::mulVec(T& z, const T* x, const Fr *y, size_t n);
 ```
 
 - z = sum_{i=0}^{n-1} mul(x[i], y[i]) for G1 / G2.
 - z = prod_{i=0}^{n-1} pow(x[i], y[i]) for GT.
-- `x[]` is not const because the points may be normalized (the values they represent do not change).
+- `x[]` is not modified. `T::mulVecConstRef` is the same as `T::mulVec` (kept for compatibility).
 
 `mulVec` runs in parallel by a parallel-for: it splits the windows and the point chunks into tasks. The library owns no thread if a parallel-for is registered by `setParallelFor`: otherwise the MT functions use `parallelForThread`, which uses a thread pool (see below).
 ```cpp
@@ -698,12 +698,12 @@ The rule: the functions use the parallel-for registered by `setParallelFor` if a
 
 ### multi-threaded multi-scalar multiplication
 ```c
-void mclBnG1_mulVecMT(mclBnG1 *z, mclBnG1 *x, const mclBnFr *y, mclSize n, mclSize cpuN);
-void mclBnG2_mulVecMT(mclBnG2 *z, mclBnG2 *x, const mclBnFr *y, mclSize n, mclSize cpuN);
+void mclBnG1_mulVecMT(mclBnG1 *z, const mclBnG1 *x, const mclBnFr *y, mclSize n, mclSize cpuN);
+void mclBnG2_mulVecMT(mclBnG2 *z, const mclBnG2 *x, const mclBnFr *y, mclSize n, mclSize cpuN);
 ```
 C++
 ```cpp
-T::mulVecMT(T& z, T* x, const Fr *y, size_t n, size_t cpuN = 0);
+T::mulVecMT(T& z, const T* x, const Fr *y, size_t n, size_t cpuN = 0);
 ```
 
 - `mulVec` with `cpuN` threads of the library (the number of the processors if `cpuN = 0`). If a parallel-for is registered by `mcl::ec::setParallelFor`, it is used and `cpuN` is ignored. `mulVec` is `mulVecMT` with `cpuN = 1`. The registration is not changed.
