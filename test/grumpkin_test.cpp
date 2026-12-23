@@ -219,12 +219,9 @@ CYBOZU_TEST_AUTO(mulVec)
 		const size_t n = nTbl[i];
 		GG Q1, Q2;
 		naiveMulVec(Q1, xVec.data(), yVec.data(), n);
-		GG::mulVecConstRef(Q2, xVec.data(), yVec.data(), n);
+		GG::mulVec(Q2, xVec.data(), yVec.data(), n);
 		CYBOZU_TEST_EQUAL(Q1, Q2);
-		xVec2 = xVec;
-		GG::mulVec(Q2, xVec2.data(), yVec.data(), n); // may normalize xVec2
-		CYBOZU_TEST_EQUAL(Q1, Q2);
-		GG::mulVecMT(Q2, xVec2.data(), yVec.data(), n);
+		GG::mulVecMT(Q2, xVec.data(), yVec.data(), n);
 		CYBOZU_TEST_EQUAL(Q1, Q2);
 	}
 	// mulEach

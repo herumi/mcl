@@ -18,13 +18,13 @@
 	The scalar of a commitment may be an integer type if the base accepts it (e.g. the message of ElGamalEnc in she).
 	Requirements for the group G:
 	- G::mul(G& z, const G& x, const INT& k)
-	- G::mulVecConstRef(G& z, const G *xVec, const Fr *yVec, size_t n) : z = sum of xVec[i] yVec[i]
+	- G::mulVec(G& z, const G *xVec, const Fr *yVec, size_t n) : z = sum of xVec[i] yVec[i]
 	- G::sub(G& z, const G& x, const G& y)
 	- G& operator+=(const G&)
 	A multiplicative group (e.g. GT) is wrapped by Additive<G>.
 	A base is an object which has `void mul(G& out, const INT& k) const` (out = base * k),
 	e.g. MulG<G> or fp::WindowMethod<G>.
-	The terms whose base is MulG<G> and whose scalar is Fr are summed by G::mulVecConstRef at once
+	The terms whose base is MulG<G> and whose scalar is Fr are summed by G::mulVec at once
 	because a multi-scalar multiplication is faster than the sum of scalar multiplications even for n = 2 or 3.
 */
 #include <stddef.h>
@@ -103,7 +103,7 @@ struct Additive {
 		G::mul(z.v, x.v, t);
 	}
 	// z = prod of xVec[i]^yVec[i] (the layout of Additive is the same as G)
-	static void mulVecConstRef(Additive& z, const Additive *xVec, const Fr *yVec, size_t n)
+	static void mulVec(Additive& z, const Additive *xVec, const Fr *yVec, size_t n)
 	{
 		checkLayout();
 		G::powVec(z.v, &xVec[0].v, yVec, n);
@@ -125,7 +125,7 @@ struct Additive {
 /*
 	sum of terms B_i k_i (at most N terms)
 	A term whose base is MulG<G> and whose scalar is Fr is deferred and all of them are
-	computed by one G::mulVecConstRef in get().
+	computed by one G::mulVec in get().
 	The other terms (e.g. fp::WindowMethod or an integer scalar) are computed when they are added.
 	The output of get() is written at the end, so it may alias an input.
 */
@@ -177,7 +177,7 @@ struct Terms {
 			out = r;
 			return;
 		}
-		G::mulVecConstRef(out, x, y, n);
+		G::mulVec(out, x, y, n);
 		if (hasR) out += r;
 	}
 };

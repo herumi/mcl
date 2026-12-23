@@ -194,7 +194,6 @@ namespace mcl {
 	template bool Ec::verifyOrder_; \
 	template mpz_class Ec::order_; \
 	template Ec::MulVecGLVFunc Ec::mulVecGLV; \
-	template Ec::MulVecOptiFunc Ec::mulVecOpti; \
 	template Ec::IsValidOrderFastFunc Ec::isValidOrderFast; \
 	template int Ec::mode_; \
 	template Ec::MulEachOptiFunc Ec::mulEachOpti; \

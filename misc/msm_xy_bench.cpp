@@ -10,7 +10,7 @@
 
 	usage : msm_xy.exe [mode] [threads] [minLog] [maxLog]
 	mode : 0 = 254-bit random scalars, 1 = a quarter each of 0, 1, 63-bit and 254-bit scalars (like a witness)
-	threads : 1 = mulVecConstRef (sequential), otherwise mulVecMT with this number of threads (0 : all the processors)
+	threads : 1 = mulVec (sequential), otherwise mulVecMT with this number of threads (0 : all the processors)
 	the points are tau^i G of BN254 (BN_SNARK1) like a ptau. the points and the scalars are deterministic,
 	so the head of x of the result must be the same for both builds.
 */
@@ -80,7 +80,7 @@ int main(int argc, char **argv)
 		for (int c = 0; c < C; c++) {
 			const std::chrono::steady_clock::time_point t0 = std::chrono::steady_clock::now();
 			if (th == 1) {
-				G1::mulVecConstRef(Q, P.data(), s.data(), n);
+				G1::mulVec(Q, P.data(), s.data(), n);
 			} else {
 				G1::mulVecMT(Q, P.data(), s.data(), n, th);
 			}

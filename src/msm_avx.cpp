@@ -1342,7 +1342,7 @@ CYBOZU_TEST_AUTO(kernelGG)
 		P2 = P;
 		GG::mulVec(R, P2.data(), x.data(), m);
 		CYBOZU_TEST_EQUAL(Q, R);
-		GG::mulVecConstRef(R, P.data(), x.data(), m);
+		GG::mulVec(R, P.data(), x.data(), m);
 		CYBOZU_TEST_EQUAL(Q, R);
 	}
 	// mulEach (mcl::MCL_MSM_NS_GG::mulEachAVX512) vs mul
@@ -1368,7 +1368,7 @@ CYBOZU_TEST_AUTO(kernelGG)
 		GG R;
 		for (size_t m = 1024; m <= n - 3; m *= 4) {
 			printf("GG n=%zd ", m);
-			CYBOZU_BENCH_C("mulVecConstRef", 10, GG::mulVecConstRef, R, P.data(), x.data(), m);
+			CYBOZU_BENCH_C("mulVec", 10, GG::mulVec, R, P.data(), x.data(), m);
 		}
 	}
 #endif

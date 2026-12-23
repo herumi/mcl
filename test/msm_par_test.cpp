@@ -143,7 +143,7 @@ void testPar(const char *name, const G& P, const size_t *nTbl, size_t nTblN)
 		setVec(xVec, yVec, P, n, rg);
 		mcl::ec::setParallelFor(0, 0);
 		G Q0;
-		G::mulVecConstRef(Q0, xVec.data(), yVec.data(), n);
+		G::mulVec(Q0, xVec.data(), yVec.data(), n);
 #ifdef NDEBUG
 		const size_t partsTbl[] = { 1, 2, 3, 7, 64 };
 #else
@@ -164,15 +164,12 @@ void testPar(const char *name, const G& P, const size_t *nTbl, size_t nTblN)
 					mcl::ec::setParallelFor(mcl::ec::parallelForThread, g_parts);
 				}
 				G Q1;
-				G::mulVecConstRef(Q1, xVec.data(), yVec.data(), n);
+				G::mulVec(Q1, xVec.data(), yVec.data(), n);
 				CYBOZU_TEST_EQUAL(Q0, Q1);
-				std::vector<G> xVec2 = xVec;
-				G::mulVec(Q1, xVec2.data(), yVec.data(), n);
-				CYBOZU_TEST_EQUAL(Q0, Q1);
-				G::mulVecMT(Q1, xVec2.data(), yVec.data(), n, 7); // the registered one is used (cpuN is ignored)
+				G::mulVecMT(Q1, xVec.data(), yVec.data(), n, 7); // the registered one is used (cpuN is ignored)
 				CYBOZU_TEST_EQUAL(Q0, Q1);
 				// the bucket size of the argument
-				G::mulVecConstRef(Q1, xVec.data(), yVec.data(), n, 7);
+				G::mulVec(Q1, xVec.data(), yVec.data(), n, 7);
 				CYBOZU_TEST_EQUAL(Q0, Q1);
 			}
 		}
@@ -304,13 +301,10 @@ void testSmallScalar(const char *name, const G& P, const size_t *nTbl, size_t nT
 				} else {
 					mcl::ec::setParallelFor(mcl::ec::parallelForThread, 4);
 				}
-				G::mulVecConstRef(Q1, xVec.data(), yVec.data(), n);
-				CYBOZU_TEST_EQUAL(Q0, Q1);
-				std::vector<G> xVec2 = xVec;
-				G::mulVec(Q1, xVec2.data(), yVec.data(), n);
+				G::mulVec(Q1, xVec.data(), yVec.data(), n);
 				CYBOZU_TEST_EQUAL(Q0, Q1);
 				// the bucket size of the argument
-				G::mulVecConstRef(Q1, xVec.data(), yVec.data(), n, 3);
+				G::mulVec(Q1, xVec.data(), yVec.data(), n, 3);
 				CYBOZU_TEST_EQUAL(Q0, Q1);
 			}
 			mcl::ec::setParallelFor(0, 0);
@@ -413,12 +407,12 @@ CYBOZU_TEST_AUTO(badParallelFor)
 	for (size_t i = 0; i < Qvec.size(); i++) hashAndMapToG2(Qvec[i], &i, sizeof(i));
 	mcl::ec::setParallelFor(0, 0);
 	G1 Q0, Q1;
-	G1::mulVecConstRef(Q0, xVec.data(), yVec.data(), n);
+	G1::mulVec(Q0, xVec.data(), yVec.data(), n);
 	Fp12 f0, f1;
 	millerLoopVec(f0, xVec.data(), Qvec.data(), Qvec.size());
 	for (g_badMode = 0; g_badMode < 4; g_badMode++) {
 		mcl::ec::setParallelFor(parallelForBad, 4);
-		G1::mulVecConstRef(Q1, xVec.data(), yVec.data(), n);
+		G1::mulVec(Q1, xVec.data(), yVec.data(), n);
 		CYBOZU_TEST_EQUAL(Q0, Q1);
 		millerLoopVec(f1, xVec.data(), Qvec.data(), Qvec.size());
 		CYBOZU_TEST_EQUAL(f0, f1);
@@ -525,7 +519,7 @@ CYBOZU_TEST_AUTO(mulVecMTconcurrent)
 	setVec(xVec, yVec, P, n, rg);
 	mcl::ec::setParallelFor(0, 0);
 	G1 Q0;
-	G1::mulVecConstRef(Q0, xVec.data(), yVec.data(), n);
+	G1::mulVec(Q0, xVec.data(), yVec.data(), n);
 #ifdef NDEBUG
 	const size_t threadN = 4;
 #else
@@ -560,7 +554,7 @@ CYBOZU_TEST_AUTO(mulVecMTfork)
 	setVec(xVec, yVec, P, n, rg);
 	mcl::ec::setParallelFor(0, 0);
 	G1 Q0, Q1;
-	G1::mulVecConstRef(Q0, xVec.data(), yVec.data(), n);
+	G1::mulVec(Q0, xVec.data(), yVec.data(), n);
 	// the pool has workers before fork
 #ifdef NDEBUG
 	const size_t cpuN0 = 4, cpuN1 = 8;
@@ -686,7 +680,7 @@ CYBOZU_TEST_AUTO(mulVecMT)
 	setVec(xVec, yVec, P, n, rg);
 	mcl::ec::setParallelFor(0, 0);
 	G1 Q0, Q1;
-	G1::mulVecConstRef(Q0, xVec.data(), yVec.data(), n);
+	G1::mulVec(Q0, xVec.data(), yVec.data(), n);
 	// without registration : mulVecMT with cpuN threads of the library, the registration stays empty
 #ifdef NDEBUG
 	const size_t cpuNTbl[] = { 0, 1, 2, 3, 16 };
@@ -771,7 +765,7 @@ CYBOZU_TEST_AUTO(mulVecBuffer)
 		std::vector<Fr> yVec;
 		setVec(xVec, yVec, P, n, rg);
 		G1 Q0, Q1, Q2;
-		G1::mulVecConstRef(Q0, xVec.data(), yVec.data(), n);
+		G1::mulVec(Q0, xVec.data(), yVec.data(), n);
 		xVec2 = xVec;
 		G1::mulVecMT(Q1, xVec2.data(), yVec.data(), n, 4);
 		CYBOZU_TEST_EQUAL(Q0, Q1);
@@ -793,7 +787,7 @@ CYBOZU_TEST_AUTO(mulVecBuffer)
 		std::vector<Fr> yVec;
 		setVec(xVec, yVec, P, n, rg);
 		G1 Q0;
-		G1::mulVecConstRef(Q0, xVec.data(), yVec.data(), n);
+		G1::mulVec(Q0, xVec.data(), yVec.data(), n);
 		MulVecThread th[threadN];
 		for (size_t i = 0; i < threadN; i++) {
 			th[i].xVec = xVec.data();
@@ -830,17 +824,17 @@ CYBOZU_TEST_AUTO(bench)
 	G1 z;
 	const int C = 3;
 	mcl::ec::setParallelFor(0, 0);
-	CYBOZU_BENCH_C("mulVec 1 thread ", C, G1::mulVecConstRef, z, xVec.data(), yVec.data(), n);
+	CYBOZU_BENCH_C("mulVec 1 thread ", C, G1::mulVec, z, xVec.data(), yVec.data(), n);
 	const size_t partsTbl[] = { 2, 4, 8, 16 };
 	for (size_t pi = 0; pi < CYBOZU_NUM_OF_ARRAY(partsTbl); pi++) {
 		g_parts = partsTbl[pi];
 		mcl::ec::setParallelFor(parallelForThread, g_parts);
 		char buf[64];
 		snprintf(buf, sizeof(buf), "mulVec %2zd threads", g_parts);
-		CYBOZU_BENCH_C(buf, C, G1::mulVecConstRef, z, xVec.data(), yVec.data(), n);
+		CYBOZU_BENCH_C(buf, C, G1::mulVec, z, xVec.data(), yVec.data(), n);
 		mcl::ec::setParallelFor(mcl::ec::parallelForThread, g_parts);
 		snprintf(buf, sizeof(buf), "   lib %2zd threads", g_parts);
-		CYBOZU_BENCH_C(buf, C, G1::mulVecConstRef, z, xVec.data(), yVec.data(), n);
+		CYBOZU_BENCH_C(buf, C, G1::mulVec, z, xVec.data(), yVec.data(), n);
 	}
 	mcl::ec::setParallelFor(0, 0);
 }

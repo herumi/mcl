@@ -13,19 +13,9 @@ It also supports the group operations of the Grumpkin curves (the 2-cycle partne
 [mzkp](https://github.com/herumi/mzkp) is a library of zero-knowledge proofs (Nova IVC, Spartan, Groth16) built on mcl.
 
 # News
-- v4.49
+- 2026/12/23 v4.50 mulVec / mulVecMT take const pointers to the input points (C API: mclBnG1_mulVec etc.)
+- 2026/12/22 v4.49
   - make setByCSPRNG uniform by reducing bitSize + 128 random bits mod p
-- v4.48
-  - improve the performance of Fp::squareRoot for bn254 and BLS12-381 (thanks to verifyhash in [PR #246](https://github.com/herumi/mcl/pull/246))
-  - improve the performance of Fp::pow for x64/M4 and Fp::sqr for M4
-  - update the list of supported curves
-- v4.47
-  - improve the performance of Fp::mul on aarch64 and on Intel E-cores
-  - improve the performance of mulVec (MSM) on Apple M4 by considering P/E cores
-  - add AVX-IFMA kernel of G1::mulVec (e.g., for Arrow Lake)
-  - add {AVX-,AVX-512} IFMA kernel of G2::mulVec
-  - new multi-threaded NTT (`mcl/ntt.hpp`), which supports BN_SNARK1 and BLS12-381
-    - The previous implementation is renamed to `mcl/ntt_old.hpp`
 
 # Performance
 
@@ -485,6 +475,17 @@ and regenerate the low-level functions by `make update_all_asm` (requires LLVM) 
 (The old function, which used to be enabled by defining `MCL_USE_OLD_MAPTO_FOR_BLS12`, has been removed.)
 
 # History
+- 2026/12/17 v4.48
+  - improve the performance of Fp::squareRoot for bn254 and BLS12-381 (thanks to verifyhash in [PR #246](https://github.com/herumi/mcl/pull/246))
+  - improve the performance of Fp::pow for x64/M4 and Fp::sqr for M4
+  - update the list of supported curves
+- 2026/12/11 v4.47
+  - improve the performance of Fp::mul on aarch64 and on Intel E-cores
+  - improve the performance of mulVec (MSM) on Apple M4 by considering P/E cores
+  - add AVX-IFMA kernel of G1::mulVec (e.g., for Arrow Lake)
+  - add {AVX-,AVX-512} IFMA kernel of G2::mulVec
+  - new multi-threaded NTT (`mcl/ntt.hpp`), which supports BN_SNARK1 and BLS12-381
+    - The previous implementation is renamed to `mcl/ntt_old.hpp`
 - 2026/12/04 v4.46 improve the performance of squareRoot, hashAndMapTo{G1, G2}, pairing on BN_SNARK1, multi-thread version of msm.
 - 2026/11/30 v4.45
   - `MCL_USE_GRUMPKIN=1` fixes the curve to BN\_SNARK1 and Grumpkin. The initialization of another curve or modulus (e.g., `initPairing(BN254)`, `initCurve<G1>(MCL_SECP256K1)`, `Fp::init(p)`) fails and does not change the current state (see [api.md](api.md#parameter-settings-and-supported-curves)).
