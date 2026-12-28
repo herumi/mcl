@@ -30,7 +30,7 @@ mcl is built with the default `MCL_FP_BIT=384` and `MCL_FR_BIT=256` unless other
 
 ## Pairing
 
-The comparison with [blst](https://github.com/supranational/blst) (2176dbe) on BLS12-381 and with [gnark-crypto](https://github.com/Consensys/gnark-crypto) (f708dfb8e, go 1.27.4) on bn254 (BN_SNARK1) on a single thread (usec).
+The comparison with [blst](https://github.com/supranational/blst) (2176dbe) on BLS12-381 and with [gnark-crypto](https://github.com/Consensys-Incorporated) (f708dfb8e, go 1.27.4) on bn254 (BN_SNARK1) on a single thread (usec).
 The values of mcl built with `MCL_FP_BIT=256` are omitted because they are almost the same as those of `MCL_FP_BIT=384`.
 
 Xeon
