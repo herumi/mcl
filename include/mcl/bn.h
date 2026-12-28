@@ -174,7 +174,7 @@ MCL_DLL_API int mclBn_init(int curve, int compiledTimeVar);
 MCL_DLL_API int mclBn_getCurveType(void);
 
 /*
-	pairing : G1 x G2 -> GT
+	pairing: G1 x G2 -> GT
 	#G1 = #G2 = r
 	G1 is a curve defined on Fp
 
@@ -266,9 +266,9 @@ MCL_DLL_API mclSize mclBnFp2_serialize(void *buf, mclSize maxBufSize, const mclB
 /*
 	set string
 	ioMode
-	10 : decimal number
-	16 : hexadecimal number
-	MCLBN_IO_SERIALIZE_HEX_STR : hex string of serialized data
+	10: decimal number
+	16: hexadecimal number
+	MCLBN_IO_SERIALIZE_HEX_STR: hex string of serialized data
 	return 0 if success else -1
 */
 MCL_DLL_API int mclBnFr_setStr(mclBnFr *x, const char *buf, mclSize bufSize, int ioMode);
@@ -412,7 +412,7 @@ MCL_DLL_API int mclBnFr_squareRoot(mclBnFr *y, const mclBnFr *x);
 MCL_DLL_API int mclBnFp_squareRoot(mclBnFp *y, const mclBnFp *x);
 MCL_DLL_API int mclBnFp2_squareRoot(mclBnFp2 *y, const mclBnFp2 *x);
 
-// z = x^y[0:ySize] : y[] is little endian
+// z = x^y[0:ySize]: y[] is little endian
 MCL_DLL_API void mclBnFr_pow(mclBnFr *z, const mclBnFr *x, const mclBnFr *y);
 MCL_DLL_API void mclBnFp_pow(mclBnFp *z, const mclBnFp *x, const mclBnFp *y);
 
@@ -536,7 +536,7 @@ MCL_DLL_API void mclBnG1_mulEach(mclBnG1 *x, const mclBnFr *y, mclSize n);
 MCL_DLL_API mclSize mclBnFr_invVec(mclBnFr *y, const mclBnFr *x, mclSize n);
 MCL_DLL_API mclSize mclBnFp_invVec(mclBnFp *y, const mclBnFp *x, mclSize n);
 
-// y[i] = normalize(x[i]) : [X:Y:Z] -> [x:y:1] or 0 where (x, y) is Affine coordinate
+// y[i] = normalize(x[i]): [X:Y:Z] -> [x:y:1] or 0 where (x, y) is Affine coordinate
 MCL_DLL_API void mclBnG1_normalizeVec(mclBnG1 *y, const mclBnG1 *x, mclSize n);
 MCL_DLL_API void mclBnG2_normalizeVec(mclBnG2 *y, const mclBnG2 *x, mclSize n);
 
@@ -545,11 +545,11 @@ MCL_DLL_API void mclBn_finalExp(mclBnGT *y, const mclBnGT *x);
 MCL_DLL_API void mclBn_millerLoop(mclBnGT *z, const mclBnG1 *x, const mclBnG2 *y);
 // z = prod_{i=0}^{n-1} millerLoop(x[i], y[i])
 MCL_DLL_API void mclBn_millerLoopVec(mclBnGT *z, const mclBnG1 *x, const mclBnG2 *y, mclSize n);
-// multi thread version of millerLoopVec/mclBnG1_mulVec/mclBnG2_mulVec with cpuN threads (the number of the processors if cpuN = 0) : see api.md
+// multi thread version of millerLoopVec/mclBnG1_mulVec/mclBnG2_mulVec with cpuN threads (the number of the processors if cpuN = 0): see api.md
 MCL_DLL_API void mclBn_millerLoopVecMT(mclBnGT *z, const mclBnG1 *x, const mclBnG2 *y, mclSize n, mclSize cpuN);
 MCL_DLL_API void mclBnG1_mulVecMT(mclBnG1 *z, const mclBnG1 *x, const mclBnFr *y, mclSize n, mclSize cpuN);
 MCL_DLL_API void mclBnG2_mulVecMT(mclBnG2 *z, const mclBnG2 *x, const mclBnFr *y, mclSize n, mclSize cpuN);
-// free the work buffers which mulVec keeps for the next call (about the peak work size of the largest mulVec so far) : see api.md
+// free the work buffers which mulVec keeps for the next call (about the peak work size of the largest mulVec so far): see api.md
 MCL_DLL_API void mclBn_freeMulVecBuffer(void);
 
 // return precomputedQcoeffSize * sizeof(Fp6) / sizeof(uint64_t)
