@@ -99,6 +99,9 @@ typedef struct mclBnG2 mclBnG2;
 typedef struct mclBnGT mclBnGT;
 typedef struct mclBnFp mclBnFp;
 typedef struct mclBnFp2 mclBnFp2;
+#if defined(MCL_USE_GRUMPKIN) && MCL_USE_GRUMPKIN != 0
+typedef struct mclBnGG mclBnGG;
+#endif
 
 #else
 
@@ -135,6 +138,15 @@ typedef struct {
 	mclBnFp d[12];
 } mclBnGT;
 
+#if defined(MCL_USE_GRUMPKIN) && MCL_USE_GRUMPKIN != 0
+/*
+	GG is defined over Fr and the order is the characteristic of Fp
+*/
+typedef struct {
+	mclBnFr x, y, z;
+} mclBnGG;
+#endif
+
 #endif
 
 #define MCLBN_IO_EC_AFFINE 0
@@ -168,6 +180,7 @@ MCL_DLL_API int mclBn_getVersion(void);
 	This parameter is used to detect a library compiled with different MCL_FP_BIT for safety.
 	@note not threadsafe
 	@note BN_init is used in libeay32
+	@note if MCL_USE_GRUMPKIN != 0, then only the fixed curve (MCL_BN_SNARK1 for 1 and MCL_BN382 for 2) is allowed and GG is also initialized
 */
 MCL_DLL_API int mclBn_init(int curve, int compiledTimeVar);
 
@@ -597,6 +610,48 @@ MCL_DLL_API void mclBn_verifyOrderG2(int doVerify);
 	return standard base point of the current elliptic curve
 */
 MCL_DLL_API int mclBnG1_getBasePoint(mclBnG1 *x);
+
+#if defined(MCL_USE_GRUMPKIN) && MCL_USE_GRUMPKIN != 0
+////////////////////////////////////////////////
+// GG: see api.md
+// return 0 if success else -1
+MCL_DLL_API int mclBnGG_getBasePoint(mclBnGG *x);
+
+// return read size if success else 0
+MCL_DLL_API mclSize mclBnGG_deserialize(mclBnGG *x, const void *buf, mclSize bufSize);
+// return written byte if sucess else 0
+MCL_DLL_API mclSize mclBnGG_serialize(void *buf, mclSize maxBufSize, const mclBnGG *x);
+// return 0 if success else -1
+MCL_DLL_API int mclBnGG_setStr(mclBnGG *x, const char *buf, mclSize bufSize, int ioMode);
+// return strlen(buf) if sucess else 0
+MCL_DLL_API mclSize mclBnGG_getStr(char *buf, mclSize maxBufSize, const mclBnGG *x, int ioMode);
+
+// set zero
+MCL_DLL_API void mclBnGG_clear(mclBnGG *x);
+
+// return 1 if true and 0 otherwise
+MCL_DLL_API int mclBnGG_isValid(const mclBnGG *x);
+MCL_DLL_API int mclBnGG_isEqual(const mclBnGG *x, const mclBnGG *y);
+MCL_DLL_API int mclBnGG_isZero(const mclBnGG *x);
+
+MCL_DLL_API void mclBnGG_neg(mclBnGG *y, const mclBnGG *x);
+MCL_DLL_API void mclBnGG_dbl(mclBnGG *y, const mclBnGG *x);
+MCL_DLL_API void mclBnGG_normalize(mclBnGG *y, const mclBnGG *x);
+MCL_DLL_API void mclBnGG_add(mclBnGG *z, const mclBnGG *x, const mclBnGG *y);
+MCL_DLL_API void mclBnGG_sub(mclBnGG *z, const mclBnGG *x, const mclBnGG *y);
+MCL_DLL_API void mclBnGG_mul(mclBnGG *z, const mclBnGG *x, const mclBnFp *y);
+// mul by a fixed window method (not strictly constant time: see api.md)
+MCL_DLL_API void mclBnGG_mulCT(mclBnGG *z, const mclBnGG *x, const mclBnFp *y);
+
+// z = sum_{i=0}^{n-1} x[i] y[i]
+MCL_DLL_API void mclBnGG_mulVec(mclBnGG *z, const mclBnGG *x, const mclBnFp *y, mclSize n);
+// multi thread version of mclBnGG_mulVec with cpuN threads (the number of the processors if cpuN = 0): see api.md
+MCL_DLL_API void mclBnGG_mulVecMT(mclBnGG *z, const mclBnGG *x, const mclBnFp *y, mclSize n, mclSize cpuN);
+// x[i] *= y[i]
+MCL_DLL_API void mclBnGG_mulEach(mclBnGG *x, const mclBnFp *y, mclSize n);
+// y[i] = normalize(x[i]): [X:Y:Z] -> [x:y:1] or 0 where (x, y) is Affine coordinate
+MCL_DLL_API void mclBnGG_normalizeVec(mclBnGG *y, const mclBnGG *x, mclSize n);
+#endif
 
 #ifdef __cplusplus
 }

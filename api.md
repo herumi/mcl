@@ -158,6 +158,32 @@ MCL_USE_GRUMPKIN|MCL_FP_BIT|MCL_FR_BIT|pairing curve|GG
 - The initialization of another curve or modulus fails (`*pb = false`, a nonzero return value or an exception) and does not change the current state: `initPairing(BN254)`, `initCurve<G1>(MCL_SECP256K1)`, `Fp::init(p)`, `mclBn_init(MCL_BN254, ...)`, ...
 - The default argument of `initPairing` is still `BN254`, so `initPairing()` fails. Use `initGrumpkin()`.
 - `GG` has only the group operations (add / mul / mulVec / foldVec / serialization).
+- C API: `mclBn_init` of the fixed curve (`mclBn_init(MCL_BN_SNARK1, MCLBN_COMPILED_TIME_VAR)` or `MCL_BN382`) also initializes `GG`. The type is `mclBnGG` (`mclBnFr x, y, z`) and the scalar is `mclBnFp`. They are declared in `mcl/bn.h` only if `MCL_USE_GRUMPKIN` is defined as 1 or 2 before including it.
+
+```
+int mclBnGG_getBasePoint(mclBnGG *x);
+mclSize mclBnGG_deserialize(mclBnGG *x, const void *buf, mclSize bufSize);
+mclSize mclBnGG_serialize(void *buf, mclSize maxBufSize, const mclBnGG *x);
+int mclBnGG_setStr(mclBnGG *x, const char *buf, mclSize bufSize, int ioMode);
+mclSize mclBnGG_getStr(char *buf, mclSize maxBufSize, const mclBnGG *x, int ioMode);
+void mclBnGG_clear(mclBnGG *x);
+int mclBnGG_isValid(const mclBnGG *x);
+int mclBnGG_isEqual(const mclBnGG *x, const mclBnGG *y);
+int mclBnGG_isZero(const mclBnGG *x);
+void mclBnGG_neg(mclBnGG *y, const mclBnGG *x);
+void mclBnGG_dbl(mclBnGG *y, const mclBnGG *x);
+void mclBnGG_normalize(mclBnGG *y, const mclBnGG *x);
+void mclBnGG_add(mclBnGG *z, const mclBnGG *x, const mclBnGG *y);
+void mclBnGG_sub(mclBnGG *z, const mclBnGG *x, const mclBnGG *y);
+void mclBnGG_mul(mclBnGG *z, const mclBnGG *x, const mclBnFp *y);
+void mclBnGG_mulCT(mclBnGG *z, const mclBnGG *x, const mclBnFp *y);
+void mclBnGG_mulVec(mclBnGG *z, const mclBnGG *x, const mclBnFp *y, mclSize n);
+void mclBnGG_mulVecMT(mclBnGG *z, const mclBnGG *x, const mclBnFp *y, mclSize n, mclSize cpuN);
+void mclBnGG_mulEach(mclBnGG *x, const mclBnFp *y, mclSize n);
+void mclBnGG_normalizeVec(mclBnGG *y, const mclBnGG *x, mclSize n);
+```
+
+- The functions are the same as those of `mclBnG1` except for the types. The cofactor of `GG` is 1, so there is no `mclBnGG_isValidOrder` (`mclBnGG_isValid` is enough). There is no hash-to-curve. The byte size of serialized `GG` is `mclBn_getFrByteSize()`.
 - The AVX-512 IFMA kernels of MSM (`mulVec`, `mulEach`) are available for `G1` and `GG` of both settings. BN382 without `MCL_USE_GRUMPKIN=2` (`MCL_FP_BIT=MCL_FR_BIT=384`) does not use the kernel.
 
 ## Thread safety

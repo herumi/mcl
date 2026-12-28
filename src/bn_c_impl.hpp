@@ -36,6 +36,14 @@ int mclBn_init(int curve, int compiledTimeVar)
 	if (compiledTimeVar != MCLBN_COMPILED_TIME_VAR) {
 		return -(compiledTimeVar | (MCLBN_COMPILED_TIME_VAR * 100));
 	}
+#if MCL_USE_GRUMPKIN != 0
+	// the curve is fixed, so GG is also initialized (initGrumpkin calls initPairing)
+	if (curve == MCL_FIXED_BN_TYPE) {
+		bool b;
+		initGrumpkin(&b);
+		return b ? 0 : -1;
+	}
+#endif
 	if (MCL_EC_BEGIN <= curve && curve < MCL_EC_END) {
 		const mcl::EcParam *para = mcl::getEcParam(curve);
 		if (para == 0) return -2;
@@ -924,3 +932,87 @@ void mclBnG2_normalizeVec(mclBnG2 *y, const mclBnG2 *x, mclSize n)
 {
 	mcl::ec::normalizeVec(cast(y), cast(x), n);
 }
+
+#if MCL_USE_GRUMPKIN != 0
+int mclBnGG_getBasePoint(mclBnGG *x)
+{
+	*cast(x) = mcl::getGGbasePoint();
+	return 0;
+}
+mclSize mclBnGG_deserialize(mclBnGG *x, const void *buf, mclSize bufSize)
+{
+	return (mclSize)cast(x)->deserialize(buf, bufSize);
+}
+mclSize mclBnGG_serialize(void *buf, mclSize maxBufSize, const mclBnGG *x)
+{
+	return (mclSize)cast(x)->serialize(buf, maxBufSize);
+}
+int mclBnGG_setStr(mclBnGG *x, const char *buf, mclSize bufSize, int ioMode)
+{
+	return setStr(x, buf, bufSize, ioMode);
+}
+mclSize mclBnGG_getStr(char *buf, mclSize maxBufSize, const mclBnGG *x, int ioMode)
+{
+	return cast(x)->getStr(buf, maxBufSize, ioMode);
+}
+void mclBnGG_clear(mclBnGG *x)
+{
+	cast(x)->clear();
+}
+int mclBnGG_isValid(const mclBnGG *x)
+{
+	return cast(x)->isValid();
+}
+int mclBnGG_isEqual(const mclBnGG *x, const mclBnGG *y)
+{
+	return *cast(x) == *cast(y);
+}
+int mclBnGG_isZero(const mclBnGG *x)
+{
+	return cast(x)->isZero();
+}
+void mclBnGG_neg(mclBnGG *y, const mclBnGG *x)
+{
+	GG::neg(*cast(y), *cast(x));
+}
+void mclBnGG_dbl(mclBnGG *y, const mclBnGG *x)
+{
+	GG::dbl(*cast(y), *cast(x));
+}
+void mclBnGG_normalize(mclBnGG *y, const mclBnGG *x)
+{
+	GG::normalize(*cast(y), *cast(x));
+}
+void mclBnGG_add(mclBnGG *z, const mclBnGG *x, const mclBnGG *y)
+{
+	GG::add(*cast(z), *cast(x), *cast(y));
+}
+void mclBnGG_sub(mclBnGG *z, const mclBnGG *x, const mclBnGG *y)
+{
+	GG::sub(*cast(z), *cast(x), *cast(y));
+}
+void mclBnGG_mul(mclBnGG *z, const mclBnGG *x, const mclBnFp *y)
+{
+	GG::mul(*cast(z), *cast(x), *cast(y));
+}
+void mclBnGG_mulCT(mclBnGG *z, const mclBnGG *x, const mclBnFp *y)
+{
+	GG::mulCT(*cast(z), *cast(x), *cast(y));
+}
+void mclBnGG_mulVec(mclBnGG *z, const mclBnGG *x, const mclBnFp *y, mclSize n)
+{
+	GG::mulVec(*cast(z), cast(x), cast(y), n);
+}
+void mclBnGG_mulVecMT(mclBnGG *z, const mclBnGG *x, const mclBnFp *y, mclSize n, mclSize cpuN)
+{
+	GG::mulVecMT(*cast(z), cast(x), cast(y), n, cpuN);
+}
+void mclBnGG_mulEach(mclBnGG *x, const mclBnFp *y, mclSize n)
+{
+	GG::mulEach(cast(x), cast(y), n);
+}
+void mclBnGG_normalizeVec(mclBnGG *y, const mclBnGG *x, mclSize n)
+{
+	mcl::ec::normalizeVec(cast(y), cast(x), n);
+}
+#endif

@@ -26,4 +26,9 @@ inline const Fp2 *cast(const mclBnFp2 *p) { return reinterpret_cast<const Fp2*>(
 inline Fp *cast(mclBnFp *p) { return reinterpret_cast<Fp*>(p); }
 inline const Fp *cast(const mclBnFp *p) { return reinterpret_cast<const Fp*>(p); }
 
+#if MCL_USE_GRUMPKIN != 0
+inline GG *cast(mclBnGG *p) { return reinterpret_cast<GG*>(p); }
+inline const GG *cast(const mclBnGG *p) { return reinterpret_cast<const GG*>(p); }
+#endif
+
 } // mcl
