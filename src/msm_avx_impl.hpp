@@ -264,7 +264,7 @@ inline void transMxM(Vec *d, Vec *s)
 }
 
 template<class V, class U>
-inline void vaddPre(V *z, const V *x, const U *y)
+inline CYBOZU_FORCE_INLINE void vaddPre(V *z, const V *x, const U *y)
 {
 	V t = vpaddq(x[0], y[0]);
 	V c = vpsrlq(t, W);
@@ -283,7 +283,7 @@ inline void vaddPre(V *z, const V *x, const U *y)
 }
 
 template<class VM=Vmask, class V, class U>
-inline VM vsubPre(V *z, const V *x, const U *y)
+inline CYBOZU_FORCE_INLINE VM vsubPre(V *z, const V *x, const U *y)
 {
 	V t = vpsubq(x[0], y[0]);
 	V c = vpsrlq(t, S);
@@ -304,7 +304,7 @@ inline VM vsubPre(V *z, const V *x, const U *y)
 	so x[i] + k'[i] - y[i] >= 0 for i < N-1 and only one chain of the carry (0, 1 or 2) is necessary. no selection.
 	a mul / sqr of this file accepts z as the input if z < 4p (the result is x y / R + p < 2p before the last subtraction for p < 2^(W N - 4))
 */
-inline void vsubLazy(Vec *z, const Vec *x, const Vec *y)
+inline CYBOZU_FORCE_INLINE void vsubLazy(Vec *z, const Vec *x, const Vec *y)
 {
 	const Vec *k = (const Vec*)g_rt.p2lazy;
 	Vec t = vpsubq(vpaddq(x[0], k[0]), y[0]);
@@ -322,7 +322,7 @@ inline void vsubLazy(Vec *z, const Vec *x, const Vec *y)
 }
 
 template<class VM=Vmask, class V>
-inline void uvselect(V *z, const VM& c, const V *a, const V *b)
+inline CYBOZU_FORCE_INLINE void uvselect(V *z, const VM& c, const V *a, const V *b)
 {
 	for (size_t i = 0; i < N; i++) {
 		z[i] = vselect(c, a[i], b[i]);
@@ -330,7 +330,7 @@ inline void uvselect(V *z, const VM& c, const V *a, const V *b)
 }
 
 template<class VM=Vmask, class V>
-inline void vadd(V *z, const V *x, const V *y)
+inline CYBOZU_FORCE_INLINE void vadd(V *z, const V *x, const V *y)
 {
 	V sN[N], tN[N];
 	vaddPre(sN, x, y);
@@ -339,7 +339,7 @@ inline void vadd(V *z, const V *x, const V *y)
 }
 
 template<class VM=Vmask, class V>
-inline void vsub(V *z, const V *x, const V *y)
+inline CYBOZU_FORCE_INLINE void vsub(V *z, const V *x, const V *y)
 {
 	V sN[N], tN[N];
 	VM c = vsubPre<VM>(sN, x, y);
@@ -349,7 +349,7 @@ inline void vsub(V *z, const V *x, const V *y)
 }
 
 template<class V>
-inline void vmulUnit(V *z, const V *x, const V& y)
+inline CYBOZU_FORCE_INLINE void vmulUnit(V *z, const V *x, const V& y)
 {
 	V H;
 	z[0] = vmulL(x[0], y);
@@ -362,7 +362,7 @@ inline void vmulUnit(V *z, const V *x, const V& y)
 }
 
 template<class V, class U>
-inline V vmulUnitAdd(V *z, const U *x, const V& y)
+inline CYBOZU_FORCE_INLINE V vmulUnitAdd(V *z, const U *x, const V& y)
 {
 	V H;
 #if 1
@@ -390,7 +390,7 @@ inline V vmulUnitAdd(V *z, const U *x, const V& y)
 }
 
 template<class V>
-inline void vmulPre(V z[N*2], const V x[N], const V y[N])
+inline CYBOZU_FORCE_INLINE void vmulPre(V z[N*2], const V x[N], const V y[N])
 {
 	vmulUnit(z, x, y[0]);
 	for (size_t i = 1; i < N; i++) {
@@ -400,7 +400,7 @@ inline void vmulPre(V z[N*2], const V x[N], const V y[N])
 
 // t[N] = c ? a[N] : zero
 template<class VM, class V>
-inline void vset(V *t, const VM& c, const V a[N])
+inline CYBOZU_FORCE_INLINE void vset(V *t, const VM& c, const V a[N])
 {
 	for (size_t i = 0; i < N; i++) {
 		t[i] = vselect(c, a[i], vzero());
@@ -408,7 +408,7 @@ inline void vset(V *t, const VM& c, const V a[N])
 }
 
 template<class VM=Vmask, class V>
-inline void vmont(V z[N], V xy[N*2])
+inline CYBOZU_FORCE_INLINE void vmont(V z[N], V xy[N*2])
 {
 	for (size_t i = 0; i < N; i++) {
 		V q = vmulL(xy[i], G::rp());
@@ -519,7 +519,7 @@ inline void vsqr(V *z, const V *x)
 }
 
 template<class V>
-inline V getUnitAt(const V *x, size_t xN, size_t bitPos)
+inline CYBOZU_FORCE_INLINE V getUnitAt(const V *x, size_t xN, size_t bitPos)
 {
 	const size_t bitSize = 64;
 	const size_t q = bitPos / bitSize;
@@ -538,7 +538,7 @@ inline V getUnitAt(const V *x, size_t xN, size_t bitPos)
 	the loops are unrolled with constant shifts (N and unitN are constants)
 */
 template<class V>
-inline void split52bit(V y[N], const V x[unitN])
+inline CYBOZU_FORCE_INLINE void split52bit(V y[N], const V x[unitN])
 {
 	assert(&y != &x);
 	const Vec m = vpbroadcastq(g_mask);
@@ -566,7 +566,7 @@ inline void split52bit(V y[N], const V x[unitN])
 	y|64   |64   |64   |64   |64    |64
 */
 template<class V>
-inline void concat52bit(V y[unitN], const V x[N])
+inline CYBOZU_FORCE_INLINE void concat52bit(V y[unitN], const V x[N])
 {
 	assert(&y != &x);
 	for (size_t w = 0; w < unitN; w++) {
