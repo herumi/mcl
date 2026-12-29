@@ -179,6 +179,8 @@ void mclBnGG_mul(mclBnGG *z, const mclBnGG *x, const mclBnFp *y);
 void mclBnGG_mulCT(mclBnGG *z, const mclBnGG *x, const mclBnFp *y);
 void mclBnGG_mulVec(mclBnGG *z, const mclBnGG *x, const mclBnFp *y, mclSize n);
 void mclBnGG_mulVecMT(mclBnGG *z, const mclBnGG *x, const mclBnFp *y, mclSize n, mclSize cpuN);
+void mclBnGG_mulVecI64MT(mclBnGG *z, const mclBnGG *x, const int64_t *y, mclSize n, mclSize cpuN);
+void mclBnGG_mulVecU64MT(mclBnGG *z, const mclBnGG *x, const uint64_t *y, mclSize n, mclSize cpuN);
 void mclBnGG_mulEach(mclBnGG *x, const mclBnFp *y, mclSize n);
 void mclBnGG_normalizeVec(mclBnGG *y, const mclBnGG *x, mclSize n);
 ```
@@ -721,6 +723,25 @@ The rule: `mulVec`, `millerLoopVec` and `powVec` are always sequential (they are
 - The thread pool of `parallelForThread` on Windows: the pool has its own workers as on Linux / macOS (one condition variable per worker, one call at a time; a call during another one runs on the caller only) by default (`MCL_THREAD_POOL=1`). The workers are not joined (the OS terminates them at exit); the module (exe or DLL) which contains the pool is pinned at the first parallel call (`GetModuleHandleEx` with `GET_MODULE_HANDLE_EX_FLAG_PIN`), so a DLL remains loaded after `FreeLibrary` (which succeeds) until the process exits. The thresholds of the parallel `mulVec` are the same as those of Linux / macOS.
   - If `MCL_THREAD_POOL=2` is defined, a call submits its tasks to the default thread pool of the process (`CreateThreadpoolWork`, Windows Vista or later) and waits for them. The library owns no thread, so nothing remains when the DLL is unloaded and nothing is done at exit, and the calls from several threads run at the same time. An empty call costs about 1 microsecond (tens of microseconds for the own workers), but the pool of the OS starts its callbacks one after another, so a call of many threads is slower than the own workers (`mulVec` of 2^6 to 2^11 points by about 5% and a caller with many small parallel calls by up to about 10% for 14-20 threads on i9-13900H).
 - `mcl::ec::ParallelFor` (the pair of `f` and `maxThreads`) and `getParallelForOrThread(cpuN)` are how the library passes the chosen parallel-for to the MSM backends: they are not needed by the caller.
+### multi-scalar multiplication of 64-bit integers
+```c
+void mclBnG1_mulVecI64MT(mclBnG1 *z, const mclBnG1 *x, const int64_t *y, mclSize n, mclSize cpuN);
+void mclBnG1_mulVecU64MT(mclBnG1 *z, const mclBnG1 *x, const uint64_t *y, mclSize n, mclSize cpuN);
+void mclBnG2_mulVecI64MT(mclBnG2 *z, const mclBnG2 *x, const int64_t *y, mclSize n, mclSize cpuN);
+void mclBnG2_mulVecU64MT(mclBnG2 *z, const mclBnG2 *x, const uint64_t *y, mclSize n, mclSize cpuN);
+```
+C++
+```cpp
+T::mulVecInt(T& z, const T* x, const int64_t *y, size_t n);
+T::mulVecInt(T& z, const T* x, const uint64_t *y, size_t n);
+T::mulVecIntMT(T& z, const T* x, const int64_t *y, size_t n, size_t cpuN = 0);
+T::mulVecIntMT(T& z, const T* x, const uint64_t *y, size_t n, size_t cpuN = 0);
+```
+
+- z = sum_{i=0}^{n-1} mul(x[i], y[i]) for G1 / G2 / GG where y[i] is a 64-bit integer (`mclBnGG_mulVecI64MT` / `mclBnGG_mulVecU64MT` for GG).
+- Use it if the scalars are small integers.
+- A negative value of `int64_t` costs the same as its absolute value (the sign is put on the digits of the bucket method).
+- `mulVecInt` is sequential. The rule of `cpuN` is the same as `mulVecMT` (1: sequential).
 
 ### multi-threaded multi-scalar multiplication
 ```c

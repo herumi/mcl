@@ -1325,6 +1325,8 @@ MCL_CXX_API void init(bool *pb, const mcl::CurveParam& cp)
 	G1::setMulVecGLV(mcl::ec::mulVecGLVT<GLV1, G1>);
 	G2::setMulVecGLV(mcl::ec::mulVecGLVT<GLV2, G2>);
 	G1::setFoldVecOpti(mcl::ec::foldVecGLV1T<G1>);
+	G1::setMulVecIntOpti(mcl::ec::mulVecIntT<G1>);
+	G2::setMulVecIntOpti(mcl::ec::mulVecIntT<G2>);
 #if MCL_MSM == 1
 	if (bint::getCpuType() & bint::tAVX512_IFMA) {
 		if (mcl::msm::initMsm(cp.curveType, GLV1::splitRaw)) mcl::msm::initMsmG2();
@@ -1363,6 +1365,8 @@ MCL_CXX_API void initG1only(bool *pb, const mcl::EcParam& para)
 	G1::setMulVecGLV(0);
 	G2::setMulVecGLV(0);
 	G1::setFoldVecOpti(0);
+	G1::setMulVecIntOpti(0);
+	G2::setMulVecIntOpti(0);
 	Fp12::setPowVecGLV(0);
 	s_nonConstParam.initG1only(pb, para);
 	if (!*pb) return;

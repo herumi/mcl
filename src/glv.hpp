@@ -214,6 +214,35 @@ inline uint32_t getSignedDigit(const Unit *y, size_t yUnitSize, size_t pos, size
 	}
 }
 
+/*
+	the digit d (the return value of getSignedDigit) of -y if neg && neg[i], otherwise d
+	neg: the signs of the scalars (neg[i] = 1: the i-th scalar is -yVec[i], otherwise 0), 0 if all the scalars are non-negative
+	the sign is put on the digit (not on the point), so the points do not depend on the scalars
+	(no branch on neg[i]: the signs are not predictable)
+*/
+inline uint32_t msmApplySign(uint32_t d, const uint8_t *neg, size_t i)
+{
+	if (neg == 0) return d;
+	const uint32_t s = uint32_t(neg[i]) << 31;
+	return d == msmNone ? d : (d ^ s);
+}
+
+/*
+	D[i] = msmApplySign(D[i], neg, perm ? perm[i] : i) for i in [0, n)
+	not inlined: the loop in mulVecUpdateTableBatch makes mulVec of Fr (neg = 0) about 2% slower (gcc 14, the generated code of the other loops changes)
+*/
+#ifdef _MSC_VER
+__declspec(noinline)
+#else
+__attribute__((noinline))
+#endif
+inline void msmApplySignVec(uint32_t *D, const uint8_t *neg, const uint32_t *perm, size_t n)
+{
+	for (size_t i = 0; i < n; i++) {
+		D[i] = msmApplySign(D[i], neg, perm ? perm[i] : i);
+	}
+}
+
 #if defined(__GNUC__) && !defined(__clang__) && !defined(__EMSCRIPTEN__)
 	// avoid gcc false positive when inlined into mulVecUpdateTableSmall (tbl[0..tblN-1] are cleared there)
 	#pragma GCC diagnostic push
@@ -244,14 +273,14 @@ void mulVecReduceTable(G& win, const G *tbl, size_t tblN, bool first)
 	perm: the indexes of the m scalars which may have a non-zero digit in this window (see msmSortByBitSize), 0: all the m scalars
 */
 template<class G>
-void mulVecUpdateTable(G& win, G *tbl, size_t tblN, size_t b, const G *xVec, const Unit *yVec, size_t yUnitSize, size_t next, size_t pos, const uint32_t *perm, size_t m, bool first, bool isTop)
+void mulVecUpdateTable(G& win, G *tbl, size_t tblN, size_t b, const G *xVec, const Unit *yVec, size_t yUnitSize, size_t next, size_t pos, const uint32_t *perm, size_t m, bool first, bool isTop, const uint8_t *neg = 0)
 {
 	for (size_t i = 0; i < tblN; i++) {
 		tbl[i].clear();
 	}
 	for (size_t j = 0; j < m; j++) {
 		const size_t i = perm ? perm[j] : j;
-		const uint32_t d = local::getSignedDigit(yVec + next * i, yUnitSize, pos, b, isTop);
+		const uint32_t d = local::msmApplySign(local::getSignedDigit(yVec + next * i, yUnitSize, pos, b, isTop), neg, i);
 		if (d == local::msmNone) continue;
 		const size_t k = d & local::msmIdxMask;
 		assert(k < tblN);
@@ -1076,7 +1105,7 @@ void mulVecReduceTableBatch(G& win, local::MsmBatchWork<G>& wk, size_t B, bool f
 	perm: the indexes of the n scalars which may have a non-zero digit in this window (see msmSortByBitSize), 0: all the n scalars
 */
 template<class G>
-void mulVecUpdateTableBatch(G& win, size_t tblN, size_t b, const void *base, const Unit *yVec, size_t yUnitSize, size_t next, size_t pos, const uint32_t *perm, size_t n, bool first, bool isTop, local::MsmBatchWork<G>& wk)
+void mulVecUpdateTableBatch(G& win, size_t tblN, size_t b, const void *base, const Unit *yVec, size_t yUnitSize, size_t next, size_t pos, const uint32_t *perm, size_t n, bool first, bool isTop, local::MsmBatchWork<G>& wk, const uint8_t *neg = 0)
 {
 	using namespace local;
 	const size_t CHUNK = wk.chunk;
@@ -1094,6 +1123,8 @@ void mulVecUpdateTableBatch(G& win, size_t tblN, size_t b, const void *base, con
 		assert(k < tblN);
 		off[k + 1]++;
 	}
+	// the bucket does not depend on the sign, so the signs are applied after the count
+	if (neg) msmApplySignVec(wk.D, neg, perm, n);
 	for (size_t k = 0; k < tblN; k++) off[k + 1] += off[k];
 	const size_t total = off[tblN];
 	// scatter: idx[off[k] + j] = the j-th scalar of the bucket k
@@ -1210,7 +1241,7 @@ namespace local {
 	tblN <= 2^MCL_MSM_SMALL_MAX_B
 */
 template<class G>
-void mulVecUpdateTableSmall(G& win, size_t tblN, size_t b, const ec::MsmKernel& kn, const void *base, const Unit *yVec, size_t yUnitSize, size_t next, size_t pos, const uint32_t *perm, size_t m, bool isTop)
+void mulVecUpdateTableSmall(G& win, size_t tblN, size_t b, const ec::MsmKernel& kn, const void *base, const Unit *yVec, size_t yUnitSize, size_t next, size_t pos, const uint32_t *perm, size_t m, bool isTop, const uint8_t *neg)
 {
 	G tbl[size_t(1) << MCL_MSM_SMALL_MAX_B];
 	assert(tblN <= (size_t(1) << MCL_MSM_SMALL_MAX_B));
@@ -1219,7 +1250,7 @@ void mulVecUpdateTableSmall(G& win, size_t tblN, size_t b, const ec::MsmKernel& 
 	}
 	for (size_t j = 0; j < m; j++) {
 		const size_t i = perm ? perm[j] : j;
-		const uint32_t d = getSignedDigit(yVec + next * i, yUnitSize, pos, b, isTop);
+		const uint32_t d = msmApplySign(getSignedDigit(yVec + next * i, yUnitSize, pos, b, isTop), neg, i);
 		if (d == msmNone) continue;
 		const size_t k = d & msmIdxMask;
 		assert(k < tblN);
@@ -1231,27 +1262,28 @@ void mulVecUpdateTableSmall(G& win, size_t tblN, size_t b, const ec::MsmKernel& 
 template<class G>
 struct mulVecUpdateTableBatchT {
 	template<class W>
-	static void call(G&, size_t, size_t, const void *, const Unit *, size_t, size_t, size_t, const uint32_t *, size_t, bool, bool, W&) {}
+	static void call(G&, size_t, size_t, const void *, const Unit *, size_t, size_t, size_t, const uint32_t *, size_t, bool, bool, W&, const uint8_t *) {}
 };
 template<class Fp, class Fr>
 struct mulVecUpdateTableBatchT<EcT<Fp, Fr> > {
 	typedef EcT<Fp, Fr> G;
-	static void call(G& win, size_t tblN, size_t b, const void *base, const Unit *yVec, size_t yUnitSize, size_t next, size_t pos, const uint32_t *perm, size_t n, bool first, bool isTop, MsmBatchWork<G>& wk)
+	static void call(G& win, size_t tblN, size_t b, const void *base, const Unit *yVec, size_t yUnitSize, size_t next, size_t pos, const uint32_t *perm, size_t n, bool first, bool isTop, MsmBatchWork<G>& wk, const uint8_t *neg)
 	{
 		if (n < msmBatchMinN(&wk.kn) && tblN <= (size_t(1) << MCL_MSM_SMALL_MAX_B)) {
-			mulVecUpdateTableSmall(win, tblN, b, wk.kn, base, yVec, yUnitSize, next, pos, perm, n, isTop);
+			mulVecUpdateTableSmall(win, tblN, b, wk.kn, base, yVec, yUnitSize, next, pos, perm, n, isTop, neg);
 			return;
 		}
-		mulVecUpdateTableBatch(win, tblN, b, base, yVec, yUnitSize, next, pos, perm, n, first, isTop, wk);
+		mulVecUpdateTableBatch(win, tblN, b, base, yVec, yUnitSize, next, pos, perm, n, first, isTop, wk, neg);
 	}
 };
 
 /*
 	win = the sum of the window [pos, pos + b) of the bucket method (isTop: the top window, which has no carry out) of
 	the m (split) scalars yVec[perm[j]] (yVec[j] if perm = 0) and the points xVec (generic) or base (the batch affine addition; the layout of wk->kn)
+	neg: the signs of the scalars (see msmApplySign), 0 if none
 */
 template<class G>
-void msmWindow(G& win, size_t pos, size_t b, bool isTop, const G *xVec, const void *base, const Unit *yVec, size_t yUnitSize, size_t next, const uint32_t *perm, size_t m, bool useBatch, typename MsmBatch<G>::Work *wk, G *tbl)
+void msmWindow(G& win, size_t pos, size_t b, bool isTop, const G *xVec, const void *base, const Unit *yVec, size_t yUnitSize, size_t next, const uint32_t *perm, size_t m, bool useBatch, typename MsmBatch<G>::Work *wk, G *tbl, const uint8_t *neg = 0)
 {
 	if (m == 0) {
 		win.clear();
@@ -1259,9 +1291,9 @@ void msmWindow(G& win, size_t pos, size_t b, bool isTop, const G *xVec, const vo
 	}
 	const size_t tblN = size_t(1) << (isTop ? b : b - 1);
 	if (useBatch) {
-		mulVecUpdateTableBatchT<G>::call(win, tblN, b, base, yVec, yUnitSize, next, pos, perm, m, true, isTop, *wk);
+		mulVecUpdateTableBatchT<G>::call(win, tblN, b, base, yVec, yUnitSize, next, pos, perm, m, true, isTop, *wk, neg);
 	} else {
-		mulVecUpdateTable(win, tbl, tblN, b, xVec, yVec, yUnitSize, next, pos, perm, m, true, isTop);
+		mulVecUpdateTable(win, tbl, tblN, b, xVec, yVec, yUnitSize, next, pos, perm, m, true, isTop, neg);
 	}
 }
 
@@ -1560,6 +1592,7 @@ struct MsmParCtx {
 	void *baseW; // the buffer of base converted by cvtBase (0 if base is given or the generic kernel)
 	size_t pointSize;
 	const Unit *yVec;
+	const uint8_t *neg; // [n] the signs of the scalars (0 if none), see msmApplySign
 	bool useBatch;
 	const ec::MsmKernel *kernel;
 	G *res; // [C winN] the sum of each task
@@ -1630,7 +1663,7 @@ struct MsmParCtx {
 			const size_t pos = ctx.sched.pos[w];
 			const size_t m = ctx.dense ? nc : ctx.cnt[c * (ctx.maxBitSize + 2) + (pos ? pos : 1)];
 			assert(m <= nc);
-			msmWindow(ctx.res[i], pos, ctx.sched.b[w], w == ctx.winN - 1, xVec, base, ctx.yVec + off * ctx.next, ctx.yUnitSize, ctx.next, ctx.dense ? (const uint32_t*)0 : ctx.perm + off, m, ctx.useBatch, &tw.wk, tw.tbl);
+			msmWindow(ctx.res[i], pos, ctx.sched.b[w], w == ctx.winN - 1, xVec, base, ctx.yVec + off * ctx.next, ctx.yUnitSize, ctx.next, ctx.dense ? (const uint32_t*)0 : ctx.perm + off, m, ctx.useBatch, &tw.wk, tw.tbl, ctx.neg ? ctx.neg + off : 0);
 			ctx.ok[i] = 1;
 		}
 	}
@@ -1644,7 +1677,7 @@ struct MsmParCtx {
 	slot: the buffers of the call (PAR: the context, WORK: the works of the threads), kept after the call (see msm_slot.hpp)
 */
 template<class G>
-size_t mulVecCorePar(G& z, G *xVec, const Unit *yVec, size_t yUnitSize, size_t next, size_t n, size_t bArg, bool doNormalize, size_t maxBitSize, const void *baseArg, const ec::MsmKernel *kernel, bool tryBatch, size_t batchMinN, const ec::ParallelFor& par, const MsmSlotHolder& slot)
+size_t mulVecCorePar(G& z, G *xVec, const Unit *yVec, size_t yUnitSize, size_t next, size_t n, size_t bArg, bool doNormalize, size_t maxBitSize, const void *baseArg, const ec::MsmKernel *kernel, bool tryBatch, size_t batchMinN, const ec::ParallelFor& par, const MsmSlotHolder& slot, const uint8_t *neg)
 {
 	typedef MsmParCtx<G> Ctx;
 	// a small mulVec does not wake all the threads
@@ -1668,6 +1701,7 @@ size_t mulVecCorePar(G& z, G *xVec, const Unit *yVec, size_t yUnitSize, size_t n
 	ctx.xVec = xVec;
 	ctx.doNormalize = doNormalize;
 	ctx.yVec = yVec;
+	ctx.neg = neg;
 	ctx.useBatch = tryBatch;
 	ctx.kernel = kernel;
 	ctx.pointSize = (tryBatch && kernel) ? kernel->pointSize : sizeof(G);
@@ -1780,9 +1814,10 @@ size_t mulVecCorePar(G& z, G *xVec, const Unit *yVec, size_t yUnitSize, size_t n
 	baseArg: xVec converted to the layout of the SIMD kernel by the caller (then xVec is not used, the batch affine addition with the kernel is required
 	and 0 is returned if its work buffer can not be allocated)
 	slotArg: the slot of the kept work buffers of the outer call (mulVecGLVlargeCore), 0 to take one here (see msm_slot.hpp)
+	neg: the signs of the scalars (neg[i] = 1: the i-th scalar is -yVec[i], otherwise 0), 0 if all the scalars are non-negative
 */
 template<class G>
-size_t mulVecCore(G& z, G *xVec, const Unit *yVec, size_t yUnitSize, size_t next, size_t n, size_t b, bool doNormalize, const ec::ParallelFor& par, size_t maxBitSize = 0, const void *baseArg = 0, local::MsmSlot *slotArg = 0)
+size_t mulVecCore(G& z, G *xVec, const Unit *yVec, size_t yUnitSize, size_t next, size_t n, size_t b, bool doNormalize, const ec::ParallelFor& par, size_t maxBitSize = 0, const void *baseArg = 0, local::MsmSlot *slotArg = 0, const uint8_t *neg = 0)
 {
 	if (n == 0) {
 		z.clear();
@@ -1790,6 +1825,7 @@ size_t mulVecCore(G& z, G *xVec, const Unit *yVec, size_t yUnitSize, size_t next
 	}
 	if (n == 1) {
 		G::mulArray(z, xVec[0], yVec, yUnitSize);
+		if (neg && neg[0]) G::neg(z, z);
 		return 1;
 	}
 	if (maxBitSize == 0) maxBitSize = sizeof(Unit) * yUnitSize * 8;
@@ -1809,7 +1845,7 @@ size_t mulVecCore(G& z, G *xVec, const Unit *yVec, size_t yUnitSize, size_t next
 
 	// the parallel version if par is parallel and n is large enough
 	if (par.isParallel() && n >= MCL_MSM_PAR_MIN_N) {
-		const size_t done = local::mulVecCorePar<G>(z, xVec, yVec, yUnitSize, next, n, bArg, doNormalize, maxBitSize, baseArg, kernel, tryBatch, batchMinN, par, slot);
+		const size_t done = local::mulVecCorePar<G>(z, xVec, yVec, yUnitSize, next, n, bArg, doNormalize, maxBitSize, baseArg, kernel, tryBatch, batchMinN, par, slot, neg);
 		if (done) return done;
 	}
 
@@ -1902,30 +1938,106 @@ size_t mulVecCore(G& z, G *xVec, const Unit *yVec, size_t yUnitSize, size_t next
 	}
 	// z = sum_w 2^pos[w] win[w] from the top window
 	const size_t winN = sched.winN;
-	local::msmWindow(z, sched.pos[winN - 1], sched.b[winN - 1], true, xVec, base, yVec, yUnitSize, next, perm, sched.m[winN - 1], useBatch, &wk, tbl);
+	local::msmWindow(z, sched.pos[winN - 1], sched.b[winN - 1], true, xVec, base, yVec, yUnitSize, next, perm, sched.m[winN - 1], useBatch, &wk, tbl, neg);
 	for (size_t w = winN - 1; w > 0; w--) {
 		for (size_t i = 0; i < sched.b[w - 1]; i++) {
 			G::dbl(z, z);
 		}
 		G t;
-		local::msmWindow(t, sched.pos[w - 1], sched.b[w - 1], false, xVec, base, yVec, yUnitSize, next, perm, sched.m[w - 1], useBatch, &wk, tbl);
+		local::msmWindow(t, sched.pos[w - 1], sched.b[w - 1], false, xVec, base, yVec, yUnitSize, next, perm, sched.m[w - 1], useBatch, &wk, tbl, neg);
 		z += t;
 	}
 	return n;
 }
 template<class G>
-void mulVecLong(G& z, G *xVec, const Unit *yVec, size_t yUnitSize, size_t next, size_t n, size_t b, bool doNormalize, const ec::ParallelFor& par, size_t maxBitSize = 0, local::MsmSlot *slot = 0)
+void mulVecLong(G& z, G *xVec, const Unit *yVec, size_t yUnitSize, size_t next, size_t n, size_t b, bool doNormalize, const ec::ParallelFor& par, size_t maxBitSize = 0, local::MsmSlot *slot = 0, const uint8_t *neg = 0)
 {
-	size_t done = mulVecCore(z, xVec, yVec, yUnitSize, next, n, b, doNormalize, par, maxBitSize, 0, slot);
+	size_t done = mulVecCore(z, xVec, yVec, yUnitSize, next, n, b, doNormalize, par, maxBitSize, 0, slot, neg);
 	if (done == n) return;
 	do {
 		xVec += done;
 		yVec += next * done;
+		if (neg) neg += done;
 		n -= done;
 		G t;
-		done = mulVecCore(t, xVec, yVec, yUnitSize, next, n, b, doNormalize, par, maxBitSize, 0, slot);
+		done = mulVecCore(t, xVec, yVec, yUnitSize, next, n, b, doNormalize, par, maxBitSize, 0, slot, neg);
 		z += t;
 	} while (done < n);
+}
+
+/*
+	z = sum_{i<n} yVec[i] xVec[i] for the 64-bit integers yVec[i] (int64_t if isSigned, otherwise uint64_t): EcT::mulVecInt
+	return false if malloc fails (then the caller uses the generic one)
+	The scalars are not split by GLV: the bucket method (mulVecCore) runs on the n points and the absolute values (at most 64 bits),
+	and the sign of yVec[i] is put on its digits. So the scalars are not converted to Fr and the points do not depend on them.
+	The windows are made for the max bit size of |yVec[i]|, and the scalars are sorted by the bit size (see MsmSchedule).
+*/
+template<class G>
+bool mulVecIntT(G& z, const G *xVec, const uint64_t *yVec, size_t n, bool isSigned, const ec::ParallelFor& par)
+{
+	if (n == 0) {
+		z.clear();
+		return true;
+	}
+	const size_t unitN = sizeof(uint64_t) / sizeof(Unit); // 1 or 2
+	// the or of all the values (the max bit size if none is negative)
+	uint64_t orV = 0;
+	for (size_t i = 0; i < n; i++) orV |= yVec[i];
+	const bool hasNeg = isSigned && (orV >> 63) != 0;
+	// an array of uint64_t is an array of Unit except for the 32-bit Unit on a big endian CPU
+#if (MCL_SIZEOF_UNIT == 8) || (CYBOZU_ENDIAN == CYBOZU_ENDIAN_LITTLE)
+	const bool copyY = hasNeg;
+#else
+	const bool copyY = true;
+#endif
+	// the batch affine addition requires affine (or zero) points
+	const bool normalized = local::MsmBatch<G>::isNormalizedVec(xVec, n);
+	const size_t align = 64;
+	const size_t yBytes = copyY ? (sizeof(uint64_t) * n + align - 1) / align * align : 0;
+	const size_t negBytes = hasNeg ? (n + align - 1) / align * align : 0;
+	const size_t xBytes = normalized ? 0 : sizeof(G) * n;
+	local::MsmSlotHolder slot(0);
+	const Unit *yp = (const Unit*)yVec;
+	const uint8_t *neg = 0;
+	G *xp = const_cast<G*>(xVec); // not modified (doNormalize = false)
+	if (yBytes + negBytes + xBytes > 0) {
+		void *bp = slot.get(local::MsmSlot::OUTER, align + yBytes + negBytes + xBytes);
+		if (bp == 0) return false;
+		char *p = (char*)(((uintptr_t)bp + align - 1) & ~(uintptr_t)(align - 1));
+		Unit *yw = local::alignedCast<Unit>(p); p += yBytes;
+		uint8_t *nw = (uint8_t*)p; p += negBytes;
+		if (copyY) {
+			orV = 0;
+			for (size_t i = 0; i < n; i++) {
+				uint64_t v = yVec[i];
+				const bool isNeg = hasNeg && (v >> 63) != 0;
+				if (isNeg) v = uint64_t(0) - v; // |INT64_MIN| = 2^63 is kept
+				if (hasNeg) nw[i] = isNeg ? 1 : 0;
+				orV |= v;
+#if MCL_SIZEOF_UNIT == 8
+				yw[i] = v;
+#else
+				yw[i * 2] = Unit(v);
+				yw[i * 2 + 1] = Unit(v >> 32);
+#endif
+			}
+			yp = yw;
+			if (hasNeg) neg = nw;
+		}
+		if (!normalized) {
+			xp = local::alignedCast<G>(p);
+			G::normalizeVec(xp, xVec, n);
+		}
+	}
+	if (orV == 0) {
+		z.clear();
+		return true;
+	}
+	size_t maxBitSize = 64;
+	while ((orV >> (maxBitSize - 1)) == 0) maxBitSize--;
+	const size_t yUnitSize = (maxBitSize + UnitBitSize - 1) / UnitBitSize;
+	mulVecLong(z, xp, yp, yUnitSize, unitN, n, 0, false, par, maxBitSize, slot.s, neg);
+	return true;
 }
 
 namespace local {

@@ -1424,6 +1424,43 @@ void mulVecTest()
 		CYBOZU_TEST_ASSERT(mclBnG1_isEqual(&t1, &z1));
 		CYBOZU_TEST_ASSERT(mclBnG2_isEqual(&t2, &z2));
 	}
+	{
+		// the 64-bit integers
+		int64_t sVec[N];
+		uint64_t uVec[N];
+		mclBnG1 s1, u1, t1;
+		mclBnG2 s2, u2, t2;
+		mclBnG1_clear(&s1);
+		mclBnG1_clear(&u1);
+		mclBnG2_clear(&s2);
+		mclBnG2_clear(&u2);
+		for (size_t i = 0; i < N; i++) {
+			sVec[i] = (int64_t(i) - 30) * 12345;
+			uVec[i] = uint64_t(i) * 0x123456789abcdefull + (i == 5 ? uint64_t(1) << 63 : 0);
+			mclBnFr f;
+			mclBnFr_setInt(&f, sVec[i]);
+			mclBnG1_mul(&t1, &x1Vec[i], &f);
+			mclBnG1_add(&s1, &s1, &t1);
+			mclBnG2_mul(&t2, &x2Vec[i], &f);
+			mclBnG2_add(&s2, &s2, &t2);
+			CYBOZU_TEST_EQUAL(mclBnFr_setLittleEndian(&f, &uVec[i], sizeof(uVec[i])), 0);
+			mclBnG1_mul(&t1, &x1Vec[i], &f);
+			mclBnG1_add(&u1, &u1, &t1);
+			mclBnG2_mul(&t2, &x2Vec[i], &f);
+			mclBnG2_add(&u2, &u2, &t2);
+		}
+		const mclSize cpuTbl[] = { 1, 0, 3 };
+		for (size_t j = 0; j < CYBOZU_NUM_OF_ARRAY(cpuTbl); j++) {
+			mclBnG1_mulVecI64MT(&t1, x1Vec, sVec, N, cpuTbl[j]);
+			CYBOZU_TEST_ASSERT(mclBnG1_isEqual(&t1, &s1));
+			mclBnG1_mulVecU64MT(&t1, x1Vec, uVec, N, cpuTbl[j]);
+			CYBOZU_TEST_ASSERT(mclBnG1_isEqual(&t1, &u1));
+			mclBnG2_mulVecI64MT(&t2, x2Vec, sVec, N, cpuTbl[j]);
+			CYBOZU_TEST_ASSERT(mclBnG2_isEqual(&t2, &s2));
+			mclBnG2_mulVecU64MT(&t2, x2Vec, uVec, N, cpuTbl[j]);
+			CYBOZU_TEST_ASSERT(mclBnG2_isEqual(&t2, &u2));
+		}
+	}
 	mclBnGT_powVec(&zt, xtVec, yVec, N);
 	mclBnG1_mulEach(x1Vec2, yVec, N);
 

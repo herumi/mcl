@@ -225,6 +225,46 @@ CYBOZU_TEST_AUTO(mulVec)
 		GG::mulVecMT(Q2, xVec.data(), yVec.data(), n);
 		CYBOZU_TEST_EQUAL(Q1, Q2);
 	}
+	// mulVecInt (the points contain non-normalized ones)
+	{
+		std::vector<int64_t> sVec(N);
+		std::vector<uint64_t> uVec(N);
+		std::vector<Fp> fs(N), fu(N);
+		for (size_t i = 0; i < N; i++) {
+			uint64_t v = g_rg.get64();
+			if (i % 3 == 0) v &= 0xffff;
+			if (i % 3 == 1) v = uint64_t(0) - (v & 0xff);
+			if (i == 11) v = uint64_t(1) << 63;
+			uVec[i] = v;
+			sVec[i] = int64_t(v);
+			fu[i].setArray(&v, 1);
+			const bool isNeg = (v >> 63) != 0;
+			if (isNeg) v = uint64_t(0) - v;
+			fs[i].setArray(&v, 1);
+			if (isNeg) Fp::neg(fs[i], fs[i]);
+		}
+		for (size_t i = 0; i < CYBOZU_NUM_OF_ARRAY(nTbl); i++) {
+			const size_t n = nTbl[i];
+			GG Q1, Q2;
+			naiveMulVec(Q1, xVec.data(), fs.data(), n);
+			GG::mulVecInt(Q2, xVec.data(), sVec.data(), n);
+			CYBOZU_TEST_EQUAL(Q1, Q2);
+			GG::mulVecIntMT(Q2, xVec.data(), sVec.data(), n, 4);
+			CYBOZU_TEST_EQUAL(Q1, Q2);
+			naiveMulVec(Q1, xVec.data(), fu.data(), n);
+			GG::mulVecInt(Q2, xVec.data(), uVec.data(), n);
+			CYBOZU_TEST_EQUAL(Q1, Q2);
+			// C API
+			mclBnGG *cR = reinterpret_cast<mclBnGG*>(&Q2);
+			const mclBnGG *cx = reinterpret_cast<const mclBnGG*>(xVec.data());
+			mclBnGG_mulVecI64MT(cR, cx, sVec.data(), n, 1);
+			naiveMulVec(Q1, xVec.data(), fs.data(), n);
+			CYBOZU_TEST_EQUAL(Q2, Q1);
+			mclBnGG_mulVecU64MT(cR, cx, uVec.data(), n, 0);
+			naiveMulVec(Q1, xVec.data(), fu.data(), n);
+			CYBOZU_TEST_EQUAL(Q2, Q1);
+		}
+	}
 	// mulEach
 	xVec2 = xVec;
 	GG::mulEach(xVec2.data(), yVec.data(), 100);

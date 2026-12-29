@@ -871,6 +871,152 @@ CYBOZU_TEST_AUTO(mulVecBuffer)
 }
 
 #if !defined(_WIN32) && defined(NDEBUG)
+// z = sum_i y[i] x[i] by mul (y[i] is int64_t if isSigned)
+template<class G>
+void mulVecIntRef(G& z, const G *x, const uint64_t *y, size_t n, bool isSigned)
+{
+	z.clear();
+	for (size_t i = 0; i < n; i++) {
+		uint64_t v = y[i];
+		const bool isNeg = isSigned && (v >> 63) != 0;
+		if (isNeg) v = uint64_t(0) - v;
+		Fr f;
+		f.setArray(&v, 1);
+		if (isNeg) Fr::neg(f, f);
+		G t;
+		G::mul(t, x[i], f);
+		z += t;
+	}
+}
+
+template<class G>
+void mulVecIntCheck(const G *x, const uint64_t *y, size_t n, bool isSigned)
+{
+	G ok;
+	mulVecIntRef(ok, x, y, n, isSigned);
+	const size_t cpuTbl[] = { 1, 2, 4 };
+	for (size_t i = 0; i < CYBOZU_NUM_OF_ARRAY(cpuTbl); i++) {
+		G z;
+		if (isSigned) {
+			G::mulVecIntMT(z, x, (const int64_t*)y, n, cpuTbl[i]);
+		} else {
+			G::mulVecIntMT(z, x, y, n, cpuTbl[i]);
+		}
+		CYBOZU_TEST_EQUAL(z, ok);
+	}
+	{
+		G z;
+		if (isSigned) {
+			G::mulVecInt(z, x, (const int64_t*)y, n);
+		} else {
+			G::mulVecInt(z, x, y, n);
+		}
+		CYBOZU_TEST_EQUAL(z, ok);
+	}
+	// the registered parallel-for
+	g_parts = 3;
+	mcl::ec::setParallelFor(parallelForSeq, g_parts);
+	{
+		G z;
+		G::mulVecIntMT(z, x, y, n, 0);
+		if (isSigned) G::mulVecIntMT(z, x, (const int64_t*)y, n, 0);
+		CYBOZU_TEST_EQUAL(z, ok);
+	}
+	mcl::ec::setParallelFor(0, 0);
+	// the generic one (without the bucket method of the library)
+	if (n <= 200) {
+		const typename G::MulVecIntFunc f = G::mulVecIntOpti;
+		CYBOZU_TEST_ASSERT(f != 0);
+		G::setMulVecIntOpti(0);
+		G z;
+		G::mulVecIntPar(z, x, y, n, isSigned, mcl::ec::ParallelFor::seq());
+		G::setMulVecIntOpti(f);
+		CYBOZU_TEST_EQUAL(z, ok);
+	}
+}
+
+template<class G>
+void mulVecIntTest(const G& P)
+{
+#ifdef NDEBUG
+	const size_t nTbl[] = { 0, 1, 2, 3, 15, 16, 17, 63, 64, 65, 127, 128, 129, 300, 1000, 5000 };
+#else
+	const size_t nTbl[] = { 0, 1, 2, 17, 128, 300 };
+#endif
+	const size_t maxN = nTbl[CYBOZU_NUM_OF_ARRAY(nTbl) - 1];
+	const int bitTbl[] = { 0, 1, 8, 16, 32, 63, 64 };
+	cybozu::XorShift rg;
+	std::vector<G> x(maxN);
+	std::vector<G> xj(maxN); // not normalized
+	std::vector<uint64_t> y(maxN);
+	G Q = P;
+	for (size_t i = 0; i < maxN; i++) {
+		G::add(Q, Q, P);
+		x[i] = Q;
+		xj[i] = Q;
+	}
+	G::normalizeVec(x.data(), x.data(), maxN);
+	if (maxN > 10) {
+		x[3].clear(); // the zero point
+		xj[3].clear();
+		x[7] = x[6]; // the same points
+		xj[7] = xj[6];
+		G::neg(x[9], x[8]); // P and -P
+		G::neg(xj[9], xj[8]);
+	}
+	for (size_t bi = 0; bi < CYBOZU_NUM_OF_ARRAY(bitTbl); bi++) {
+		const int bits = bitTbl[bi];
+		for (size_t i = 0; i < maxN; i++) {
+			uint64_t v = rg.get64();
+			if (bits == 0) {
+				v = 0;
+			} else if (bits < 64) {
+				v &= (uint64_t(1) << bits) - 1;
+				// small negative values for the signed test
+				if (bits < 63 && (rg.get32() & 1)) v = uint64_t(0) - v;
+			}
+			y[i] = v;
+		}
+		for (size_t ni = 0; ni < CYBOZU_NUM_OF_ARRAY(nTbl); ni++) {
+			const size_t n = nTbl[ni];
+			// the unsigned test of the negated values is the test of large values
+			mulVecIntCheck(x.data(), y.data(), n, true);
+			if (n <= 300 || bits >= 63) mulVecIntCheck(x.data(), y.data(), n, false);
+			if (n <= 300) mulVecIntCheck(xj.data(), y.data(), n, true);
+		}
+	}
+	// the edge values
+	{
+		const size_t n = 200;
+		const uint64_t edgeTbl[] = { 0, 1, uint64_t(-1), uint64_t(1) << 63, (uint64_t(1) << 63) - 1, (uint64_t(1) << 63) + 1, 2, uint64_t(-2) };
+		for (size_t i = 0; i < n; i++) y[i] = edgeTbl[i % CYBOZU_NUM_OF_ARRAY(edgeTbl)];
+		mulVecIntCheck(x.data(), y.data(), n, true);
+		mulVecIntCheck(x.data(), y.data(), n, false);
+		// all the values are the same edge value
+		for (size_t k = 0; k < CYBOZU_NUM_OF_ARRAY(edgeTbl); k++) {
+			for (size_t i = 0; i < n; i++) y[i] = edgeTbl[k];
+			mulVecIntCheck(x.data(), y.data(), n, true);
+			mulVecIntCheck(x.data(), y.data(), n, false);
+		}
+		// one large value in many small ones
+		for (size_t i = 0; i < n; i++) y[i] = i & 1;
+		y[5] = uint64_t(1) << 63;
+		y[100] = uint64_t(-3);
+		mulVecIntCheck(x.data(), y.data(), n, true);
+		mulVecIntCheck(x.data(), y.data(), n, false);
+	}
+}
+
+CYBOZU_TEST_AUTO(mulVecInt)
+{
+	G1 P;
+	hashAndMapToG1(P, "abc", 3);
+	mulVecIntTest(P);
+	G2 Q;
+	hashAndMapToG2(Q, "abc", 3);
+	mulVecIntTest(Q);
+}
+
 CYBOZU_TEST_AUTO(bench)
 {
 	G1 P;

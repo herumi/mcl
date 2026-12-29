@@ -198,7 +198,8 @@ namespace mcl {
 	template int Ec::mode_; \
 	template Ec::MulEachOptiFunc Ec::mulEachOpti; \
 	template Ec::MsmKernelPtr Ec::msmKernel; \
-	template Ec::FoldVecOptiFunc Ec::foldVecOpti;
+	template Ec::FoldVecOptiFunc Ec::foldVecOpti; \
+	template Ec::MulVecIntFunc Ec::mulVecIntOpti;
 MCL_EC_STATIC_INST(EcT<Fp>, Fp)
 MCL_EC_STATIC_INST(EcT<Fp2>, Fp2)
 #if MCL_USE_GRUMPKIN != 0
@@ -826,6 +827,7 @@ namespace mcl {
 void initG1onlyGLV(int curveType)
 {
 	typedef GLV1T<G1> GLV1;
+	G1::setMulVecIntOpti(mcl::ec::mulVecIntT<G1>); // GLV is not used
 	if (!GLV1::useParamTbl()) return; // by the id of the primes of Fp and Fr
 	G1::setMulVecGLV(mcl::ec::mulVecGLVT<GLV1, G1>);
 	G1::setFoldVecOpti(mcl::ec::foldVecGLV1T<G1>);
@@ -881,6 +883,7 @@ void initGrumpkin(bool *pb, int mode)
 	if (!*pb) return;
 	GG::setMulVecGLV(mcl::ec::mulVecGLVT<GLVGG, GG>);
 	GG::setFoldVecOpti(mcl::ec::foldVecGLV1T<GG>);
+	GG::setMulVecIntOpti(mcl::ec::mulVecIntT<GG>);
 #if MCL_MSM == 1
 	if (bint::getCpuType() & bint::tAVX512_IFMA) {
 		mcl::msm::initMsmGG(MCL_FIXED_GG_TYPE, GLVGG::splitRaw); // the second kernel of msm_avx.cpp (GG::setMsmKernel, GG::setMulEachOpti)
