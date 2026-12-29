@@ -45,8 +45,8 @@ struct ElgamalEc {
 		}
 		/*
 			add encoded message with encoded message
-			input : this = Enc(m1), c = Enc(m2)
-			output : this = Enc(m1 + m2)
+			input: this = Enc(m1), c = Enc(m2)
+			output: this = Enc(m1 + m2)
 		*/
 		void add(const CipherText& c)
 		{
@@ -55,8 +55,8 @@ struct ElgamalEc {
 		}
 		/*
 			mul by x
-			input : this = Enc(m), x
-			output : this = Enc(m x)
+			input: this = Enc(m), x
+			output: this = Enc(m x)
 		*/
 		template<class N>
 		void mul(const N& x)
@@ -66,8 +66,8 @@ struct ElgamalEc {
 		}
 		/*
 			negative encoded message
-			input : this = Enc(m)
-			output : this = Enc(-m)
+			input: this = Enc(m)
+			output: this = Enc(-m)
 		*/
 		void neg()
 		{
@@ -221,8 +221,8 @@ struct ElgamalEc {
 		}
 		/*
 			encode message
-			input : m
-			output : c = (c1, c2) = (g^u, h^u g^m)
+			input: m
+			output: c = (c1, c2) = (g^u, h^u g^m)
 		*/
 		void enc(CipherText& c, const Zn& m, fp::RandGen rg = fp::RandGen()) const
 		{
@@ -236,8 +236,8 @@ struct ElgamalEc {
 		}
 		/*
 			encode message
-			input : m = 0 or 1
-			output : c (c1, c2), zkp
+			input: m = 0 or 1
+			output: c (c1, c2), zkp
 		*/
 		void encWithZkp(CipherText& c, Zkp& zkp, int m, fp::RandGen rg = fp::RandGen()) const
 		{
@@ -303,8 +303,8 @@ struct ElgamalEc {
 		}
 		/*
 			rerandomize encoded message
-			input : c = (c1, c2)
-			output : c = (c1 g^v, c2 h^v)
+			input: c = (c1, c2)
+			output: c = (c1 g^v, c2 h^v)
 		*/
 		void rerandomize(CipherText& c, fp::RandGen rg = fp::RandGen()) const
 		{
@@ -318,8 +318,8 @@ struct ElgamalEc {
 		}
 		/*
 			add encoded message with plain message
-			input : c = Enc(m1) = (c1, c2), m2
-			ouput : c = Enc(m1 + m2) = (c1, c2 g^m2)
+			input: c = Enc(m1) = (c1, c2), m2
+			ouput: c = Enc(m1 + m2) = (c1, c2 g^m2)
 		*/
 		template<class N>
 		void add(CipherText& c, const N& m) const
@@ -443,8 +443,8 @@ struct ElgamalEc {
 	public:
 		/*
 			init
-			input : g
-			output : (h, z)
+			input: g
+			output: (h, z)
 			Ec = <g>
 			h = g^z
 		*/
@@ -458,8 +458,8 @@ struct ElgamalEc {
 		const PublicKey& getPublicKey() const { return pub; }
 		/*
 			decode message by brute-force attack
-			input : c = (c1, c2)
-			output : m
+			input: c = (c1, c2)
+			output: m
 			M = c2 / c1^z
 			find m such that M = g^m and |m| < limit
 			@memo 7sec@core i3 for m = 1e6
@@ -515,8 +515,8 @@ struct ElgamalEc {
 		/*
 			decode message by lookup table if !cache.isEmpty()
 			                  brute-force attack otherwise
-			input : c = (c1, c2)
-			        b : set false if not found
+			input: c = (c1, c2)
+			        b: set false if not found
 			return m
 		*/
 		int dec(const CipherText& c, bool *b = 0) const

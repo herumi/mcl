@@ -1,17 +1,17 @@
-# Generate src/glv_param.hpp : the precomputed parameters of the GLV method for G1
+# Generate src/glv_param.hpp: the precomputed parameters of the GLV method for G1
 # (used by GLV1T::init and GLV1T::splitRaw in src/glv.hpp).
 #   python3 src/gen_glv.py > src/glv_param.hpp
 # The parameters are verified here (rw matches lambda on a point of G1,
 # the split is exact and |a|, |b| < 2^128 for all x in [0, r)),
 # so the C++ code only asserts.
-# Author : MITSUNARI Shigeo(@herumi)
-# License : modified new BSD license http://opensource.org/licenses/BSD-3-Clause
+# Author: MITSUNARI Shigeo(@herumi)
+# License: modified new BSD license http://opensource.org/licenses/BSD-3-Clause
 import sys
 import random
 from primetbl import curveTbl
 
-# (name, kind, z, b of y^2 = x^3 + b) : the same values as include/mcl/curve_type.hpp
-# kind : 'BN' / 'BLS12' (the basis from z) or 'generic' (a cube root of unity mod r and the basis by the extended Euclidean algorithm)
+# (name, kind, z, b of y^2 = x^3 + b): the same values as include/mcl/curve_type.hpp
+# kind: 'BN' / 'BLS12' (the basis from z) or 'generic' (a cube root of unity mod r and the basis by the extended Euclidean algorithm)
 glvCurves = [
   ('BN254', 'BN', -0x4080000000000001, 2),
   ('BN-SNARK', 'BN', 4965661367192848881, 3),
@@ -20,7 +20,7 @@ glvCurves = [
   ('secp256k1', 'generic', None, 7),
   ('Grumpkin', 'generic', None, -17),
 ]
-# r > 256 bits : the fixed-width split of 192 bits (GLV1T::splitRawTbl if MCL_USE_GRUMPKIN=2, |a|, |b| < 2^192)
+# r > 256 bits: the fixed-width split of 192 bits (GLV1T::splitRawTbl if MCL_USE_GRUMPKIN=2, |a|, |b| < 2^192)
 # and the split by mpz (GLV1T::split without splitRaw otherwise, |a|, |b| < 2^193) share the parameters
 glvCurvesWide = [
   ('BN382', 'BN', -0x400011000000000000000001, 2),
@@ -100,7 +100,7 @@ class Param:
   pass
 
 def glvBasis(r, lam):
-  # a basis of the lattice { (a, b) : a + b lam = 0 mod r } with short vectors
+  # a basis of the lattice { (a, b): a + b lam = 0 mod r } with short vectors
   # by the extended Euclidean algorithm (Hankerson-Menezes-Vanstone, Algorithm 3.74)
   # r_i = s_i r + t_i lam, so (r_i, -t_i) is in the lattice
   rs = [r, lam]
@@ -121,7 +121,7 @@ def makeParam(name, kind, z, b, wide=False):
   p, r = cv.p.v, cv.r.v
   prm = Param()
   prm.name = name
-  # the key of the table : the parameters are determined by (p, r) (see GLV1T::useParamTbl)
+  # the key of the table: the parameters are determined by (p, r) (see GLV1T::useParamTbl)
   prm.ids = f'fp::PRIME_{cv.p.name}, fp::PRIME_{cv.r.name}'
   prm.isBLS12 = kind == 'BLS12'
   prm.wide = wide
@@ -133,7 +133,7 @@ def makeParam(name, kind, z, b, wide=False):
     assert p == (z - 1)**2 * r // 3 + z
     L = z * z - 1
     lam = L % r
-    # x = a + b L : B = [[L, -1], [0, 0]], v1 = 0
+    # x = a + b L: B = [[L, -1], [0, 0]], v1 = 0
     # t = b = ((x >> (s - 128)) v0) >> 128 with v0 = floor(2^s / L) (see GLV1T::splitRawBLS12)
     B = [[L, -1], [0, 0]]
     s = r.bit_length()
@@ -149,7 +149,7 @@ def makeParam(name, kind, z, b, wide=False):
       lam = B[0][0] * pow(-B[0][1], -1, r) % r
     else:
       # lam = a primitive cube root of unity mod r, B by the extended Euclidean algorithm
-      # the two roots lam, lam^2 give different lattices : take the one with c0, c1 < 2^128 (see below)
+      # the two roots lam, lam^2 give different lattices: take the one with c0, c1 < 2^128 (see below)
       assert (r - 1) % 3 == 0
       g = 2
       while True:
@@ -167,10 +167,10 @@ def makeParam(name, kind, z, b, wide=False):
         raise Exception(f'{name}: no basis with c0, c1 < 2^{halfBit}')
     det = B[0][0] * B[1][1] - B[0][1] * B[1][0]
     assert abs(det) == r
-    # (t, b0) = x (1, 0) B^{-1} = x (B11, -B01) / det : t = (x c0) / r, b0 = (x c1) / r
+    # (t, b0) = x (1, 0) B^{-1} = x (B11, -B01) / det: t = (x c0) / r, b0 = (x c1) / r
     sgn = 1 if det > 0 else -1
     c0, c1 = B[1][1] * sgn, -B[0][1] * sgn
-    # the fixed-width split uses c0, c1 >= 0 : negating row 0 flips both c0 and c1, negating row 1 flips c1
+    # the fixed-width split uses c0, c1 >= 0: negating row 0 flips both c0 and c1, negating row 1 flips c1
     if c0 < 0:
       B[0] = [-B[0][0], -B[0][1]]
       c0, c1 = -c0, -c1
@@ -178,8 +178,8 @@ def makeParam(name, kind, z, b, wide=False):
       B[1] = [-B[1][0], -B[1][1]]
       c1 = -c1
     assert abs(B[0][0] * B[1][1] - B[0][1] * B[1][0]) == r
-    # t = (x v0 + 2^(s-1)) >> s with v0 = floor(c0 2^s / r) : s = 256 + 64 (the error of the rounding < 2^-64, aligned to the Unit)
-    # wide : s = 384 + 64
+    # t = (x v0 + 2^(s-1)) >> s with v0 = floor(c0 2^s / r): s = 256 + 64 (the error of the rounding < 2^-64, aligned to the Unit)
+    # wide: s = 384 + 64
     s = (384 if wide else 256) + 64
     v0 = (c0 << s) // r
     v1 = (c1 << s) // r
@@ -188,7 +188,7 @@ def makeParam(name, kind, z, b, wide=False):
   for i in range(2):
     assert (B[i][0] + B[i][1] * lam) % r == 0
   assert v0 >= 0 and v1 >= 0
-  # rw : (x, y) -> (rw x, y) is the multiplication by lam on G1
+  # rw: (x, y) -> (rw x, y) is the multiplication by lam on G1
   ec = Ec(p, b)
   P = ec.mul(ec.findPoint(), cofactor)
   assert P is not None and ec.mul(P, r) is None
@@ -208,7 +208,7 @@ def makeParam(name, kind, z, b, wide=False):
 
 def split(prm, x, floor=False):
   # the same formula as GLV1T::splitRawTbl (BN) / GLV1T::splitRawBLS12 (BLS12)
-  # floor : the split by mpz of GLV1T::split (t = (x v0) >> s without rounding)
+  # floor: the split by mpz of GLV1T::split (t = (x v0) >> s without rounding)
   if prm.isBLS12:
     t = ((x >> (prm.s - 128)) * prm.v0) >> 128
     b0 = 0
@@ -230,7 +230,7 @@ def split(prm, x, floor=False):
 def verify(prm):
   r = prm.r
   H = 1 << 128
-  # rigorous bounds : t and b0 are within 2 of the exact solution, so
+  # rigorous bounds: t and b0 are within 2 of the exact solution, so
   # |a| <= 2 (|B00| + |B10|), |b| <= 2 (|B01| + |B11|)
   B = prm.B
   if prm.isBLS12:
@@ -255,14 +255,14 @@ def verify(prm):
     assert s == xBit + 64, prm.name
     assert r < (1 << (s - 64)), prm.name
     assert prm.v0 < (1 << xBit) and prm.v1 < (1 << xBit), prm.name
-    # |B| < 2^(xBit / 2 + 32) : the top (bits >= xBit / 2) of B is one Unit (see GLV1T::splitRawTbl)
+    # |B| < 2^(xBit / 2 + 32): the top (bits >= xBit / 2) of B is one Unit (see GLV1T::splitRawTbl)
     for i in range(2):
       for j in range(2):
         assert abs(B[i][j]) < (H << 32), prm.name
     if prm.wide:
-      # the split by mpz (floor) : the errors e0, e1 are in [0, 2) (v0 = c0 2^s / r - f with f in [0, 1) and x < r < 2^s),
+      # the split by mpz (floor): the errors e0, e1 are in [0, 2) (v0 = c0 2^s / r - f with f in [0, 1) and x < r < 2^s),
       # so |a| < 2 (|B00| + |B10|), |b| < 2 (|B01| + |B11|)
-      # the NAF of a, b must fit in sizeof(Fr) * 8 / 2 + 2 = 194 digits (mulVecGLVsmall, foldVecGLV1T) : |a|, |b| < 2^193
+      # the NAF of a, b must fit in sizeof(Fr) * 8 / 2 + 2 = 194 digits (mulVecGLVsmall, foldVecGLV1T): |a|, |b| < 2^193
       assert 256 < r.bit_length() <= 384, prm.name
       assert 2 * (abs(B[0][0]) + abs(B[1][0])) <= (1 << 193), prm.name
       assert 2 * (abs(B[0][1]) + abs(B[1][1])) <= (1 << 193), prm.name
@@ -342,8 +342,8 @@ def main():
     verify(prm)
   print('''// generated by src/gen_glv.py (do not edit)
 /*
-	the parameters of the GLV method for G1 : x = a + b lambda mod r, (x, y) -> (rw x, y) = lambda (x, y)
-	BN, secp256k1 (GLV1T::splitRawTbl) : t = (x v0 + 2^(shift-1)) >> shift, b0 = (x v1 + 2^(shift-1)) >> shift (rounding, shift = 256 + 64)
+	the parameters of the GLV method for G1: x = a + b lambda mod r, (x, y) -> (rw x, y) = lambda (x, y)
+	BN, secp256k1 (GLV1T::splitRawTbl): t = (x v0 + 2^(shift-1)) >> shift, b0 = (x v1 + 2^(shift-1)) >> shift (rounding, shift = 256 + 64)
 	a = x - (t B00 + b0 B10), b = -(t B01 + b0 B11) (mod 2^256)
 	B[i][j] is the absolute value (< 2^160) and the bit (i * 2 + j) of Bneg is set if B[i][j] < 0
 	|a|, |b| < 2^128 for all x in [0, r)
@@ -364,7 +364,7 @@ static const GLV1ParamBN glv1ParamBNTbl[] = {''')
       putParamBN(prm)
   print('''};
 /*
-	BLS12 (GLV1T::splitRawBLS12) : L = z^2 - 1 (r = L^2 + L + 1), rBitSize = the bit size of r, q = floor(2^rBitSize / L)
+	BLS12 (GLV1T::splitRawBLS12): L = z^2 - 1 (r = L^2 + L + 1), rBitSize = the bit size of r, q = floor(2^rBitSize / L)
 	b = ((x >> (rBitSize - 128)) q) >> 128, a = x - bL
 	0 <= a < 2L for all x in [0, r), so one correction (a -= L, b += 1 if a >= L) gives 0 <= a < L, 0 <= b <= L + 1
 */
@@ -382,11 +382,11 @@ static const GLV1ParamBLS12 glv1ParamBLS12Tbl[] = {''')
       putParamBLS12(prm)
   print('''};
 /*
-	the curves with r > 256 bits : shift = 384 + 64, a = x - (t B00 + b0 B10), b = -(t B01 + b0 B11)
+	the curves with r > 256 bits: shift = 384 + 64, a = x - (t B00 + b0 B10), b = -(t B01 + b0 B11)
 	B[i][j] is the absolute value (< 2^224) and the bit (i * 2 + j) of Bneg is set if B[i][j] < 0
-	MCL_USE_GRUMPKIN=2 (GLV1T::splitRawTbl, MCL_GLV_RAW_BIT = 192) : t = (x v0 + 2^(shift-1)) >> shift, b0 = (x v1 + 2^(shift-1)) >> shift (rounding, mod 2^384)
+	MCL_USE_GRUMPKIN=2 (GLV1T::splitRawTbl, MCL_GLV_RAW_BIT = 192): t = (x v0 + 2^(shift-1)) >> shift, b0 = (x v1 + 2^(shift-1)) >> shift (rounding, mod 2^384)
 	|a|, |b| < 2^192 for all x in [0, r)
-	otherwise (GLV1T::split by mpz, no splitRaw) : t = (x v0) >> shift, b0 = (x v1) >> shift (floor)
+	otherwise (GLV1T::split by mpz, no splitRaw): t = (x v0) >> shift, b0 = (x v1) >> shift (floor)
 	|a|, |b| < 2^193 for all x in [0, r)
 */
 struct GLV1ParamWide {

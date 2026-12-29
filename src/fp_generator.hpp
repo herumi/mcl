@@ -103,8 +103,8 @@ public:
 
 /*
 	op(r, rm);
-	r  : reg
-	rm : Reg/Mem
+	r: reg
+	rm: Reg/Mem
 */
 #define MCL_FP_GEN_OP_RM(op, r, rm) \
 if (rm.isReg()) { \
@@ -115,8 +115,8 @@ if (rm.isReg()) { \
 
 /*
 	op(rm, r);
-	rm : Reg/Mem
-	r  : reg
+	rm: Reg/Mem
+	r: reg
 */
 #define MCL_FP_GEN_OP_MR(op, rm, r) \
 if (rm.isReg()) { \
@@ -202,7 +202,7 @@ struct FpGenerator : Xbyak::CodeGenerator {
 #endif
 
 	/*
-		@param op [in] ; use op.p, op.N, op.isFullBit
+		@param op [in]; use op.p, op.N, op.isFullBit
 	*/
 	FpGenerator()
 		: CodeGenerator(4096 * 9, Xbyak::DontSetProtectRWE)
@@ -243,7 +243,7 @@ struct FpGenerator : Xbyak::CodeGenerator {
 		setProtectModeRW(); // read/write memory
 #endif
 		init_inner(op);
-		// ToDo : recover op if false
+		// ToDo: recover op if false
 		if (Xbyak::GetError()) return false;
 #ifndef NDEBUG
 		if (hasUndefinedLabel()) {
@@ -591,7 +591,7 @@ private:
 		}
 	}
 	/*
-		x = (x >= p[]) x - p[] : x
+		x = (x >= p[]) x - p[]: x
 		using xr as workarea
 		use rax if isFullBit_
 	*/
@@ -771,7 +771,7 @@ private:
 #endif
 	}
 	/*
-		y = (x >= p[]) x - p[] : x
+		y = (x >= p[]) x - p[]: x
 	*/
 	template<class ADDR>
 	void sub_p_mod(const Pack& y, const Pack& x, const ADDR& p, const Reg64 *H = 0)
@@ -1254,7 +1254,7 @@ private:
 				gen_montSqrWoAdx();
 				return true;
 			}
-			// sqr(y, x) = mul(y, x, x) : montMul is faster than sqrPre + mod
+			// sqr(y, x) = mul(y, x, x): montMul is faster than sqrPre + mod
 #ifdef XBYAK64_WIN
 			mov(r8, rdx);
 #else
@@ -1361,8 +1361,8 @@ private:
 		adc(c[n], 0);
 	}
 	/*
-		output : CF:c[n..0] = c[n..0] + px[n-1..0] * rdx + (CF << n)
-		inout : CF = 0 or 1
+		output: CF:c[n..0] = c[n..0] + px[n-1..0] * rdx + (CF << n)
+		inout: CF = 0 or 1
 		use rax, tt
 	*/
 	void mulAdd2(const Pack& c, const RegExp& pxy, const RegExp& pp, const Reg64& tt, const Reg64& CF, bool addCF, bool updateCF = true)
@@ -1510,7 +1510,7 @@ private:
 		d[n] = hi;
 	}
 	/*
-		C: q = d[0] * rp ; c = (d + q*p)/2^64 (rdx = q is destroyed)
+		C: q = d[0] * rp; c = (d + q*p)/2^64 (rdx = q is destroyed)
 		d[0..N] has N+1 limbs, all in registers.
 		chain1 t[j] = lo(p[j]*q) + d[j] (t[0] = 0, dropped; its carry is
 		(d[0] != 0), computed by neg without waiting for mulx),
@@ -1612,7 +1612,7 @@ private:
 				pool.release(px);
 				pool.release(py);
 			}
-			// C: q = d[0] * rp ; c' = (d + q*p)/2^64
+			// C: q = d[0] * rp; c' = (d + q*p)/2^64
 			montRedRowWoAdx(c, d, N, pool);
 			if (cSpill >= 0 && !isLast) {
 				// spill right after it is produced: maximum store-to-load slack
@@ -1717,7 +1717,7 @@ private:
 				adc(*r[N], 0);
 				d[N] = r[N];
 			}
-			// C: q = d[0] * rp ; c' = (d + q*p)/2^64
+			// C: q = d[0] * rp; c' = (d + q*p)/2^64
 			montRedRowWoAdx(c, d, N, pool);
 		}
 	}
@@ -1771,7 +1771,7 @@ private:
 		sf.close();
 	}
 	/*
-		input (z, x, n) = (p0, p1, p2) ; the 4th argument p is not used
+		input (z, x, n) = (p0, p1, p2); the 4th argument p is not used
 		z = x^(2^n) for n >= 1 (n is not checked), N = 4, 6
 		destroy t0, ..., t9, rax, rdx
 
@@ -2034,7 +2034,7 @@ private:
 		adc(hi, a);
 	}
 	/*
-		input : z[n], p[n-1], rdx(implicit)
+		input: z[n], p[n-1], rdx(implicit)
 		output: z[] += p[] * rdx, rax = 0 and set CF
 		use rax, rdx
 	*/
@@ -3124,7 +3124,7 @@ private:
 		q = uint64_t(c0 * pp)
 		c = (c + q * p) >> 64
 		input  [c3:c2:c1:c0], px, y, p
-		output [c0:c3:c2:c1] ; c0 == 0 unless isFullBit_
+		output [c0:c3:c2:c1]; c0 == 0 unless isFullBit_
 
 		@note use rax, rdx, destroy y
 	*/
@@ -3158,7 +3158,7 @@ private:
 		q = uint64_t(c0 * pp)
 		c = (c + q * p) >> 64
 		input  [c3:c2:c1:c0], px, y, p
-		output [c0:c3:c2:c1] ; c0 == 0 unless isFullBit_
+		output [c0:c3:c2:c1]; c0 == 0 unless isFullBit_
 
 		@note use rax, rdx, destroy y
 	*/
@@ -3389,13 +3389,13 @@ private:
 		const RegExp& xb = sf.p[1] + FpByte_ * 2;
 		// [rsp] = x.a + x.b
 		gen_raw_add(rsp, xa, xb, rax, pn_ * 2);
-		// low : x.a =  x.a - x.b
+		// low: x.a =  x.a - x.b
 		gen_raw_sub(ya, xa, xb, rax, pn_);
 		gen_raw_fp_sub(ya + pn_ * 8, xa + pn_ * 8, xb + pn_ * 8, sf.t, true);
 
-		// low : y.b = [rsp]
+		// low: y.b = [rsp]
 		mov_mm(yb, rsp, rax, pn_);
-		// high : y.b = (x.a + x.b) % p
+		// high: y.b = (x.a + x.b) % p
 		load_rm(t1, rsp + pn_ * 8);
 		lea(rax, ptr[rip + pL_]);
 		sub_p_mod(t2, t1, rax);

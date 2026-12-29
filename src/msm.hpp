@@ -17,7 +17,7 @@ namespace msm {
 	set the constants of the current curve (curveType = MCL_BN254, MCL_BLS12_381, ...) and register
 	the SIMD kernel of the batch affine addition of G1::mulVec (G1::setMsmKernel, see src/glv.hpp)
 	and mulEachAVX512 (Jacobian coordinates, a = 0). return false if the curve is not supported.
-	splitRaw : the fixed-width GLV split of G1 (GLV1::splitRaw, used by mulEachAVX512)
+	splitRaw: the fixed-width GLV split of G1 (GLV1::splitRaw, used by mulEachAVX512)
 	AVX-512 IFMA is required
 */
 bool initMsm(int curveType, uint32_t (*splitRaw)(Unit *a, Unit *b, const Unit *x));
@@ -33,7 +33,7 @@ void mulVecAVX512(G1& P, G1 *x, const Fr *y, size_t n, size_t b);
 
 #if MCL_USE_GRUMPKIN != 0
 /*
-	the same for GG (Grumpkin / Grumpkin382 : the base field Fr, the scalar field Fp) by the second kernel (mcl::msm_gg of msm_avx_impl.hpp)
+	the same for GG (Grumpkin / Grumpkin382: the base field Fr, the scalar field Fp) by the second kernel (mcl::msm_gg of msm_avx_impl.hpp)
 	curveType = MCL_GRUMPKIN / MCL_GRUMPKIN382, splitRaw = GLV1T<GG>::splitRaw. the kernels of G1 and GG can be registered at the same time
 */
 bool initMsmGG(int curveType, uint32_t (*splitRaw)(Unit *a, Unit *b, const Unit *x));

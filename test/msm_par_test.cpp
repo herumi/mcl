@@ -30,7 +30,7 @@ static size_t g_parts = 1;
 // the number of the calls of parallelForSeq
 static size_t g_seqCalls = 0;
 
-// a sequential parallel-for : task(begin, end, tid) for g_parts parts in the order of tid
+// a sequential parallel-for: task(begin, end, tid) for g_parts parts in the order of tid
 static void parallelForSeq(mcl::ec::ParallelForTask task, void *arg, size_t n)
 {
 	g_seqCalls++;
@@ -58,7 +58,7 @@ static void* threadEntry(void *p)
 	a.task(a.begin, a.end, a.tid, a.arg);
 	return 0;
 }
-// a parallel-for by pthread : the parts 0, ..., nt - 2 run on new threads and the last one on the caller
+// a parallel-for by pthread: the parts 0, ..., nt - 2 run on new threads and the last one on the caller
 static void parallelForThread(mcl::ec::ParallelForTask task, void *arg, size_t n)
 {
 	size_t nt = g_parts;
@@ -203,7 +203,7 @@ CYBOZU_TEST_AUTO(G2)
 }
 
 /*
-	the scalars of skewed sizes (a witness of zkSNARK : almost all are 0, 1 or -1 with a few small or large values) :
+	the scalars of skewed sizes (a witness of zkSNARK: almost all are 0, 1 or -1 with a few small or large values):
 	mulVec sorts the scalars by the bit size and each window scans only the scalars which have a digit in it (MsmSchedule in src/glv.hpp),
 	y > r / 2 is processed as -(r - y) and the points of the zero (split) scalars are not converted.
 	the result is compared with the sum of the scalar multiplications.
@@ -337,7 +337,7 @@ CYBOZU_TEST_AUTO(smallScalarG2)
 	testSmallScalar("G2", Q, nTbl, CYBOZU_NUM_OF_ARRAY(nTbl));
 }
 
-// GT (GroupMtoA) : the generic path without the batch affine addition
+// GT (GroupMtoA): the generic path without the batch affine addition
 CYBOZU_TEST_AUTO(GT)
 {
 	G1 P;
@@ -394,7 +394,7 @@ CYBOZU_TEST_AUTO(GT)
 }
 
 #ifdef NDEBUG
-// a parallel-for violating the contract (tid >= maxThreads, end > n, begin == end) : the library must fall back to the sequential one
+// a parallel-for violating the contract (tid >= maxThreads, end > n, begin == end): the library must fall back to the sequential one
 // (the violation is an assert in the debug build)
 static int g_badMode = 0;
 static void parallelForBad(mcl::ec::ParallelForTask task, void *arg, size_t n)
@@ -433,7 +433,7 @@ CYBOZU_TEST_AUTO(badParallelFor)
 }
 #endif
 
-// the library parallel-for : the n tasks are taken one by one (begin + 1 == end) by the threads tid < min(maxThreads, n) and cover [0, n) exactly once
+// the library parallel-for: the n tasks are taken one by one (begin + 1 == end) by the threads tid < min(maxThreads, n) and cover [0, n) exactly once
 struct CoverCtx {
 	size_t n;
 	size_t maxThreads;
@@ -484,7 +484,7 @@ CYBOZU_TEST_AUTO(parallelForThread)
 			ctx.tidOfPart.resize(maxThreads);
 			mcl::ec::parallelForThread(coverTask, &ctx, ctx.n);
 			for (size_t i = 0; i < ctx.n; i++) CYBOZU_TEST_EQUAL(ctx.count[i], 1u);
-			// the tasks are taken dynamically, so a thread may get none ; the total is n (1 call if sequential)
+			// the tasks are taken dynamically, so a thread may get none; the total is n (1 call if sequential)
 			size_t parts = 0;
 			for (size_t i = 0; i < maxThreads; i++) parts += ctx.tidOfPart[i];
 			const size_t expected = isCoverSequential(ctx) ? (ctx.n > 0 ? 1 : 0) : ctx.n;
@@ -711,7 +711,7 @@ CYBOZU_TEST_AUTO(millerLoopVecMT)
 		}
 		CYBOZU_TEST_EQUAL(g_seqCalls, calls);
 	}
-	// the MT functions with cpuN threads of the library without registration : the registration is not changed
+	// the MT functions with cpuN threads of the library without registration: the registration is not changed
 	for (size_t cpuN = 0; cpuN < 4; cpuN++) {
 		mcl::ec::setParallelFor(0, 0);
 		for (size_t ni = 0; ni < CYBOZU_NUM_OF_ARRAY(nTbl); ni++) {
@@ -739,7 +739,7 @@ CYBOZU_TEST_AUTO(mulVecMT)
 	mcl::ec::setParallelFor(0, 0);
 	G1 Q0, Q1;
 	G1::mulVec(Q0, xVec.data(), yVec.data(), n);
-	// without registration : mulVecMT with cpuN threads of the library, the registration stays empty
+	// without registration: mulVecMT with cpuN threads of the library, the registration stays empty
 #ifdef NDEBUG
 	const size_t cpuNTbl[] = { 0, 1, 2, 3, 16 };
 #else
@@ -782,7 +782,7 @@ CYBOZU_TEST_AUTO(mulVecMT)
 		CYBOZU_TEST_EQUAL(f1, f2);
 		CYBOZU_TEST_EQUAL(g_seqCalls, calls);
 	}
-	// without registration : mulVec and millerLoopVec do not call any parallel-for
+	// without registration: mulVec and millerLoopVec do not call any parallel-for
 	mcl::ec::setParallelFor(0, 0);
 	calls = g_seqCalls;
 	G1::mulVec(Q1, xVec2.data(), yVec.data(), n);
@@ -792,7 +792,7 @@ CYBOZU_TEST_AUTO(mulVecMT)
 }
 
 /*
-	the kept work buffers of mulVec (src/msm_slot.hpp) : the results do not depend on the kept buffers (reused, grown, freed by freeMulVecBuffer)
+	the kept work buffers of mulVec (src/msm_slot.hpp): the results do not depend on the kept buffers (reused, grown, freed by freeMulVecBuffer)
 	and the concurrent calls (more than the number of the slots) do not interfere
 */
 struct MulVecThread : cybozu::ThreadBase {
@@ -822,7 +822,7 @@ CYBOZU_TEST_AUTO(mulVecBuffer)
 	cybozu::XorShift rg;
 	mcl::ec::setParallelFor(0, 0);
 	// the same result by the kept buffer of the previous call, by a grown buffer (n larger) and after freeMulVecBuffer
-	// 3000 : the first buffers, 300 : reuse, 5000 : grow, 100 : reuse
+	// 3000: the first buffers, 300: reuse, 5000: grow, 100: reuse
 	const size_t nTbl[] = { 3000, 300, 5000, 100 };
 	for (size_t i = 0; i < CYBOZU_NUM_OF_ARRAY(nTbl); i++) {
 		const size_t n = nTbl[i];

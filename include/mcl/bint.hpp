@@ -496,7 +496,7 @@ MCL_CXX_API Unit divSmall(Unit *q, size_t qn, Unit *x, size_t xn, const Unit *y,
 
 /*
 	x[xn] %= y[yn]
-	q[qn] = x[xn] / y[yn] ; qn == xn - yn + 1 if xn >= yn else 1
+	q[qn] = x[xn] / y[yn]; qn == xn - yn + 1 if xn >= yn else 1
 	allow q == 0
 	return new xn
 	@note x[new xn:xn] may not be cleared

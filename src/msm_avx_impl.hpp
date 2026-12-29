@@ -5,16 +5,16 @@
 	@license modified new BSD license
 	http://opensource.org/licenses/BSD-3-Clause
 
-	This file is included twice by msm_avx.cpp : for G1 (the base field Fp, the scalar field Fr) and
-	for GG (Grumpkin : the base field Fr, the scalar field Fp, only if MCL_FP_BIT=256).
+	This file is included twice by msm_avx.cpp: for G1 (the base field Fp, the scalar field Fr) and
+	for GG (Grumpkin: the base field Fr, the scalar field Fp, only if MCL_FP_BIT=256).
 	The runtime constants of the curve (g_rt) are the static globals of each namespace, so the two kernels
 	can be registered at the same time (G1 of BN_SNARK1 and GG for the 2-cycle).
-	MCL_MSM_FP : the base field (mcl::Fp / mcl::Fr), MCL_MSM_FR : the scalar field (mcl::Fr / mcl::Fp),
-	MCL_MSM_G1 : the group (mcl::G1 / mcl::GG), MCL_MSM_NS : the namespace in mcl (msm / msm_gg),
-	MCL_MSM_FP_BIT / MCL_MSM_FR_BIT : the max bit size of the base / scalar field (MCL_FP_BIT / MCL_FR_BIT or the swap)
+	MCL_MSM_FP: the base field (mcl::Fp / mcl::Fr), MCL_MSM_FR: the scalar field (mcl::Fr / mcl::Fp),
+	MCL_MSM_G1: the group (mcl::G1 / mcl::GG), MCL_MSM_NS: the namespace in mcl (msm / msm_gg),
+	MCL_MSM_FP_BIT / MCL_MSM_FR_BIT: the max bit size of the base / scalar field (MCL_FP_BIT / MCL_FR_BIT or the swap)
 	The MsmCurvePara table (msm_avx_para.h) is shared.
 
-	The SIMD functions (Vec, Vmask, vmulL, ...) are those of avx512.hpp (M = 8 lanes) or avx_ifma.hpp (M = 4 lanes, AVX2 + AVX-IFMA) :
+	The SIMD functions (Vec, Vmask, vmulL, ...) are those of avx512.hpp (M = 8 lanes) or avx_ifma.hpp (M = 4 lanes, AVX2 + AVX-IFMA):
 	msm_avx.cpp selects one of them by MCL_MSM_IFMA. The code is written by M and must not assume M = 8.
 	A set of lanes is passed as a bit pattern (the bit i for the lane i) by maskToBits / bitsToMask.
 */
@@ -23,7 +23,7 @@
 #endif
 
 /*
-	MCL_MSM_LAZY=1 : addPairsAffM uses the subtraction without the reduction (vsubLazy : x - y + 2p, one carry chain)
+	MCL_MSM_LAZY=1: addPairsAffM uses the subtraction without the reduction (vsubLazy: x - y + 2p, one carry chain)
 	for the values which are only the inputs of mul, and p - y (one chain) for the negation.
 	the default is 1 (G1::mulVec is 2 to 4% faster on the AVX-512 version and 3 to 8% on the AVX-IFMA version)
 */
@@ -46,7 +46,7 @@ static const size_t glvRawN = MCL_GLV_RAW_BIT / 64; // the number of 64-bit limb
 
 static const size_t S = sizeof(Unit)*8-1; // 63
 static const size_t W = 52;
-static const size_t M = sizeof(Vec) / sizeof(Unit); // the number of lanes (8 : AVX-512, 4 : AVX-IFMA)
+static const size_t M = sizeof(Vec) / sizeof(Unit); // the number of lanes (8: AVX-512, 4: AVX-IFMA)
 static const size_t N = MSM_N; // the number of 52-bit limbs of FpM (= ceil(MCL_FP_BIT / 52), 5 or 8)
 static const size_t unitN = MCL_MSM_FP_BIT / 64; // the number of 64-bit limbs of Fp (the max size, Fp::getOp().N <= unitN)
 static const uint64_t g_mask = (uint64_t(1) << W) - 1;
@@ -81,7 +81,7 @@ struct RtPara {
 	uint64_t m52to64[N*M];
 	uint64_t rw[N*M];
 	uint64_t b3[N*M];
-	uint64_t p2lazy[N*M]; // 2p for vsubLazy : each limb has an extra 2^W lent from the upper limb
+	uint64_t p2lazy[N*M]; // 2p for vsubLazy: each limb has an extra 2^W lent from the upper limb
 	uint64_t zero2[2*N*M]; // 0 of Fp2M
 	uint64_t one2[2*N*M]; // 1 of Fp2M (R, 0)
 	uint64_t zeroJacobi[3*N*M]; // (0, 0, 0)
@@ -299,7 +299,7 @@ inline VM vsubPre(V *z, const V *x, const U *y)
 
 /*
 	z = x - y + 2p without the reduction (z = x - y mod p)
-	x, y, z : the limbs are less than 2^W (the top limb of z is not masked), y <= 2p, x + 2p < 2^(W N), then 0 <= z < x + 2p
+	x, y, z: the limbs are less than 2^W (the top limb of z is not masked), y <= 2p, x + 2p < 2^(W N), then 0 <= z < x + 2p
 	g_rt.p2lazy = 2p whose limbs k'[i] are k[0] + 2^W, k[i] + 2^W - 1 (0 < i < N-1), k[N-1] - 1,
 	so x[i] + k'[i] - y[i] >= 0 for i < N-1 and only one chain of the carry (0, 1 or 2) is necessary. no selection.
 	a mul / sqr of this file accepts z as the input if z < 4p (the result is x y / R + p < 2p before the last subtraction for p < 2^(W N - 4))
@@ -531,7 +531,7 @@ inline V getUnitAt(const V *x, size_t xN, size_t bitPos)
 
 /*
 	y[N] (52-bit limbs) = x[unitN] (64-bit limbs)
-	e.g. unitN = 6, N = 8 :
+	e.g. unitN = 6, N = 8:
 	 |64   |64   |64   |64   |64    |64   |
 	x|52:12|40:24|28:36|16:48|4:52:8|44:20|
 	y|52|52   |52   |52   |52  |52|52  |20|
@@ -560,7 +560,7 @@ inline void split52bit(V y[N], const V x[unitN])
 
 /*
 	y[unitN] (64-bit limbs) = x[N] (52-bit limbs)
-	e.g. unitN = 6, N = 8 :
+	e.g. unitN = 6, N = 8:
 	 |52|52   |52   |52   |52  |52|52  |20|
 	x|52|12:40|24:28|36:16|48:4|52|8:44|20|
 	y|64   |64   |64   |64   |64    |64
@@ -600,7 +600,7 @@ inline void concat52bitScalar(Unit y[unitN], const Unit x[N])
 
 /*
 	G1 (= unitN U x 3 (x, y, z)) x M => N U x M x 3
-	the index table of vpgatherqq : the i-th lane picks up the i-th G1 (or Fp)
+	the index table of vpgatherqq: the i-th lane picks up the i-th G1 (or Fp)
 */
 template<size_t stride>
 struct PickUp {
@@ -874,15 +874,15 @@ struct FpM : FpMT<FpM, Vmask, Vec> {
 
 /*
 	the SIMD kernel of the batch affine addition of G1::mulVec (ec::MsmKernel, see mulVecUpdateTableBatch in src/glv.hpp)
-	AffM : a point in the layout of the kernel. x and y are N limbs of W bits in the Montgomery form of FpM (R = 2^(W N)).
+	AffM: a point in the layout of the kernel. x and y are N limbs of W bits in the Montgomery form of FpM (R = 2^(W N)).
 	The zero point is represented by y = 0 (the group has a prime order, so no point has y = 0).
-	A point of order 2 (y = 0) outside G1 such as (-1, 0) of BLS12-377 (the cofactor of E(Fp) is even ; it can be passed only if verifyOrderG1(false))
+	A point of order 2 (y = 0) outside G1 such as (-1, 0) of BLS12-377 (the cofactor of E(Fp) is even; it can be passed only if verifyOrderG1(false))
 	is treated as the zero point by this kernel (the generic path of src/glv.hpp handles it correctly).
-	addPairs processes M pairs at once : the points of the M lanes are loaded as M Vec (one point per Vec, M limbs each),
+	addPairs processes M pairs at once: the points of the M lanes are loaded as M Vec (one point per Vec, M limbs each),
 	transposed to FpM (one limb per Vec) by transMxM, the formula is computed by FpM with the masks of the lanes
 	(zero, doubling, A = -B) and the result is transposed back. The denominators of lambda of all the pairs
 	are inverted at once by the Montgomery trick over FpM (one FpM::inv per MCL_MSM_KERNEL_SUB groups).
-	cost : 5M + 2S + 1 inv/(M MCL_MSM_KERNEL_SUB) per M pairs (+ the transposes)
+	cost: 5M + 2S + 1 inv/(M MCL_MSM_KERNEL_SUB) per M pairs (+ the transposes)
 */
 struct AffM {
 	Unit x[N];
@@ -915,12 +915,12 @@ inline const AffM* getAffM(const AffM *base, uint32_t i)
 }
 
 #ifndef MCL_MSM_PREFETCH_DIST
-	// the distance (in pairs) of the software prefetch of addPairsAffM (0 : no prefetch ; the same name as in src/glv.hpp for the generic kernel, which is not visible here)
+	// the distance (in pairs) of the software prefetch of addPairsAffM (0: no prefetch; the same name as in src/glv.hpp for the generic kernel, which is not visible here)
 	#define MCL_MSM_PREFETCH_DIST 32
 #endif
 // the distance in groups of M pairs
 #define MSM_PREFETCH_GROUPS ((MCL_MSM_PREFETCH_DIST + M - 1) / M)
-// prefetch the point (sizeof(AffM) = 2 N * 8 bytes : one or two cache lines)
+// prefetch the point (sizeof(AffM) = 2 N * 8 bytes: one or two cache lines)
 inline void prefetchAffM(const AffM *p)
 {
 	prefetchT0(p);
@@ -1078,7 +1078,7 @@ void addPairsAffM(void *_R, const void *_base, const uint32_t *ia, const uint32_
 	for (size_t j0 = 0; j0 < m; j0 += SUB * M) {
 		const size_t mm = (m - j0 < SUB * M) ? m - j0 : SUB * M; // the number of pairs of this sub-block
 		const size_t gn = (mm + M - 1) / M; // the number of groups
-		// pass 1 : classify the lanes and compute d and num
+		// pass 1: classify the lanes and compute d and num
 		for (size_t g = 0; g < gn; g++) {
 			const size_t j = j0 + g * M;
 			const uint32_t *pa = ia + j;
@@ -1147,7 +1147,7 @@ void addPairsAffM(void *_R, const void *_base, const uint32_t *ia, const uint32_
 			FpM::sub(num, By, Ay);
 #endif
 			if (cvtToInt(dbl)) {
-				// doubling : lambda = 3 x^2 / (2 y) (a = 0), rare for random inputs so skip it if no lane needs it
+				// doubling: lambda = 3 x^2 / (2 y) (a = 0), rare for random inputs so skip it if no lane needs it
 				FpM t3;
 				FpM::mul2(t, Ay);
 				d = FpM::select(dbl, t, d);
@@ -1157,7 +1157,7 @@ void addPairsAffM(void *_R, const void *_base, const uint32_t *ia, const uint32_
 				num = FpM::select(dbl, t3, num);
 			}
 			d = FpM::select(skip, one, d);
-			// the output of the skipped lanes : B if A = 0, A otherwise (y = 0 if A + B = 0)
+			// the output of the skipped lanes: B if A = 0, A otherwise (y = 0 if A + B = 0)
 			wk.ax[g] = FpM::select(zA, Bx, Ax);
 			t = FpM::select(zA, By, Ay);
 			wk.ay[g] = FpM::select(out0, zero, t);
@@ -1168,7 +1168,7 @@ void addPairsAffM(void *_R, const void *_base, const uint32_t *ia, const uint32_
 		}
 		// d[g] = 1/d[g] (d[g] != 0)
 		mcl::local::invVecWork<false>(wk.d, wk.d, gn, wk.prod);
-		// pass 2 : R = A + B
+		// pass 2: R = A + B
 		for (size_t g = 0; g < gn; g++) {
 			const size_t j = j0 + g * M;
 			const FpM& Ax = wk.ax[g];
@@ -1207,7 +1207,7 @@ inline void cvtAffMtoFp(Fp& y, const Unit x[N])
 
 /*
 	the window size for n (split) scalars of mulVec with the kernel (see glvGetBucketSizeByCost in src/glv.hpp)
-	the weights of the cost model fitted on Xeon w9-3495X with BLS12-381 G1 (N = 8) and BN254 G1 (N = 5) :
+	the weights of the cost model fitted on Xeon w9-3495X with BLS12-381 G1 (N = 8) and BN254 G1 (N = 5):
 	the pair addition is much cheaper than the generic one, so the bucket reduction (r) and the fixed cost of a window
 	(cvtBase, the sort and the inversions, c0) are relatively expensive and b is smaller than the generic one.
 	the batched reduction (B >= MCL_MSM_REDUCE_MIN_B, r2 and m2 refitted on 2026-11-05 with r fixed) makes b larger by 1 or 2 for n >= 2^11.
@@ -1217,7 +1217,7 @@ size_t getBucketSizeAffM(size_t n, size_t maxBitSize, size_t pointSize)
 {
 	static const mcl::ec::MsmCostParam prm8 = { 498, 8410, 141, 1342 }; // r = 7.78, c0 = 131, r2 = 2.2, m2 = 21
 	static const mcl::ec::MsmCostParam prm5 = { 291, 4601, 143, 694 }; // r = 4.55, c0 = 72, r2 = 2.2, m2 = 10.8
-	// the bucket table is bounded by 2 MiB (L2 of x64) : the addition of the kernel is fast, so the cache misses of tbl[k] beyond L2 are
+	// the bucket table is bounded by 2 MiB (L2 of x64): the addition of the kernel is fast, so the cache misses of tbl[k] beyond L2 are
 	// relatively expensive (b = 16 is 6-19% slower than b = 13 at 2^19 split scalars on Xeon w9-3495X, while the generic path prefers b = 16 there)
 	const size_t maxTblBytes = size_t(2) << 20;
 	return mcl::ec::glvGetBucketSizeByCost(n, maxBitSize, pointSize, (N == 5) ? prm5 : prm8, maxTblBytes);
@@ -2050,8 +2050,8 @@ inline size_t glvGetBucketSizeAVX512(size_t n)
 	if (log2n < tblMin) return 2;
 	// n >= 2^tblMin
 	static const size_t tbl[] = {
-	// elem num 2^a i          : a= 16  17  18  19  20  21
-	// simd elem num 2^b=2^a/4 : b= 14  15  16  17  18  19
+	// elem num 2^a i:          a= 16  17  18  19  20  21
+	// simd elem num 2^b=2^a/4: b= 14  15  16  17  18  19
 		3, 4, 5, 5, 6, 7, 8, 8, 10, 10, 10, 10, 10, 13, 15, 15, 16, 16, 16, 16, 16
 		                                      //13 (almost same)
 	};
@@ -2277,7 +2277,7 @@ void mulVecAVX512T(G1& _P, G1 *_x, const Fr *_y, size_t n, size_t bucket = 0)
 
 /*
 	the threshold of the batch affine addition (the number of the split scalars) of this kernel.
-	measured on Xeon w9-3495X (the batch affine addition by the kernel vs the Jacobi mixed addition by Fp, the best window size for each) :
+	measured on Xeon w9-3495X (the batch affine addition by the kernel vs the Jacobi mixed addition by Fp, the best window size for each):
 	the batch wins from about 90 (BLS12-381, N = 8), 80 (BN254, N = 5) and 170 (BN254 with the N = 8 kernel of the MCL_FP_BIT = 384 build,
 	where the Jacobi mixed addition of the 4-limb Fp is cheap but an addition of the kernel costs the same as for BLS12-381) split scalars.
 */
@@ -2390,7 +2390,7 @@ bool initMsm(int curveType, uint32_t (*splitRaw)(Unit *a, Unit *b, const Unit *x
 	const MsmCurvePara *para = 0;
 	for (size_t i = 0; i < CYBOZU_NUM_OF_ARRAY(g_msmCurveTbl); i++) {
 		const MsmCurvePara& t = g_msmCurveTbl[i];
-		// curveType : b3 depends on the curve, pId : the modulus of Fp is that of the curve
+		// curveType: b3 depends on the curve, pId: the modulus of Fp is that of the curve
 		if (t.curveType == curveType && t.pId == op.pId) {
 			para = &t;
 			break;

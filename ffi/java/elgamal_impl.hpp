@@ -27,7 +27,7 @@ typedef mcl::ElgamalEc Elgamal;
 	@param param [in] string such as "ecParamName hashName"
 	@note NOT thread safe because setting global parameters of elliptic curve
 	ex1) "secp192k1 sha256" // 192bit security + sha256
-	hashName : sha256 only
+	hashName: sha256 only
 */
 void SystemInit(const std::string& param) _MCL_THROW
 {

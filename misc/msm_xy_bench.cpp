@@ -1,6 +1,6 @@
 /*
 	compare the layouts of a point of the generic kernel of mulVec (MsmXYKernel / MsmGenericKernel in src/glv.hpp)
-	build the library and this file twice : the default (the layout (x, y)) and with -DMCL_MSM_NO_XY_KERNEL (the layout of G).
+	build the library and this file twice: the default (the layout (x, y)) and with -DMCL_MSM_NO_XY_KERNEL (the layout of G).
 	on a CPU with AVX-512 IFMA, add MCL_MSM=0 to disable the SIMD kernel (otherwise the generic kernel is not used).
 
 	make clean && make -j lib/libmcl.a MCL_FP_BIT=256 MCL_FR_BIT=256 [MCL_MSM=0]
@@ -8,9 +8,9 @@
 	make clean && make -j lib/libmcl.a MCL_FP_BIT=256 MCL_FR_BIT=256 [MCL_MSM=0] CFLAGS_USER=-DMCL_MSM_NO_XY_KERNEL
 	g++ ... -o bin/msm_g.exe
 
-	usage : msm_xy.exe [mode] [threads] [minLog] [maxLog]
-	mode : 0 = 254-bit random scalars, 1 = a quarter each of 0, 1, 63-bit and 254-bit scalars (like a witness)
-	threads : 1 = mulVec (sequential), otherwise mulVecMT with this number of threads (0 : all the processors)
+	usage: msm_xy.exe [mode] [threads] [minLog] [maxLog]
+	mode: 0 = 254-bit random scalars, 1 = a quarter each of 0, 1, 63-bit and 254-bit scalars (like a witness)
+	threads: 1 = mulVec (sequential), otherwise mulVecMT with this number of threads (0: all the processors)
 	the points are tau^i G of BN254 (BN_SNARK1) like a ptau. the points and the scalars are deterministic,
 	so the head of x of the result must be the same for both builds.
 */

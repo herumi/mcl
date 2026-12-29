@@ -99,8 +99,8 @@ std::string toHexStr(const G2& P)
 }
 
 /*
-	in : Proj [X:Y:Z]
-	out : Jacobi [A:B:C]
+	in: Proj [X:Y:Z]
+	out: Jacobi [A:B:C]
 	[X:Y:Z] as Proj
 	= (X/Z, Y/Z) as Affine
 	= [X/Z:Y/Z:1] as Jacobi

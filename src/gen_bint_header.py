@@ -15,7 +15,7 @@ protoType = {
   ('Unit', arg_p2u) : 'u_ppu',
 }
 
-# N : max unit size for 32-bit unit, N64 : max unit size for 64-bit unit
+# N: max unit size for 32-bit unit, N64: max unit size for 64-bit unit
 FuncType = collections.namedtuple('FuncType', 'name, ret, args, cname, prams, N, N64')
 
 # print 'Unit mclb_add1(Unit *z, const Unit *x, const Unit *y);'
@@ -88,10 +88,10 @@ def main():
   if not opt.out in ['switch']:
     print('bad out', opt.out)
     sys.exit(1)
-  # mul/sqr : N <= MCL_BINT_MUL_N
+  # mul/sqr: N <= MCL_BINT_MUL_N
   mulN64 = opt.n
   mulN = mulN64 * 2
-  # mulUnit/mulUnitAdd/add/sub/addNF/subNF : N <= MCL_BINT_MUL_N2 = 2 MCL_BINT_MUL_N
+  # mulUnit/mulUnitAdd/add/sub/addNF/subNF: N <= MCL_BINT_MUL_N2 = 2 MCL_BINT_MUL_N
   addN64 = mulN64 * 2
   addN = addN64 * 2
 

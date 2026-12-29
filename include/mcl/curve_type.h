@@ -43,7 +43,7 @@ enum {
 };
 
 /*
-	remark : if irtf-cfrg-hash-to-curve is compeletely fixed, then
+	remark: if irtf-cfrg-hash-to-curve is compeletely fixed, then
 	MCL_MAP_TO_MODE_WB19, MCL_MAP_TO_MODE_HASH_TO_CURVE_0? will be removed and
 	only MCL_MAP_TO_MODE_HASH_TO_CURVE will be available.
 */

@@ -1,6 +1,6 @@
 # Common LLVM-IR generators shared by gen.py and gen_bint.py.
-# Author : MITSUNARI Shigeo(@herumi)
-# License : modified new BSD license http://opensource.org/licenses/BSD-3-Clause
+# Author: MITSUNARI Shigeo(@herumi)
+# License: modified new BSD license http://opensource.org/licenses/BSD-3-Clause
 from s_xbyak_llvm import *
 
 g_mul32x32 = None
@@ -439,7 +439,7 @@ def modp_step(unit, N, xx, consts, mulPv):
   ynp = call(mulPv, pnp, y)
   r = add(xx, ynp)
   r = sub(r, shl(zext(y, bu), bit))
-  # r -= p if r >= p : r + np >= 2^bit
+  # r -= p if r >= p: r + np >= 2^bit
   v = add(r, np)
   c = trunc(lshr(v, bit), 1)
   return select(c, trunc(v, bit), trunc(r, bit))
@@ -519,7 +519,7 @@ def emit_modp(unit, N, xN, pz, px, srcN, pparam, mulPv):
   ret(Imm(1, 32))
 
 
-# int name(Unit *dst, const Unit *src, size_t srcN, const Unit *para) : see emit_modp
+# int name(Unit *dst, const Unit *src, size_t srcN, const Unit *para): see emit_modp
 def gen_modp(name, unit, N, xN, mulPv, private=False):
   resetGlobalIdx()
   pz = IntPtr(unit)
@@ -608,7 +608,7 @@ class Montgomery:
     M = 1 << unit
     self.ip = (-pow(p, -1, M)) % M
     assert (self.p * self.ip + 1) % M == 0
-    # p < R/4 : the fused Montgomery mul accepts operands < 2p (used by fp2_sqr)
+    # p < R/4: the fused Montgomery mul accepts operands < 2p (used by fp2_sqr)
     self.nocarry = (p >> (self.bit - 2)) == 0
 
 
@@ -812,7 +812,7 @@ def emit_fp_mulSmall(unit, x, k, p, isFullBit):
 # The supported (u, xi_a) are those of fp_tower.hpp (fp2_mul_xi_1_iA,
 # fp2_mul_xi_a_iA, fp2u_mul_xi_0_iA):
 #   (1, 1)    : y = (a - b) + (a + b) i        (BN254, BLS12-381)
-#   (1, xi_a) : y = (xi_a a - b) + (a + xi_a b) i   (BN_SNARK1, xi_a = 9)
+#   (1, xi_a): y = (xi_a a - b) + (a + xi_a b) i   (BN_SNARK1, xi_a = 9)
 #   (u, 0)    : y = -u b + a i                 (BLS12-377, u = 5)
 # k x is an add chain (emit_fp_mulSmall). Both components are loaded before
 # the stores, so y may be x; noalias=False because the store of the copied
@@ -1358,9 +1358,9 @@ def gen_fp2Dbl_mul_xi(name, fs, offsetDbl, u=1, xi_a=1):
 #   suffix '_' / 'NF' (mul2) or '' / 'NF' (sqr), mcl_fp_mul2_{N}L /
 #   mcl_fp_mul2NF{N}L(y, x, p) = add(y, x, x, p) and mcl_fp_sqr{N}L /
 #   mcl_fp_sqrNF{N}L(y, x, p) = mont(y, x, x, p),
-#   mcl_fp_sqrNC{N}L(y, x, p) : the dedicated squaring for p < R/4 (nocarry),
+#   mcl_fp_sqrNC{N}L(y, x, p): the dedicated squaring for p < R/4 (nocarry),
 #   only for unit = 64 (not measured for unit = 32).
-# addF[isFullBit] / montF[isFullBit] : the Functions of mcl_fp_add{NF}{N}L / mcl_fp_mont{NF}{N}L
+# addF[isFullBit] / montF[isFullBit]: the Functions of mcl_fp_add{NF}{N}L / mcl_fp_mont{NF}{N}L
 # mulPv(px, y) returns i{N*unit+unit} = px[0..N] * y.
 # The list of the functions is also in src/gen_llvm_proto.py (prototypes and
 # the registration to Op); update both.
@@ -1419,7 +1419,7 @@ def gen_fp_sqrLoop(name, unit, N, mulPv):
 #   mcl_fp2_{mul,sqr}_u{u}_{N}L, mcl_fp2Dbl_{mulPre,sqrPre}_u{u}_{N}L (per u),
 #   mcl_fp2_mul_xi_u{u}x{xi_a}_{N}L, mcl_fp2Dbl_mul_xi_u{u}x{xi_a}_{N}L (per (u, xi_a))
 # for the (u, xi_a) of params (a list of pairs, e.g. those of primetbl.py).
-# montF / montRedF : the Functions of mcl_fp_montNF{N}L / mcl_fp_montRedNF{N}L.
+# montF / montRedF: the Functions of mcl_fp_montNF{N}L / mcl_fp_montRedNF{N}L.
 # mulPos / extractHigh are the module-wide helpers of gen.py (gen_once).
 # alwaysinline of mulUnit: for N >= 8 clang stops inlining it into mulPre and
 # the 2N call round-trips cost ~1.7x in throughput (mcl-ff memo.md 2026-08-31).

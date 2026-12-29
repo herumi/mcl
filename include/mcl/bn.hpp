@@ -44,12 +44,12 @@ MCL_CXX_API void precomputedMillerLoop(Fp12& f, const G1& P_, const Fp6* Qcoeff)
 
 /*
 	f = MillerLoop(P1, Q1) x MillerLoop(P2, Q2)
-	Q2coeff : precomputed Q2
+	Q2coeff: precomputed Q2
 */
 MCL_CXX_API void precomputedMillerLoop2mixed(Fp12& f, const G1& P1_, const G2& Q1_, const G1& P2_, const Fp6* Q2coeff);
 /*
 	f = MillerLoop(P1, Q1) x MillerLoop(P2, Q2)
-	Q1coeff, Q2coeff : precomputed Q1, Q2
+	Q1coeff, Q2coeff: precomputed Q1, Q2
 */
 MCL_CXX_API void precomputedMillerLoop2(Fp12& f, const G1& P1_, const Fp6* Q1coeff, const G1& P2_, const Fp6* Q2coeff);
 
@@ -109,11 +109,11 @@ MCL_CXX_API const G1& getG1basePoint();
 #if MCL_USE_GRUMPKIN != 0
 /*
 	init the pairing (initPairing is called here) and GG, the 2-cycle partner of the BN curve
-	MCL_USE_GRUMPKIN=1 : BN_SNARK1 and Grumpkin (y^2 = x^3 - 17 over the Fr of BN_SNARK1, the order is the p of BN_SNARK1)
-	MCL_USE_GRUMPKIN=2 : BN382 and Grumpkin382 (y^2 = x^3 + 2 over the Fr of BN382, the order is the p of BN382)
-	mode : don't specify it (the MCL_USE_GRUMPKIN of the caller is passed)
+	MCL_USE_GRUMPKIN=1: BN_SNARK1 and Grumpkin (y^2 = x^3 - 17 over the Fr of BN_SNARK1, the order is the p of BN_SNARK1)
+	MCL_USE_GRUMPKIN=2: BN382 and Grumpkin382 (y^2 = x^3 + 2 over the Fr of BN382, the order is the p of BN382)
+	mode: don't specify it (the MCL_USE_GRUMPKIN of the caller is passed)
 	*pb = false and nothing is changed if mode is not equal to the MCL_USE_GRUMPKIN of the library
-	GG has only the group operations (add / mul / mulVec / serialization) : no pairing, no hash-to-curve
+	GG has only the group operations (add / mul / mulVec / serialization): no pairing, no hash-to-curve
 */
 MCL_CXX_API void initGrumpkin(bool *pb, int mode = MCL_USE_GRUMPKIN);
 MCL_CXX_API const GG& getGGbasePoint();

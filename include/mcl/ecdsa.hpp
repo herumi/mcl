@@ -75,9 +75,9 @@ bool readByte(uint8_t& v, InputStream& is)
 	return cybozu::readSome(&v, 1, is) == 1;
 }
 
-// is[0] : 0x02
-// is[1] : size
-// is[2..2+size) : big endian
+// is[0]: 0x02
+// is[1]: size
+// is[2..2+size): big endian
 // return readSize
 // return 0 if error
 template<class InputStream>
@@ -163,8 +163,8 @@ private:
 		if (!*pb) return;
 		P.y.save(pb, os, IoSerialize);
 	}
-	// 0x02 : y is even
-	// 0x03 : y is odd
+	// 0x02: y is even
+	// 0x03: y is odd
 	template<class InputStream>
 	void loadCompressed(bool *pb, InputStream& is, uint8_t header)
 	{

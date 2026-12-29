@@ -1,11 +1,11 @@
-# Generate src/prime_tbl.hpp : the table of the primes supported by mcl
+# Generate src/prime_tbl.hpp: the table of the primes supported by mcl
 # (used by Op::init in src/fp.cpp).
 #   python3 src/gen_prime_tbl.py > src/prime_tbl.hpp
 # The id of a prime is its position in primeList of src/primetbl.py (1, 2, ...; 0 means unknown).
 # The values are verified here (p is a prime, g is the smallest quadratic non-residue,
 # p - 1 = 2^r q where q is odd, s = g^q mod p, sqrtM3^2 = -3), so the C++ code uses them without any check.
-# Author : MITSUNARI Shigeo(@herumi)
-# License : modified new BSD license http://opensource.org/licenses/BSD-3-Clause
+# Author: MITSUNARI Shigeo(@herumi)
+# License: modified new BSD license http://opensource.org/licenses/BSD-3-Clause
 import random
 from primetbl import primeList, curveTbl, getPrimeId
 from gen_recip_sqrt import chains, getChainName
@@ -35,7 +35,7 @@ def isPrime(n):
       return False
   return True
 
-# return (g, r, s) : the same values as SquareRoot::set of include/mcl/gmp_util.hpp
+# return (g, r, s): the same values as SquareRoot::set of include/mcl/gmp_util.hpp
 def getSqrtParam(p):
   g = 2
   while pow(g, (p - 1) // 2, p) == 1:

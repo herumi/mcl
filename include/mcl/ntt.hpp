@@ -574,13 +574,13 @@ public:
 	const Fr& getW() const { return w_; }
 	const Fr& getInvN() const { return invN_; }
 
-	// x[i] = sum_j x[j] w^(i j) : natural -> bit-reversed
+	// x[i] = sum_j x[j] w^(i j): natural -> bit-reversed
 	template<class G>
 	void nttNR(G *x, size_t cpuN = 1) const { transform(x, DifFwd, cpuN); }
 	// bit-reversed -> natural
 	template<class G>
 	void nttRN(G *x, size_t cpuN = 1) const { transform(x, DitFwd, cpuN); }
-	// x[i] = (1/N) sum_j x[j] w^(-i j) : natural -> bit-reversed. without 1/N if !scale
+	// x[i] = (1/N) sum_j x[j] w^(-i j): natural -> bit-reversed. without 1/N if !scale
 	template<class G>
 	void inttNR(G *x, size_t cpuN = 1, bool scale = true) const
 	{
@@ -633,7 +633,7 @@ public:
 		a.mode = 0;
 		runChunks(mulPowTask<G>, a, N_, MCL_NTT_PAR_MIN_CHUNK, cpuN);
 	}
-	// x[i] *= c g^rev(i) (c = 1 if c is null) : mulPow for x in the bit-reversed order
+	// x[i] *= c g^rev(i) (c = 1 if c is null): mulPow for x in the bit-reversed order
 	template<class G>
 	void mulPowRev(G *x, const Fr *c, const Fr& g, size_t cpuN = 1) const
 	{

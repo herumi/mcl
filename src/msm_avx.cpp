@@ -144,7 +144,7 @@ namespace {
 #undef MCL_MSM_FR_BIT
 
 #if MCL_USE_GRUMPKIN != 0
-// the kernel of GG (Grumpkin / Grumpkin382, mcl::msm_gg) : the base field is Fr and the scalar field is Fp
+// the kernel of GG (Grumpkin / Grumpkin382, mcl::msm_gg): the base field is Fr and the scalar field is Fp
 #define MCL_MSM_FP mcl::Fr
 #define MCL_MSM_FR mcl::Fp
 #define MCL_MSM_G1 mcl::GG
@@ -183,7 +183,7 @@ MCL_MSM_AVX512_END
 
 MCL_MSM_AVX512_BEGIN
 
-// in mcl::msm : Fp / Fr / G1 / FpM / EcM / g_rt are those of the G1 kernel (msm_avx_impl.hpp)
+// in mcl::msm: Fp / Fr / G1 / FpM / EcM / g_rt are those of the G1 kernel (msm_avx_impl.hpp)
 namespace mcl { namespace MCL_MSM_NS_G1 {
 
 using namespace mcl::bn;
@@ -966,7 +966,7 @@ CYBOZU_TEST_AUTO(mulEach_special)
 	G1::mul(R[0], P[0], x[0]);
 	G1::mulEach(Q, x, n);
 	CYBOZU_TEST_EQUAL_ARRAY(R, Q, n);
-	// the edge cases of the GLV split : x = a + b lambda
+	// the edge cases of the GLV split: x = a + b lambda
 	const mpz_class& r = Fr::getOp().mp;
 	const mpz_class L = mpz_class(1) << 128; // |a|, |b| < L
 	const mpz_class tbl[] = {
@@ -1098,7 +1098,7 @@ CYBOZU_TEST_AUTO(kernel)
 	setParam(P.data(), x.data(), N, rg);
 	G1 Q, R;
 	CYBOZU_TEST_ASSERT(G1::msmKernel->batchMinN > 0);
-	// 40 : the gate of the bucket method (MCL_MSM_MIN_SPLIT_N = 80 split scalars), 47 .. 97 : around batchMinN (96 or 192 split scalars)
+	// 40: the gate of the bucket method (MCL_MSM_MIN_SPLIT_N = 80 split scalars), 47 .. 97: around batchMinN (96 or 192 split scalars)
 	const size_t nTbl[] = { 40, 47, 48, 49, 95, 96, 97, 128, 129, 255, 256, 257, 1000, 4096, N };
 	for (size_t i = 0; i < CYBOZU_NUM_OF_ARRAY(nTbl); i++) {
 		const size_t n = nTbl[i];
@@ -1428,7 +1428,7 @@ CYBOZU_TEST_AUTO(mulEachCurves)
 		const mpz_class lambda = getGLVLambda();
 		const mpz_class scalarTbl[] = {
 			0, 1, 2, L - 1, L, L + 1, (r - 1) / 2, (r + 1) / 2, r - 2, r - 1,
-			2 * lambda - 1, // the GLV split is (lambda - 1, 1) on BLS12 ; P == Q occurs in adding the lambda part on BLS12-377
+			2 * lambda - 1, // the GLV split is (lambda - 1, 1) on BLS12; P == Q occurs in adding the lambda part on BLS12-377
 		};
 		for (size_t i = 0; i < 32; i++) x[i].setMpz(scalarTbl[i % CYBOZU_NUM_OF_ARRAY(scalarTbl)]);
 		for (size_t i = 0; i < n; i++) {
@@ -1467,13 +1467,13 @@ CYBOZU_TEST_AUTO(mulEachCurves)
 
 /*
 	the cost model of the window size of the kernel (getBucketSizeAffM) vs the measured one
-	measured on Xeon w9-3495X by sweeping b (misc/msm_sweep.cpp, 2026-11-04) : n (split) scalars of 128 bits of G1,
-	[lo, hi] is the range of b whose time is within 8% of the best (the valley is shallow : BN254 n = 2^16 has
+	measured on Xeon w9-3495X by sweeping b (misc/msm_sweep.cpp, 2026-11-04): n (split) scalars of 128 bits of G1,
+	[lo, hi] is the range of b whose time is within 8% of the best (the valley is shallow: BN254 n = 2^16 has
 	the best 11 and the model 13, 7.8% slower)
 */
 CYBOZU_TEST_AUTO(bucketSize)
 {
-	// [lo, hi] : the range of b within 8% of the measured best (misc/msm_sweep.cpp on Xeon w9-3495X, 2026-11-05, with the batched reduction)
+	// [lo, hi]: the range of b within 8% of the measured best (misc/msm_sweep.cpp on Xeon w9-3495X, 2026-11-05, with the batched reduction)
 	const size_t nTbl[] = { 128, 256, 512, 1024, 2048, 4096, 8192, 16384, 32768, 65536, 131072, 262144, 524288 };
 	const size_t lo8[] = { 5, 5, 5, 6, 8, 8, 8, 9, 10, 11, 12, 12, 13 }; // BLS12-381 (N = 8)
 	const size_t hi8[] = { 6, 6, 8, 8, 9, 11, 11, 13, 13, 13, 15, 16, 16 };

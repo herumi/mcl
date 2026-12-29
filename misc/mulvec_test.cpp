@@ -40,7 +40,7 @@ inline size_t glvCost(size_t n, size_t x)
 {
 	return (n + (size_t(1)<<(x+1))-1)/x;
 }
-// calculate approximate value such that argmin { x : (n + 2^(x+1)-1)/x }
+// calculate approximate value such that argmin { x: (n + 2^(x+1)-1)/x }
 inline size_t estimateBucketSize(size_t n)
 {
 	if (n <= 16) return 2;

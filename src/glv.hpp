@@ -27,7 +27,7 @@ inline size_t glvCost(size_t n, size_t b)
 {
 	return (n + (size_t(1)<<(b+1))-1)/b;
 }
-// approximate value such that argmin { b : glvCost(n, b) }
+// approximate value such that argmin { b: glvCost(n, b) }
 inline size_t estimateBucketSize(size_t n)
 {
 	if (n <= 16) return 2;
@@ -51,14 +51,14 @@ inline size_t glvGetTheoreticBucketSize(size_t n)
 }
 
 #ifndef MCL_MSM_MAX_TBL_BYTE
-	// the max byte size of the bucket table 2^(b-1) * sizeof(G) of mulVecCore (the generic path) : b <= 16 for G1 (144 bytes)
+	// the max byte size of the bucket table 2^(b-1) * sizeof(G) of mulVecCore (the generic path): b <= 16 for G1 (144 bytes)
 	// the cost model (not the cache) selects b <= 13 for n <= 2^18 split scalars and b = 16 for n >= 2^19 on Xeon w9-3495X, i9-13900H and Apple M4 Pro,
 	// so the bound is loose for the generic path. The AVX-512 kernel passes its own bound (see getBucketSizeAffM in src/msm_avx.cpp).
 	#define MCL_MSM_MAX_TBL_BYTE (size_t(8) << 20)
 #endif
 #ifndef MCL_MSM_REDUCE_MIN_B
 	// use the batched bucket reduction (mulVecReduceTableBatch) if the number of the buckets of a window >= MCL_MSM_REDUCE_MIN_B
-	// (the chains of the batch affine addition share one inversion per 2 M pairs, so the batch is slower for a small table :
+	// (the chains of the batch affine addition share one inversion per 2 M pairs, so the batch is slower for a small table:
 	// 1.1-1.7x faster than the Jacobi running sums at B = 128, 1.2-2.2x at 256, 1.4-2.8x at 512 on Xeon w9-3495X, see memo 2026-11-05)
 	#define MCL_MSM_REDUCE_MIN_B 128
 #endif
@@ -68,10 +68,10 @@ inline size_t glvGetTheoreticBucketSize(size_t n)
 #endif
 
 /*
-	the number of the chains of the batched bucket reduction (mulVecReduceTableBatch) for B buckets (a power of 2) :
+	the number of the chains of the batched bucket reduction (mulVecReduceTableBatch) for B buckets (a power of 2):
 	a larger M makes the Jacobi combination of the chains (about 2000 clk per chain) expensive
 	and a smaller M makes the inversion shared by 2 M pairs expensive.
-	the best M measured on Xeon w9-3495X (BLS12-381 / BN254, the AVX-512 kernel and the generic one, see memo 2026-11-05) :
+	the best M measured on Xeon w9-3495X (BLS12-381 / BN254, the AVX-512 kernel and the generic one, see memo 2026-11-05):
 	16 for B <= 256, 32 for B = 512, B / 32 (in [32, MCL_MSM_REDUCE_MAX_M]) for B >= 1024, and the neighbors are within 5-15%
 */
 inline size_t msmReduceChainN(size_t B)
@@ -83,15 +83,15 @@ inline size_t msmReduceChainN(size_t B)
 }
 
 /*
-	cost model of the bucket method (mulVecCore) for n (split) scalars of maxBitSize bits with the window size b :
+	cost model of the bucket method (mulVecCore) for n (split) scalars of maxBitSize bits with the window size b:
 	the number of windows winN = ceil(maxBitSize / b), B = 2^(b-1) buckets (signed digits), and per window
-	  (n - #nonempty buckets) bucket additions (cost 1 each) + B reductions (cost r each : sum += tbl[k], win += sum)
+	  (n - #nonempty buckets) bucket additions (cost 1 each) + B reductions (cost r each: sum += tbl[k], win += sum)
 	  + a fixed cost c0 (doublings, the sort and the inversions of the batch affine addition, etc.)
 	The weights are in units of 1/64 of a bucket addition and depend on the mode (the generic Jacobian addition,
 	the batch affine addition, the SIMD kernel), not on the curve (the ratios of the field operations are the same).
 	The expected number of nonempty buckets is B (1 - (1 - 1/B)^n).
 	The batch affine addition reduces the buckets by the chains of the kernel (mulVecReduceTableBatch) if B >= MCL_MSM_REDUCE_MIN_B,
-	which is cheaper than the Jacobi running sums : its cost is B r2 + M m2 (M = msmReduceChainN(B) chains, m2 = the fixed cost of a chain :
+	which is cheaper than the Jacobi running sums: its cost is B r2 + M m2 (M = msmReduceChainN(B) chains, m2 = the fixed cost of a chain:
 	the conversions to Jacobi and the Jacobi additions of the combination) instead of B r.
 	The weights are fitted by misc/fit_msm.py (r, c0) and misc/fit_msm_reduce.py (r2, m2, c0 with r fixed)
 	on the sweep of b by misc/msm_sweep.cpp (see memo 2026-11-04 and 2026-11-05).
@@ -129,7 +129,7 @@ inline uint64_t glvCostModel(size_t n, size_t b, size_t maxBitSize, const MsmCos
 }
 /*
 	argmin_b glvCostModel for b in [2, bMax] where 2^(bMax-1) * pointSize <= maxTblBytes (bMax <= 16)
-	pointSize : sizeof(G) of the bucket table
+	pointSize: sizeof(G) of the bucket table
 */
 inline size_t glvGetBucketSizeByCost(size_t n, size_t maxBitSize, size_t pointSize, const MsmCostParam& prm, size_t maxTblBytes = MCL_MSM_MAX_TBL_BYTE)
 {
@@ -148,14 +148,14 @@ inline size_t glvGetBucketSizeByCost(size_t n, size_t maxBitSize, size_t pointSi
 }
 /*
 	the weights fitted on Xeon w9-3495X (BLS12-381 and BN254 G1 together, n <= 2^19 split scalars, misc/fit_msm.py)
-	and checked on i9-13900H and Apple M4 Pro : the model is within 6% of the measured best for n in [2^7, 2^18] (test/glv_test.cpp).
+	and checked on i9-13900H and Apple M4 Pro: the model is within 6% of the measured best for n in [2^7, 2^18] (test/glv_test.cpp).
 	r = 3.5 puts the crossing of b = 13 and b = 16 (cost(13) - cost(16) = 2n - 221184 (r - 1) for 128-bit scalars) between 2^18 and 2^19
 	as measured on the three machines (b = 16 is 5-20% faster for n >= 2^19 and 7-8% slower at 2^18).
 */
-// the generic Jacobian mixed addition : r = 3.5, c0 = -12.4 (no batched reduction)
+// the generic Jacobian mixed addition: r = 3.5, c0 = -12.4 (no batched reduction)
 inline const MsmCostParam& msmCostParamGeneric() { static const MsmCostParam prm = { 224, -791, 0, 0 }; return prm; }
 /*
-	the batch affine addition : r = 3.5, c0 = 12.2, r2 = 2.2, m2 = 5.7 (refitted on 2026-11-05 with the batched reduction, Xeon w9-3495X :
+	the batch affine addition: r = 3.5, c0 = 12.2, r2 = 2.2, m2 = 5.7 (refitted on 2026-11-05 with the batched reduction, Xeon w9-3495X:
 	the model is within 0.8% (BLS12-381) / 3.6% (BN254) of the measured best for n in [2^7, 2^19] split scalars, and selects b = 16 from 2^18)
 */
 inline const MsmCostParam& msmCostParamBatch() { static const MsmCostParam prm = { 224, 781, 141, 367 }; return prm; }
@@ -164,13 +164,13 @@ inline const MsmCostParam& msmCostParamBatch() { static const MsmCostParam prm =
 
 #ifndef MCL_MAX_N_TO_USE_STACK_FOR_MUL_VEC
 	// use (1 << b) * sizeof(G) bytes stack + alpha if n <= MCL_MAX_N_TO_USE_STACK_FOR_MUL_VEC (otherwise malloc)
-	// b = glvGetBucketSizeByCost(n, ...) <= 9 for n <= 1024 : at most 72KiB (G1) or 144KiB (G2)
+	// b = glvGetBucketSizeByCost(n, ...) <= 9 for n <= 1024: at most 72KiB (G1) or 144KiB (G2)
 	// you can decrease this value but this algorithm is slow if n < 256
 	#define MCL_MAX_N_TO_USE_STACK_FOR_MUL_VEC 1024
 #endif
 #ifndef MCL_MSM_MAX_STACK_TBL_BYTE
 	// the max byte size of the bucket table (1 << b) * sizeof(G) on the stack
-	// b of the cost model is at most 9 for n <= 1024 but b of the argument of mulVec may be large (b = 16 : 9.4MiB for G1),
+	// b of the cost model is at most 9 for n <= 1024 but b of the argument of mulVec may be large (b = 16: 9.4MiB for G1),
 	// then malloc is tried first and b is reduced if it fails
 	#define MCL_MSM_MAX_STACK_TBL_BYTE (size_t(256) << 10)
 #endif
@@ -184,7 +184,7 @@ inline const MsmCostParam& msmCostParamBatch() { static const MsmCostParam prm =
 	the carry into this window is 1 iff the (pos-1)-th bit is set.)
 	tbl[|d|-1] += sign(d) xVec[i]
 	win (+)= tbl[0] + 2 tbl[1] + 3 tbl[2] + ... + tblN tbl[tblN-1]
-	isTop : the top window has no carry out, so d = v + c in [0, 2^rem] is used as is
+	isTop: the top window has no carry out, so d = v + c in [0, 2^rem] is used as is
 	(rem = the bit size of the window <= b) and the caller passes tblN = 2^rem.
 */
 namespace local {
@@ -241,7 +241,7 @@ void mulVecReduceTable(G& win, const G *tbl, size_t tblN, bool first)
 } // mcl::ec::local
 
 /*
-	perm : the indexes of the m scalars which may have a non-zero digit in this window (see msmSortByBitSize), 0 : all the m scalars
+	perm: the indexes of the m scalars which may have a non-zero digit in this window (see msmSortByBitSize), 0: all the m scalars
 */
 template<class G>
 void mulVecUpdateTable(G& win, G *tbl, size_t tblN, size_t b, const G *xVec, const Unit *yVec, size_t yUnitSize, size_t next, size_t pos, const uint32_t *perm, size_t m, bool first, bool isTop)
@@ -273,21 +273,21 @@ void mulVecUpdateTable(G& win, G *tbl, size_t tblN, size_t b, const G *xVec, con
 	#define MCL_MSM_MIN_SPLIT_N 80
 #endif
 #ifndef MCL_MSM_MIN_SPLIT_N_NO_BATCH
-	// the same threshold for the group without the batch affine addition (GT = GroupMtoA<Fp12> : the bucket addition and the reduction are the same Fp12 mul),
+	// the same threshold for the group without the batch affine addition (GT = GroupMtoA<Fp12>: the bucket addition and the reduction are the same Fp12 mul),
 	// the bucket method is faster than the NAF method from about 56 to 64 elements (224 to 256 split scalars with splitN = 4) on x64 (BLS12-381 / BN254 GT)
 	#define MCL_MSM_MIN_SPLIT_N_NO_BATCH 256
 #endif
 #ifndef MCL_MSM_BATCH_MIN_N
-	// use the batch affine addition if the number of (split) scalars >= MCL_MSM_BATCH_MIN_N (the generic kernel ; a SIMD kernel may have its own MsmKernel::batchMinN)
+	// use the batch affine addition if the number of (split) scalars >= MCL_MSM_BATCH_MIN_N (the generic kernel; a SIMD kernel may have its own MsmKernel::batchMinN)
 	// the batch affine addition is faster than the Jacobi mixed addition from about 115 (BLS12-381) to 190 (BN254, but the loss is 1% at 128) split scalars on x64 (the fixed cost of the inversions),
 	// and from about 64 on wasm (the inversion is cheap)
 	#define MCL_MSM_BATCH_MIN_N 128
 #endif
 #ifndef MCL_MSM_NO_SPLIT_PAR_MIN_THREAD
 	/*
-		the GLV class with splitN > 2 (GLV2 : G2) does not split the scalars if n >= GLV::getNoSplitMinN() (sequential)
+		the GLV class with splitN > 2 (GLV2: G2) does not split the scalars if n >= GLV::getNoSplitMinN() (sequential)
 		or if n >= max(MCL_MSM_PAR_MIN_N, MCL_MSM_NO_SPLIT_PAR_WORK / maxThreads) and the parallel-for has maxThreads >= MCL_MSM_NO_SPLIT_PAR_MIN_THREAD threads
-		(the split is faster for small n with a few threads : the break-even n is about 1024, 512, 256 and 128 for 4, 8, 16 and 56 threads on x64).
+		(the split is faster for small n with a few threads: the break-even n is about 1024, 512, 256 and 128 for 4, 8, 16 and 56 threads on x64).
 		The split does not reduce the number of the additions for large n (4 n points * 64 bits = n points * 256 bits with the same window size),
 		so its preprocess (mulLambda and split, which are sequential) is a loss
 	*/
@@ -302,7 +302,7 @@ void mulVecUpdateTable(G& win, G *tbl, size_t tblN, size_t b, const G *xVec, con
 #endif
 #ifndef MCL_MSM_PAR_MIN_CHUNK
 	/*
-		the min number of the (split) scalars of a point chunk of the parallel mulVec (mulVecCorePar ; the parallel-for of ec::setParallelFor)
+		the min number of the (split) scalars of a point chunk of the parallel mulVec (mulVecCorePar; the parallel-for of ec::setParallelFor)
 		256 with the thread pool of parallelForThread (a run of the parallel-for costs tens of usec),
 		2048 if the threads are created at each run (about 26 usec per thread on x64 Linux, 21-25 usec on Windows)
 	*/
@@ -362,7 +362,7 @@ void mulVecUpdateTable(G& win, G *tbl, size_t tblN, size_t b, const G *xVec, con
 	#define MCL_MSM_BATCH_SUB 512
 #endif
 #ifndef MCL_MSM_PREFETCH_DIST
-	// the distance (in pairs) of the software prefetch of the points of addAffineBatch (0 : no prefetch)
+	// the distance (in pairs) of the software prefetch of the points of addAffineBatch (0: no prefetch)
 	#if defined(__wasm__)
 		// wasm has no prefetch instruction (__builtin_prefetch is a no-op)
 		#define MCL_MSM_PREFETCH_DIST 0
@@ -373,13 +373,13 @@ void mulVecUpdateTable(G& win, G *tbl, size_t tblN, size_t b, const G *xVec, con
 #ifndef MCL_MSM_PREFETCH_MIN_BYTE
 	/*
 		use the software prefetch if the byte size of the points (n * sizeof(G)) >= this value
-		(the reads of the points at the level 0 are random ; on Apple M4 Pro (L2 16 MiB) the prefetch is neutral
+		(the reads of the points at the level 0 are random; on Apple M4 Pro (L2 16 MiB) the prefetch is neutral
 		if the points are in the L2 and saves 11-15% from 2^17 points (BLS12-381 18 MiB, BN254 12 MiB), 2-5% at 2^16)
 	*/
 	#define MCL_MSM_PREFETCH_MIN_BYTE (6u << 20)
 #endif
 #ifndef MCL_CACHE_LINE_SIZE
-	// the size of a cache line (used by the software prefetch ; Apple silicon has 128-byte lines)
+	// the size of a cache line (used by the software prefetch; Apple silicon has 128-byte lines)
 	#if defined(__APPLE__) && defined(__aarch64__)
 		#define MCL_CACHE_LINE_SIZE 128
 	#else
@@ -389,7 +389,7 @@ void mulVecUpdateTable(G& win, G *tbl, size_t tblN, size_t b, const G *xVec, con
 
 namespace local {
 
-// the large buffers of mulVec are the kept buffers of a slot (MsmSlot in msm_slot.hpp) : mallocLarge and MsmSlotHolder are defined there
+// the large buffers of mulVec are the kept buffers of a slot (MsmSlot in msm_slot.hpp): mallocLarge and MsmSlotHolder are defined there
 
 // prefetch the cache line of p for reading (PREFETCHT0 on x64, PRFM PLDL1KEEP on AArch64)
 inline void prefetchRead(const void *p)
@@ -406,9 +406,9 @@ inline void prefetchRead(const void *p)
 }
 
 /*
-	the layouts of a point of the generic kernels of the batch affine addition (T of addAffineBatch) :
-	MsmPtG<G> : G itself (affine (z = 1) or zero (z = 0))
-	MsmPtXY<G> : (x, y) only (2/3 of G : 64 bytes for a 256-bit Fp, so a point is one cache line and z is not read).
+	the layouts of a point of the generic kernels of the batch affine addition (T of addAffineBatch):
+	MsmPtG<G>: G itself (affine (z = 1) or zero (z = 0))
+	MsmPtXY<G>: (x, y) only (2/3 of G: 64 bytes for a 256-bit Fp, so a point is one cache line and z is not read).
 	  the zero point is (0, 0) (the all-zero bytes), so the curve must not have the point (0, 0) (b != 0).
 	  a point of order 2 (y = 0, x != 0) is not the zero point, so it is handled correctly.
 */
@@ -443,11 +443,11 @@ inline void prefetchPoint(const Pt *base, uint32_t i)
 }
 
 /*
-	the lambda formula of the batch affine addition (st = 0 of addAffineBatch) :
+	the lambda formula of the batch affine addition (st = 0 of addAffineBatch):
 	r = A + B (A = base[a & msmIdxMask], B = base[b & msmIdxMask], the sign bit of a is applied to A.y)
 	lambda = num * d (d = 1/(B.x - A.x) or 1/(2 A.y)), x3 = lambda^2 - A.x - B.x, y3 = lambda (A.x - x3) - A.y
 	all the inputs are read before r is written (see the overlap condition of addAffineBatch)
-	T : the layout of a point (MsmPtG or MsmPtXY)
+	T: the layout of a point (MsmPtG or MsmPtXY)
 */
 template<class T>
 inline void addAffineLambda(typename T::Pt& r, const typename T::Pt& A, const typename T::Pt& B, uint32_t a, const typename T::F& num, const typename T::F& d, const typename T::F& one)
@@ -467,10 +467,10 @@ inline void addAffineLambda(typename T::Pt& r, const typename T::Pt& A, const ty
 }
 
 /*
-	addAffineLambda of two pairs with the operations interleaved :
+	addAffineLambda of two pairs with the operations interleaved:
 	the chain lambda -> x3 -> y3 of a pair is latency bound (mul, sqr, mul are dependent), so two independent chains
-	are interleaved to fill the pipeline (BN254 on x64 : the pair addition is 11-13% faster than two addAffineLambda
-	and mulVec is 5-8% faster ; 3 or 4 pairs with arrays and loops are slower than this hand-written version)
+	are interleaved to fill the pipeline (BN254 on x64: the pair addition is 11-13% faster than two addAffineLambda
+	and mulVec is 5-8% faster; 3 or 4 pairs with arrays and loops are slower than this hand-written version)
 	all the inputs of both pairs are read before r0 and r1 are written
 */
 template<class T>
@@ -501,7 +501,7 @@ inline void addAffineLambda2(typename T::Pt& r0, const typename T::Pt& A0, const
 	T::setOne(r1, one);
 }
 
-// the special cases of the batch affine addition (st = 1 : r = P(a), 2 : r = P(b), 3 : r = 0)
+// the special cases of the batch affine addition (st = 1: r = P(a), 2: r = P(b), 3: r = 0)
 template<class T>
 inline void addAffineSpecial(typename T::Pt& r, const typename T::Pt *base, uint32_t a, uint32_t b, uint8_t st, const typename T::F& one)
 {
@@ -525,13 +525,13 @@ inline void addAffineSpecial(typename T::Pt& r, const typename T::Pt *base, uint
 /*
 	R[j] = P(ia[j]) + P(ib[j]) for j in [0, m)
 	where P(i) = (i & msmSign) ? -base[i & msmIdxMask] : base[i & msmIdxMask] and P(msmNone) = 0
-	T : the layout of a point (MsmPtG<G> or MsmPtXY<G>)
+	T: the layout of a point (MsmPtG<G> or MsmPtXY<G>)
 	base[*] must be affine or zero, then R[j] is affine or zero
 	R may overlap base if &R[j] <= &base[ia[j] & msmIdxMask], &base[ib[j] & msmIdxMask] for all j
 	(the inputs of the j-th pair are read before R[j] is written and R[0], R[1], ... are written in this order)
-	work : Fp[3 * MCL_MSM_BATCH_SUB]
-	cost : 5M + 1S + inv/MCL_MSM_BATCH_SUB per pair
-	prefetch : software prefetch of the points MCL_MSM_PREFETCH_DIST pairs ahead (for a large base)
+	work: Fp[3 * MCL_MSM_BATCH_SUB]
+	cost: 5M + 1S + inv/MCL_MSM_BATCH_SUB per pair
+	prefetch: software prefetch of the points MCL_MSM_PREFETCH_DIST pairs ahead (for a large base)
 */
 template<bool prefetch, class T, class G>
 void addAffineBatch(typename T::Pt *R, const typename T::Pt *base, const uint32_t *ia, const uint32_t *ib, size_t m, typename G::Fp *work)
@@ -542,7 +542,7 @@ void addAffineBatch(typename T::Pt *R, const typename T::Pt *base, const uint32_
 	F *d = work; // the denominator of lambda, then its inverse
 	F *num = work + SUB; // the numerator of lambda
 	F *prod = work + 2 * SUB;
-	uint8_t st[SUB]; // 0 : R = lambda formula, 1 : R = P(ia), 2 : R = P(ib), 3 : R = 0
+	uint8_t st[SUB]; // 0: R = lambda formula, 1: R = P(ia), 2: R = P(ib), 3: R = 0
 	const F one(1);
 	for (size_t j0 = 0; j0 < m; j0 += SUB) {
 		const size_t mm = (m - j0 < SUB) ? m - j0 : SUB;
@@ -580,7 +580,7 @@ void addAffineBatch(typename T::Pt *R, const typename T::Pt *base, const uint32_
 				continue;
 			}
 			if (ya == yb) {
-				// doubling : lambda = (3x^2 + a) / (2y)
+				// doubling: lambda = (3x^2 + a) / (2y)
 				F::mul2(d[j], ya);
 				if (d[j].isZero()) {
 					st[j] = 3; // the point of order 2
@@ -600,7 +600,7 @@ void addAffineBatch(typename T::Pt *R, const typename T::Pt *base, const uint32_
 		}
 		mcl::local::invVecWork<false>(d, d, mm, prod); // d[j] = 1/d[j] (d[j] != 0)
 		/*
-			compute R : two pairs at once (addAffineLambda2) if both are the lambda formula (almost always),
+			compute R: two pairs at once (addAffineLambda2) if both are the lambda formula (almost always),
 			otherwise one by one (the order of the writes R[j0], R[j0 + 1], ... is kept, see the overlap condition)
 		*/
 		size_t j = 0;
@@ -659,7 +659,7 @@ void msmAddToBucket(G& tbl, const G *base, uint32_t i)
 }
 
 /*
-	the generic kernel (ec::MsmKernel) of the batch affine addition :
+	the generic kernel (ec::MsmKernel) of the batch affine addition:
 	the layout of a point is G (affine or zero) and the additions are done by addAffineBatch and msmAddToBucket
 	(used only if the curve has the point (0, 0), otherwise MsmXYKernel)
 */
@@ -674,7 +674,7 @@ struct MsmGenericKernel {
 	{
 		msmAddToBucket(*(G*)tbl, (const G*)base, i);
 	}
-	// n : the number of the points of the base (the software prefetch is used if the base is large)
+	// n: the number of the points of the base (the software prefetch is used if the base is large)
 	static void set(ec::MsmKernel& kn, size_t n)
 	{
 		kn.pointSize = sizeof(G);
@@ -689,10 +689,10 @@ struct MsmGenericKernel {
 };
 
 /*
-	the generic kernel with the layout (x, y) (MsmPtXY) :
+	the generic kernel with the layout (x, y) (MsmPtXY):
 	the points are 2/3 of G (one cache line for a 256-bit Fp), so the random reads of the level 0, the work array S and the bucket table touch less memory.
 	the zero point, the doubling and A = -B are handled in the same way as MsmGenericKernel.
-	xVec is converted once by cvtBase (or by cvtBaseGLV with the GLV endomorphism and the signs : the fused path of mulVecGLVlarge).
+	xVec is converted once by cvtBase (or by cvtBaseGLV with the GLV endomorphism and the signs: the fused path of mulVecGLVlarge).
 */
 template<class G>
 struct MsmXYKernel {
@@ -776,7 +776,7 @@ struct MsmXYKernel {
 	{
 		return glvGetBucketSizeByCost(n, maxBitSize, sizeof(Pt), msmCostParamBatch());
 	}
-	// n : the number of the points of the base (the software prefetch is used if the base is large)
+	// n: the number of the points of the base (the software prefetch is used if the base is large)
 	static const ec::MsmKernel* get(size_t n)
 	{
 		static const ec::MsmKernel kn[2] = {
@@ -787,7 +787,7 @@ struct MsmXYKernel {
 	}
 };
 
-// the threshold of the batch affine addition (the number of the (split) scalars) of the kernel (0 : the generic one)
+// the threshold of the batch affine addition (the number of the (split) scalars) of the kernel (0: the generic one)
 inline size_t msmBatchMinN(const ec::MsmKernel *kernel)
 {
 	return (kernel && kernel->batchMinN) ? kernel->batchMinN : MCL_MSM_BATCH_MIN_N;
@@ -798,7 +798,7 @@ template<class G>
 struct MsmBatchWork {
 	static const size_t CHUNK = MCL_MSM_BATCH_CHUNK;
 	ec::MsmKernel kn; // the kernel of the batch affine addition
-	size_t chunk; // min(CHUNK, n) : the max number of the entries of idx processed at once (the fixed cost of the buffers is small for small n)
+	size_t chunk; // min(CHUNK, n): the max number of the entries of idx processed at once (the fixed cost of the buffers is small for small n)
 	size_t tblN; // the max number of the buckets of a window (2^b)
 	size_t chainN; // the max number of the chains of the batched reduction (msmReduceChainN(tblN))
 	uint32_t *D; // [n] (bucket | sign) of each scalar
@@ -824,9 +824,9 @@ struct MsmBatchWork {
 	size_t n_; // of prepare
 	bool allocBase_; // of prepare
 	/*
-		the first half of init : set the parameters and return the byte size of the buffer of setBuf (0 if n is too large)
-		kernel : the SIMD kernel (0 : the generic one), hasBase : the caller gives the points in the layout of the kernel (base is not allocated)
-		(the buffer is given by the caller because it comes from the kept buffers of the slot : see msm_slot.hpp)
+		the first half of init: set the parameters and return the byte size of the buffer of setBuf (0 if n is too large)
+		kernel: the SIMD kernel (0: the generic one), hasBase: the caller gives the points in the layout of the kernel (base is not allocated)
+		(the buffer is given by the caller because it comes from the kept buffers of the slot: see msm_slot.hpp)
 	*/
 	size_t prepare(size_t n, size_t tblN, const ec::MsmKernel *kernel, bool hasBase = false)
 	{
@@ -854,7 +854,7 @@ struct MsmBatchWork {
 		size += sizeof(uint32_t) * (2 * n + (tblN + 1) + 2 * pairN + pendMax) + sizeof(MsmPart) * 2 * (chunk + 1) + tblN;
 		return size;
 	}
-	// the second half of init : split the buffer buf of the size returned by prepare into the work arrays
+	// the second half of init: split the buffer buf of the size returned by prepare into the work arrays
 	void setBuf(void *buf)
 	{
 		const size_t n = n_;
@@ -955,7 +955,7 @@ struct MsmBatch<EcT<Fp, Fr> > {
 	static const bool enabled = true;
 	typedef MsmBatchWork<EcT<Fp, Fr> > Work;
 	/*
-		the kernel for n (split) scalars : the SIMD kernel if set, otherwise the generic kernel of the layout (x, y),
+		the kernel for n (split) scalars: the SIMD kernel if set, otherwise the generic kernel of the layout (x, y),
 		0 (MsmGenericKernel, the layout of G) if the curve has the point (0, 0)
 	*/
 	static const ec::MsmKernel* getKernel(size_t n)
@@ -983,13 +983,13 @@ struct MsmBatch<EcT<Fp, Fr> > {
 } // mcl::ec::local
 
 /*
-	the batched bucket reduction : win (+)= tbl[0] + 2 tbl[1] + ... + B tbl[B-1] (tbl = wk.tbl in the layout of the kernel, B = a power of 2)
+	the batched bucket reduction: win (+)= tbl[0] + 2 tbl[1] + ... + B tbl[B-1] (tbl = wk.tbl in the layout of the kernel, B = a power of 2)
 	by M = msmReduceChainN(B) chains of the batch affine addition (2 additions of kn.addPairs per bucket instead of J+A and J+J of mulVecReduceTable).
 	the buckets are split into M segments of L = B / M buckets. for the segment j = [jL, (j+1)L),
 	  S_j = the running sum of the segment from the top (tbl[(j+1)L-1], then += tbl[(j+1)L-2], ...), W_j = the sum of the running sums,
 	  U_j = S_j at the end (= the sum of the segment).
 	then sum_k (k+1) tbl[k] = sum_j W_j + L sum_j j U_j (the running sum of the bucket k of the segment j is S_j + sum_{j' > j} U_j').
-	each step advances all the chains by one call of kn.addPairs of 2 M pairs (W_j += S_j (old), S_j += tbl[i]) :
+	each step advances all the chains by one call of kn.addPairs of 2 M pairs (W_j += S_j (old), S_j += tbl[i]):
 	all the pairs read the states before the step, so the states are double-buffered (wk.tbl[B' + 2 M (0 or 1) + j], B' = wk.tblN).
 	the zero point, the doubling and A = -B are handled by the kernel.
 	the combination (M conversions to Jacobi, 2 M Jacobi additions and log2(L) doublings) is cheap for M <= 256.
@@ -1003,11 +1003,11 @@ void mulVecReduceTableBatch(G& win, local::MsmBatchWork<G>& wk, size_t B, bool f
 	const size_t M = msmReduceChainN(B);
 	assert(M <= wk.chainN && B >= 2 * M && (B & (B - 1)) == 0);
 	const size_t L = B / M;
-	const uint32_t st[2] = { uint32_t(wk.tblN), uint32_t(wk.tblN + 2 * M) }; // the state buffers : S_j = st + j, W_j = st + M + j
+	const uint32_t st[2] = { uint32_t(wk.tblN), uint32_t(wk.tblN + 2 * M) }; // the state buffers: S_j = st + j, W_j = st + M + j
 	uint32_t *ia = wk.ia;
 	uint32_t *ib = wk.ib;
 	int cur = 0;
-	// init : S_j = tbl[(j+1)L - 1], W_j = 0
+	// init: S_j = tbl[(j+1)L - 1], W_j = 0
 	for (size_t j = 0; j < M; j++) {
 		ia[j] = uint32_t((j + 1) * L - 1);
 		ib[j] = msmNone;
@@ -1015,7 +1015,7 @@ void mulVecReduceTableBatch(G& win, local::MsmBatchWork<G>& wk, size_t B, bool f
 		ib[M + j] = msmNone;
 	}
 	kn.addPairs(wk.pt(st[cur]), wk.tbl, ia, ib, 2 * M, wk.work);
-	// steps : W_j += S_j (old), S_j += tbl[(j+1)L - 1 - t]
+	// steps: W_j += S_j (old), S_j += tbl[(j+1)L - 1 - t]
 	for (size_t t = 1; t < L; t++) {
 		const uint32_t s = st[cur];
 		for (size_t j = 0; j < M; j++) {
@@ -1027,7 +1027,7 @@ void mulVecReduceTableBatch(G& win, local::MsmBatchWork<G>& wk, size_t B, bool f
 		kn.addPairs(wk.pt(st[1 - cur]), wk.tbl, ia, ib, 2 * M, wk.work);
 		cur = 1 - cur;
 	}
-	// final : F_j = W_j + S_j -> the other buffer, U_j = S_j
+	// final: F_j = W_j + S_j -> the other buffer, U_j = S_j
 	const uint32_t s = st[cur];
 	for (size_t j = 0; j < M; j++) {
 		ia[j] = s + uint32_t(M + j);
@@ -1063,17 +1063,17 @@ void mulVecReduceTableBatch(G& win, local::MsmBatchWork<G>& wk, size_t B, bool f
 	xVec[i] must be affine (z = 1) or zero
 	1. D[i] = (bucket, sign) of the digit of yVec[i], off[k] = the offset of the bucket k (counting sort)
 	2. idx[off[k] ...] = the indexes of the scalars whose bucket is k (with the sign bit)
-	3. for each chunk of wk.chunk (= min(MCL_MSM_BATCH_CHUNK, n)) entries of idx : fold the points of each bucket by a binary tree
-	   level 0 : pairs of xVec[idx[]] -> S (a bucket with one point is the pair (idx, msmNone)), level >= 1 : pairs of S -> S (in place),
+	3. for each chunk of wk.chunk (= min(MCL_MSM_BATCH_CHUNK, n)) entries of idx: fold the points of each bucket by a binary tree
+	   level 0: pairs of xVec[idx[]] -> S (a bucket with one point is the pair (idx, msmNone)), level >= 1: pairs of S -> S (in place),
 	   the folded point of a bucket is copied to wk.tbl[k] (in the layout of the kernel) by wk.setBucket
-	   (a bucket split by the chunk boundary gets two or more points : they are added by the Jacobi addition and converted back by wk.flushPending)
+	   (a bucket split by the chunk boundary gets two or more points: they are added by the Jacobi addition and converted back by wk.flushPending)
 	   all the additions of a level are done by addAffineBatch (sharing one inversion per MCL_MSM_BATCH_SUB pairs)
 	4. win (+)= tbl[0] + 2 tbl[1] + ... by mulVecReduceTableBatch if tblN >= MCL_MSM_REDUCE_MIN_B,
 	   otherwise by the running sums of the Jacobi addition (tbl[k] is affine or zero, so addJacobi uses the Q.z = 1 formula)
 	The number of additions is the same as mulVecUpdateTable (n - the number of non-empty buckets)
 	and the batches do not degenerate even if all scalars are equal.
-	base : xVec in the layout of the kernel wk.kn (xVec itself for the generic kernel)
-	perm : the indexes of the n scalars which may have a non-zero digit in this window (see msmSortByBitSize), 0 : all the n scalars
+	base: xVec in the layout of the kernel wk.kn (xVec itself for the generic kernel)
+	perm: the indexes of the n scalars which may have a non-zero digit in this window (see msmSortByBitSize), 0: all the n scalars
 */
 template<class G>
 void mulVecUpdateTableBatch(G& win, size_t tblN, size_t b, const void *base, const Unit *yVec, size_t yUnitSize, size_t next, size_t pos, const uint32_t *perm, size_t n, bool first, bool isTop, local::MsmBatchWork<G>& wk)
@@ -1096,7 +1096,7 @@ void mulVecUpdateTableBatch(G& win, size_t tblN, size_t b, const void *base, con
 	}
 	for (size_t k = 0; k < tblN; k++) off[k + 1] += off[k];
 	const size_t total = off[tblN];
-	// scatter : idx[off[k] + j] = the j-th scalar of the bucket k
+	// scatter: idx[off[k] + j] = the j-th scalar of the bucket k
 	// use off[k] as the write position, then restore it
 	for (size_t i = 0; i < n; i++) {
 		const uint32_t d = wk.D[i];
@@ -1110,7 +1110,7 @@ void mulVecUpdateTableBatch(G& win, size_t tblN, size_t b, const void *base, con
 	size_t k = 0; // the current bucket
 	for (size_t e0 = 0; e0 < total; e0 += CHUNK) {
 		const size_t e1 = (total - e0 < CHUNK) ? total : e0 + CHUNK;
-		// level 0 : the parts of this chunk are read from xVec via idx and written to S
+		// level 0: the parts of this chunk are read from xVec via idx and written to S
 		MsmPart *cur = wk.part[0];
 		size_t partN = 0;
 		size_t m = 0; // the number of pairs
@@ -1145,7 +1145,7 @@ void mulVecUpdateTableBatch(G& win, size_t tblN, size_t b, const void *base, con
 		}
 		if (m == 0) continue;
 		kn.addPairs(wk.S, base, wk.ia, wk.ib, m, wk.work);
-		// level >= 1 : fold S in place
+		// level >= 1: fold S in place
 		MsmPart *nxt = wk.part[1];
 		while (partN > 0) {
 			size_t nxtN = 0;
@@ -1184,7 +1184,7 @@ void mulVecUpdateTableBatch(G& win, size_t tblN, size_t b, const void *base, con
 		mulVecReduceTableBatch(win, wk, tblN, first);
 		return;
 	}
-	// the running sums of the Jacobi addition for a small table (see mulVecReduceTable ; tbl[k] is read by kn.addToBucket)
+	// the running sums of the Jacobi addition for a small table (see mulVecReduceTable; tbl[k] is read by kn.addToBucket)
 	G sum;
 	sum.clear();
 	for (size_t i = 0; i < tblN; i++) {
@@ -1200,12 +1200,12 @@ void mulVecUpdateTableBatch(G& win, size_t tblN, size_t b, const void *base, con
 namespace local {
 
 #ifndef MCL_MSM_SMALL_MAX_B
-	// the max window size of the Jacobi addition for a window of a few scalars (mulVecUpdateTableSmall : 2^b G on the stack)
+	// the max window size of the Jacobi addition for a window of a few scalars (mulVecUpdateTableSmall: 2^b G on the stack)
 	#define MCL_MSM_SMALL_MAX_B 6
 #endif
 
 /*
-	the window of a few (m < the threshold of the batch affine addition) scalars of the batch path :
+	the window of a few (m < the threshold of the batch affine addition) scalars of the batch path:
 	the points (in the layout of the kernel kn) are added to the Jacobi buckets by kn.addToBucket (no inversion, no sort)
 	tblN <= 2^MCL_MSM_SMALL_MAX_B
 */
@@ -1247,8 +1247,8 @@ struct mulVecUpdateTableBatchT<EcT<Fp, Fr> > {
 };
 
 /*
-	win = the sum of the window [pos, pos + b) of the bucket method (isTop : the top window, which has no carry out) of
-	the m (split) scalars yVec[perm[j]] (yVec[j] if perm = 0) and the points xVec (generic) or base (the batch affine addition ; the layout of wk->kn)
+	win = the sum of the window [pos, pos + b) of the bucket method (isTop: the top window, which has no carry out) of
+	the m (split) scalars yVec[perm[j]] (yVec[j] if perm = 0) and the points xVec (generic) or base (the batch affine addition; the layout of wk->kn)
 */
 template<class G>
 void msmWindow(G& win, size_t pos, size_t b, bool isTop, const G *xVec, const void *base, const Unit *yVec, size_t yUnitSize, size_t next, const uint32_t *perm, size_t m, bool useBatch, typename MsmBatch<G>::Work *wk, G *tbl)
@@ -1266,11 +1266,11 @@ void msmWindow(G& win, size_t pos, size_t b, bool isTop, const G *xVec, const vo
 }
 
 /*
-	the windows of the bucket method : the window w is [pos[w], pos[w] + b[w]) and the top window (w = winN - 1) ends at maxBit.
-	m[w] = the number of the scalars whose bit size >= pos[w] (the others have no digit in the window w : the carry into pos[w]
+	the windows of the bucket method: the window w is [pos[w], pos[w] + b[w]) and the top window (w = winN - 1) ends at maxBit.
+	m[w] = the number of the scalars whose bit size >= pos[w] (the others have no digit in the window w: the carry into pos[w]
 	comes from the bit pos[w] - 1), so only the first m[w] scalars sorted by the bit size (msmSortByBitSize) are scanned.
 	the window size is chosen by the cost model for m[w] scalars of the remaining bits, so a few large scalars in many small ones
-	(e.g. a witness of zkSNARK : almost all are 0 or 1) are processed by small windows and the reduction of the buckets of each window
+	(e.g. a witness of zkSNARK: almost all are 0 or 1) are processed by small windows and the reduction of the buckets of each window
 	does not depend on the number of the small scalars.
 	b[w] is kept while m[w] does not decrease much, so it is the uniform window of the model if all the scalars have the same size.
 */
@@ -1282,7 +1282,7 @@ struct MsmSchedule {
 	size_t winN;
 	size_t maxB;
 	/*
-		true if almost all the n scalars have a digit in almost all the windows (e.g. uniformly random scalars) :
+		true if almost all the n scalars have a digit in almost all the windows (e.g. uniformly random scalars):
 		then the windows scan all the scalars in the original order (perm = 0), which is a little faster than the sorted order
 	*/
 	// all the n scalars are scanned by all the windows (perm = 0)
@@ -1298,8 +1298,8 @@ struct MsmSchedule {
 	}
 	/*
 		hist[k] = the number of the scalars of the bit size k (k <= maxBit)
-		C : the number of the chunks of the parallel run (the window size is chosen for m / C scalars)
-		bArg : the window size of the caller (0 : the cost model), bLimit : the max window size (0 : no limit)
+		C: the number of the chunks of the parallel run (the window size is chosen for m / C scalars)
+		bArg: the window size of the caller (0: the cost model), bLimit: the max window size (0: no limit)
 	*/
 	template<class G>
 	void init(const uint32_t *hist, size_t maxBit, size_t C, size_t bArg, size_t bLimit, bool tryBatch, const ec::MsmKernel *kernel, size_t batchMinN, const G* = 0)
@@ -1346,11 +1346,11 @@ struct MsmSchedule {
 };
 
 /*
-	the sort of the scalars by the bit size in two steps :
-	1. msmSortByBitSize : bits[i] = the bit size of the scalar i, hist[k] = the number of the scalars of the bit size k
-	2. msmMakePerm : perm = the indexes of the non-zero scalars sorted by the bit size in descending order (stable)
-	(the first m[w] of perm are the scalars of the window w : see MsmSchedule. the step 2 is skipped if MsmSchedule::isDense)
-	perm = 0 : hist[maxBit] = n (all the scalars are scanned by all the windows)
+	the sort of the scalars by the bit size in two steps:
+	1. msmSortByBitSize: bits[i] = the bit size of the scalar i, hist[k] = the number of the scalars of the bit size k
+	2. msmMakePerm: perm = the indexes of the non-zero scalars sorted by the bit size in descending order (stable)
+	(the first m[w] of perm are the scalars of the window w: see MsmSchedule. the step 2 is skipped if MsmSchedule::isDense)
+	perm = 0: hist[maxBit] = n (all the scalars are scanned by all the windows)
 	return the max bit size (<= maxBitSize, the bound of the caller)
 */
 inline size_t msmSortByBitSize(uint32_t *perm, uint16_t *bits, uint32_t *hist, const Unit *yVec, size_t yUnitSize, size_t next, size_t n, size_t maxBitSize)
@@ -1370,7 +1370,7 @@ inline size_t msmSortByBitSize(uint32_t *perm, uint16_t *bits, uint32_t *hist, c
 	}
 	return maxBit;
 }
-// the second half of msmSortByBitSize : make perm from bits and hist
+// the second half of msmSortByBitSize: make perm from bits and hist
 inline void msmMakePerm(uint32_t *perm, const uint16_t *bits, const uint32_t *hist, size_t n, size_t maxBit)
 {
 	// off[k] = the position of the first scalar of the bit size k in perm (k = maxBit first)
@@ -1387,10 +1387,10 @@ inline void msmMakePerm(uint32_t *perm, const uint16_t *bits, const uint32_t *hi
 }
 
 /*
-	the number of the chunks C and the window size b (by the cost model for the n / C scalars of a chunk) of the parallel mulVec (see mulVecCorePar) :
+	the number of the chunks C and the window size b (by the cost model for the n / C scalars of a chunk) of the parallel mulVec (see mulVecCorePar):
 	the C winN tasks of about (n / C + 2^b) additions each (the bucket additions and the reduction) are run in ceil(C winN / maxThreads) rounds,
 	so C minimizes rounds (n / C + 2^b) among 1 <= C <= min(n / MCL_MSM_PAR_MIN_CHUNK, 4 maxThreads)
-	(e.g. 2^17 scalars, 16 threads, 10 windows : C = 2 gives 20 tasks in 2 rounds, C = 3 gives 30 tasks in 2 rounds of smaller tasks)
+	(e.g. 2^17 scalars, 16 threads, 10 windows: C = 2 gives 20 tasks in 2 rounds, C = 3 gives 30 tasks in 2 rounds of smaller tasks)
 
 	pcoreN performance cores, ecoreN efficiency cores (bint::getCoreNum, both are 0 if the cores are not distinguished) and maxThreads > pcoreN
 	(r = MCL_MSM_PAR_SLOW_RATIO, slowN = min(maxThreads - pcoreN, ecoreN)):
@@ -1529,7 +1529,7 @@ inline void msmParRun(const ec::ParallelFor& par, ec::ParallelForTask task, void
 }
 
 /*
-	the context of the parallel mulVec : the tasks are (chunk c, window w) with the index i = c winN + w
+	the context of the parallel mulVec: the tasks are (chunk c, window w) with the index i = c winN + w
 	(the windows of a chunk are consecutive, so the points of the chunk stay in the cache of the thread)
 */
 template<class G>
@@ -1556,7 +1556,7 @@ struct MsmParCtx {
 	size_t next;
 	G *xVec; // normalized in place if doNormalize
 	bool doNormalize;
-	const void *base; // the points in the layout of the kernel (0 : xVec)
+	const void *base; // the points in the layout of the kernel (0: xVec)
 	void *baseW; // the buffer of base converted by cvtBase (0 if base is given or the generic kernel)
 	size_t pointSize;
 	const Unit *yVec;
@@ -1565,7 +1565,7 @@ struct MsmParCtx {
 	G *res; // [C winN] the sum of each task
 	ThreadWork *works; // [workN]
 	size_t workN;
-	char *workBuf; // [workN * workBytes] the work buffer (the slot) : the thread tid uses [tid * workBytes, (tid + 1) * workBytes)
+	char *workBuf; // [workN * workBytes] the work buffer (the slot): the thread tid uses [tid * workBytes, (tid + 1) * workBytes)
 	size_t workBytes; // the byte size of the work of a thread (a multiple of 64)
 	uint8_t *ok; // [C winN] 1 if the task is done
 	uint8_t *prepared; // [C] the number of times the chunk is prepared
@@ -1603,7 +1603,7 @@ struct MsmParCtx {
 		MsmParCtx& ctx = *(MsmParCtx*)arg;
 		const size_t numTasks = ctx.C * ctx.winN;
 		assert(tid < ctx.workN && begin < end && end <= numTasks);
-		if (tid >= ctx.workN || begin >= end || end > numTasks) return; // the parallel-for violates the contract : the tasks are left undone (ok = 0, then the caller runs the sequential one)
+		if (tid >= ctx.workN || begin >= end || end > numTasks) return; // the parallel-for violates the contract: the tasks are left undone (ok = 0, then the caller runs the sequential one)
 		ThreadWork& tw = ctx.works[tid];
 		if (!tw.ready) {
 			tw.ready = true;
@@ -1626,7 +1626,7 @@ struct MsmParCtx {
 			const size_t nc = ctx.chunkBegin(c + 1) - off;
 			const void *base = ctx.base ? (const char*)ctx.base + off * ctx.pointSize : 0;
 			const G *xVec = ctx.xVec ? ctx.xVec + off : 0; // xVec = 0 if the caller gives base
-			// the scalars of the chunk which may have a digit in the window : the bit size >= pos (see MsmSchedule)
+			// the scalars of the chunk which may have a digit in the window: the bit size >= pos (see MsmSchedule)
 			const size_t pos = ctx.sched.pos[w];
 			const size_t m = ctx.dense ? nc : ctx.cnt[c * (ctx.maxBitSize + 2) + (pos ? pos : 1)];
 			assert(m <= nc);
@@ -1637,11 +1637,11 @@ struct MsmParCtx {
 };
 
 /*
-	the parallel version of mulVecCore by the parallel-for par (ec::ParallelFor) of min(par.maxThreads, msmParMaxThreads(n)) threads :
+	the parallel version of mulVecCore by the parallel-for par (ec::ParallelFor) of min(par.maxThreads, msmParMaxThreads(n)) threads:
 	the points are split into C chunks and the (chunk, window) pairs are the tasks (each thread has its own bucket table and work),
 	then z = sum_w 2^(b w) sum_c res[c][w].
-	return n if done, 0 if not (the memory allocation fails or the tasks are too few : then the caller runs the sequential one)
-	slot : the buffers of the call (PAR : the context, WORK : the works of the threads), kept after the call (see msm_slot.hpp)
+	return n if done, 0 if not (the memory allocation fails or the tasks are too few: then the caller runs the sequential one)
+	slot: the buffers of the call (PAR: the context, WORK: the works of the threads), kept after the call (see msm_slot.hpp)
 */
 template<class G>
 size_t mulVecCorePar(G& z, G *xVec, const Unit *yVec, size_t yUnitSize, size_t next, size_t n, size_t bArg, bool doNormalize, size_t maxBitSize, const void *baseArg, const ec::MsmKernel *kernel, bool tryBatch, size_t batchMinN, const ec::ParallelFor& par, const MsmSlotHolder& slot)
@@ -1722,7 +1722,7 @@ size_t mulVecCorePar(G& z, G *xVec, const Unit *yVec, size_t yUnitSize, size_t n
 	assert(numTasks <= maxTasks);
 	if (numTasks < 2) return 0;
 	ctx.workN = useThreads < numTasks ? useThreads : numTasks;
-	// the work of a thread : the work of the batch affine addition or the bucket table of the generic path (the same parameters as windowTask)
+	// the work of a thread: the work of the batch affine addition or the bucket table of the generic path (the same parameters as windowTask)
 	{
 		const size_t nMax = (n + ctx.C - 1) / ctx.C;
 		size_t bytes;
@@ -1776,10 +1776,10 @@ size_t mulVecCorePar(G& z, G *xVec, const Unit *yVec, size_t yUnitSize, size_t n
 	return numbers of done, which may be smaller than n if malloc fails
 	@note xVec may be normlized
 	fast for n >= MCL_MSM_MIN_SPLIT_N
-	maxBitSize : the max bit size of yVec[i] (yUnitSize * UnitBitSize if 0)
-	baseArg : xVec converted to the layout of the SIMD kernel by the caller (then xVec is not used, the batch affine addition with the kernel is required
+	maxBitSize: the max bit size of yVec[i] (yUnitSize * UnitBitSize if 0)
+	baseArg: xVec converted to the layout of the SIMD kernel by the caller (then xVec is not used, the batch affine addition with the kernel is required
 	and 0 is returned if its work buffer can not be allocated)
-	slotArg : the slot of the kept work buffers of the outer call (mulVecGLVlargeCore), 0 to take one here (see msm_slot.hpp)
+	slotArg: the slot of the kept work buffers of the outer call (mulVecGLVlargeCore), 0 to take one here (see msm_slot.hpp)
 */
 template<class G>
 size_t mulVecCore(G& z, G *xVec, const Unit *yVec, size_t yUnitSize, size_t next, size_t n, size_t b, bool doNormalize, const ec::ParallelFor& par, size_t maxBitSize = 0, const void *baseArg = 0, local::MsmSlot *slotArg = 0)
@@ -1796,7 +1796,7 @@ size_t mulVecCore(G& z, G *xVec, const Unit *yVec, size_t yUnitSize, size_t next
 
 	size_t tblN; // 2^b (b = the max window size)
 	G *tbl = 0;
-	// the SIMD kernel of the batch affine addition (0 : the generic one), which may have its own cost model of the window size
+	// the SIMD kernel of the batch affine addition (0: the generic one), which may have its own cost model of the window size
 	const ec::MsmKernel *kernel = local::MsmBatch<G>::getKernel(n);
 	// the batch affine addition is used for n >= batchMinN if wk.init succeeds (see below)
 	const size_t batchMinN = local::msmBatchMinN(kernel);
@@ -1952,7 +1952,7 @@ inline bool msmFoldSign(Unit *y, const Unit *r, size_t n)
 
 /*
 	ya = |a|, yb = |b| of the split y = a + b lambda by splitRaw (zero-padded to next units), updates maxBitSize and
-	returns the sign bits (1 : a < 0, 2 : b < 0) and the zero bits (msmZeroA : a = 0, msmZeroB : b = 0, then the point is not used)
+	returns the sign bits (1: a < 0, 2: b < 0) and the zero bits (msmZeroA: a = 0, msmZeroB: b = 0, then the point is not used)
 	y is folded to min(y, r - y) (y is modified), and y < 2^64 is not split (a = y, b = 0)
 */
 inline uint32_t msmSplitRaw(Unit *ya, Unit *yb, Unit *y, size_t next, SplitRawFunc splitRaw, size_t& maxBitSize, const Unit *r)
@@ -1984,13 +1984,13 @@ inline uint32_t msmSplitRaw(Unit *ya, Unit *yb, Unit *y, size_t next, SplitRawFu
 }
 
 /*
-	the GLV split of the scalars by splitRaw in C chunks (the tasks of the parallel-for of mulVecGLVlarge ; C = 1 : sequential)
-	fused (neg != 0) : neg[i] = the signs and the split scalars of the chunk c = [off, off + nc) are yp[2 off + j] (a) and yp[2 off + nc + j] (b)
+	the GLV split of the scalars by splitRaw in C chunks (the tasks of the parallel-for of mulVecGLVlarge; C = 1: sequential)
+	fused (neg != 0): neg[i] = the signs and the split scalars of the chunk c = [off, off + nc) are yp[2 off + j] (a) and yp[2 off + nc + j] (b)
 	  (the same layout as cvtBaseGLV of the chunk, so the chunks are converted independently)
-	generic (neg = 0) : yp[i] = |a|, yp[n + i] = |b| and tbl[i], tbl[n + i] are negated by the signs
+	generic (neg = 0): yp[i] = |a|, yp[n + i] = |b| and tbl[i], tbl[n + i] are negated by the signs
 */
 /*
-	the contract of the parallel-for for the chunk tasks of mulVecGLVlarge : [begin, end) is a part of [0, C) and each chunk is done exactly once.
+	the contract of the parallel-for for the chunk tasks of mulVecGLVlarge: [begin, end) is a part of [0, C) and each chunk is done exactly once.
 	a violation is an assert, and the caller detects it by done[c] (the number of times the chunk c is processed) and runs the sequential one.
 */
 inline bool msmChunkRangeOk(size_t begin, size_t end, size_t C)
@@ -2042,7 +2042,7 @@ struct MsmSplitCtx {
 					ya = ctx.yp + i * ctx.next;
 					yb = ctx.yp + (ctx.n + i) * ctx.next;
 				}
-				// a zero scalar (many in a witness of zkSNARK) : no conversion and no split
+				// a zero scalar (many in a witness of zkSNARK): no conversion and no split
 				if (((const F*)ctx.yVec)[i].isZero()) {
 					for (size_t k = 0; k < ctx.next; k++) {
 						ya[k] = 0;
@@ -2085,7 +2085,7 @@ struct MsmSplitCtx {
 // the max number of the chunks of the GLV split (the stack arrays of mulVecGLVlarge)
 static const size_t MAX_PAR_CHUNKS = 1024;
 
-// the number of the chunks of the GLV split : min(par.maxThreads, n / MCL_MSM_PAR_MIN_CHUNK, MAX_PAR_CHUNKS) if par is parallel
+// the number of the chunks of the GLV split: min(par.maxThreads, n / MCL_MSM_PAR_MIN_CHUNK, MAX_PAR_CHUNKS) if par is parallel
 inline size_t msmSplitChunks(size_t n, const ec::ParallelFor& par)
 {
 	if (!par.isParallel()) return 1;
@@ -2136,7 +2136,7 @@ struct MsmNormalizedCtx {
 };
 
 /*
-	the min n not to split the scalars (0 : always split) : see MCL_MSM_NO_SPLIT_PAR_MIN_THREAD
+	the min n not to split the scalars (0: always split): see MCL_MSM_NO_SPLIT_PAR_MIN_THREAD
 	GLV::getNoSplitMinN() is required only if GLV::splitN > 2
 */
 template<class GLV, bool = (GLV::splitN > 2)>
@@ -2159,7 +2159,7 @@ struct MsmNoSplit<GLV, true> {
 };
 
 /*
-	the preprocess of mulVecGLVlarge without the split (the task of the parallel-for) :
+	the preprocess of mulVecGLVlarge without the split (the task of the parallel-for):
 	tbl[i] = normalized xVec[i] and yp[i] = y for the scalar y of yVec[i], or tbl[i] = -xVec[i] and yp[i] = r - y if r - y < y
 */
 template<class G>
@@ -2275,13 +2275,13 @@ int mulVecGLVlargeCore(G& z, const G *xVec, const void *yVec, size_t n, size_t b
 	Unit y[F::maxSize];
 
 	const size_t ypByteSize = sizeof(Unit) * next * splitN * n;
-	// the slot of the kept work buffers of this call (OUTER here, PAR and WORK in mulVecCore / mulVecCorePar) : see msm_slot.hpp
+	// the slot of the kept work buffers of this call (OUTER here, PAR and WORK in mulVecCore / mulVecCorePar): see msm_slot.hpp
 	local::MsmSlotHolder slot(0);
 	// the fixed-width split (no mpz) if available
 	const local::SplitRawFunc splitRaw = (splitN == 2) ? local::getSplitRaw((const GLV*)0) : 0;
 	size_t maxBitSize = 0; // of the split scalars (about MCL_GLV_RAW_BIT bits for G1 of BN / BLS12)
 	/*
-		the fused path : the SIMD kernel converts xVec and lambda(xVec) with the signs of the split scalars directly to its layout (cvtBaseGLV),
+		the fused path: the SIMD kernel converts xVec and lambda(xVec) with the signs of the split scalars directly to its layout (cvtBaseGLV),
 		so the copy of 2 n G (normalizeVec, mulLambda and neg) and its conversion (cvtBase in mulVecCore) are not needed
 		(xVec is normalized to a copy of n G if it has a non-affine point)
 	*/
@@ -2326,7 +2326,7 @@ int mulVecGLVlargeCore(G& z, const G *xVec, const void *yVec, size_t n, size_t b
 		return mulVecCore(z, (G*)0, yp, yUnitSize, next, n * splitN, bucket, false, par, maxBitSize, base, slot.s) == n * splitN ? 1 : 0;
 	}
 
-	// without the split for large n (G2) : n points and the scalars of the full size
+	// without the split for large n (G2): n points and the scalars of the full size
 	const size_t noSplitMinN = local::MsmBatch<G>::enabled ? local::MsmNoSplit<GLV>::getMinN(par) : 0;
 	if (noSplitMinN && n >= noSplitMinN) {
 		const size_t C2 = local::msmSplitChunks(n, par);
@@ -2404,7 +2404,7 @@ bool mulVecGLVlarge(G& z, const G *xVec, const void *yVec, size_t n, size_t buck
 /*
 	z += xVec[i] * yVec[i] for i = 0, ..., min(N, n)
 	splitN = 2(G1) or 4(G2)
-	w : window size
+	w: window size
 	for n <= 16
 */
 template<class GLV, class G, int w>
@@ -2471,7 +2471,7 @@ static void mulVecGLVsmall(G& z, const G *xVec, const void* yVec, size_t n)
 /*
 	Q = x P
 	splitN = 2(G1) or 4(G2)
-	w : window size
+	w: window size
 */
 template<class GLV, class G>
 void mulGLV_CT(G& Q, const G& P, const void *yVec)
@@ -2569,8 +2569,8 @@ bool mulVecGLVT(G& z, const G *xVec, const void *yVec, size_t n, bool constTime,
 #endif
 #ifndef MCL_MSM_FOLD_CHUNK
 	// the number of the outputs of a chunk of foldVecGLV1T (one inversion per chunk and per addition,
-	// the work area is (1 + yn (2^(w-1) + 1)) * MCL_MSM_FOLD_CHUNK points of (x, y) : 2.2 MiB for yn = 8 and a 256-bit Fp)
-	// Xeon w9-3495X (BN254, yn = 8, w = 5, us per output) : 64 : 53.8, 128 : 50.1, 256 : 47.3, 512 : 47.4 (w = 4 : 53.6, w = 6 : 51.5 for 128)
+	// the work area is (1 + yn (2^(w-1) + 1)) * MCL_MSM_FOLD_CHUNK points of (x, y): 2.2 MiB for yn = 8 and a 256-bit Fp)
+	// Xeon w9-3495X (BN254, yn = 8, w = 5, us per output): 64: 53.8, 128: 50.1, 256: 47.3, 512: 47.4 (w = 4: 53.6, w = 6: 51.5 for 128)
 	#define MCL_MSM_FOLD_CHUNK 256
 #endif
 #ifndef MCL_MSM_FOLD_MIN_M
@@ -2580,17 +2580,17 @@ bool mulVecGLVT(G& z, const G *xVec, const void *yVec, size_t n, bool constTime,
 
 /*
 	z[i] = sum_{t<yn} yVec[t] xVec[t * stride + i] for i in [0, zn) (EcT::foldVec)
-	return false if not supported (then the caller uses the generic one) :
+	return false if not supported (then the caller uses the generic one):
 	yn = 0 or yn > maxMulVecNGLV, zn < MCL_MSM_FOLD_MIN_M, a point of xVec is not affine, the curve has the point (0, 0) or the allocation fails
-	G : EcT with the GLV of GLV1T<G> (yVec[t] = a + b lambda)
+	G: EcT with the GLV of GLV1T<G> (yVec[t] = a + b lambda)
 
 	The scalars are common to all the outputs, so the NAF digits and the sequence of the doublings and the additions
 	of the NAF method (mulVecGLVsmall) are the same for all i. The outputs of a chunk (L <= MCL_MSM_FOLD_CHUNK) are
 	computed together in the affine coordinates by addAffineBatch (5M + 1S + inv/L per addition instead of 7M + 4S of J+A).
-	pts[] in the layout (x, y) (the zero point is (0, 0)) :
-	  [0, L) : the accumulators
-	  L (1 + j 2 yn + s) + i : (2j + 1) Q(s, i) (j < 2^(w-2)) where Q(t, i) = xVec[t stride + i], Q(yn + t, i) = lambda Q(t, i) (t < yn)
-	  L (1 + 2 yn 2^(w-2) + t) + i : 2 Q(t, i)
+	pts[] in the layout (x, y) (the zero point is (0, 0)):
+	  [0, L): the accumulators
+	  L (1 + j 2 yn + s) + i: (2j + 1) Q(s, i) (j < 2^(w-2)) where Q(t, i) = xVec[t stride + i], Q(yn + t, i) = lambda Q(t, i) (t < yn)
+	  L (1 + 2 yn 2^(w-2) + t) + i: 2 Q(t, i)
 	the zero point, the doubling and A = -B are handled by addAffineBatch.
 */
 template<class G>
@@ -2757,9 +2757,9 @@ struct GLV1T {
 	static bool isBLS12;
 	/*
 		the fixed-width split without mpz (0 if not available, then split() uses mpz)
-		x = a + b lambda mod r, |a|, |b| < 2^H (a, b : rawN Unit), return the sign bits (bit0 : a < 0, bit1 : b < 0)
-		x : the lower 2H bits of the scalar (x < r < 2^(2H))
-		H = MCL_GLV_RAW_BIT = 128 (192 if MCL_USE_GRUMPKIN=2 : the 382-bit r)
+		x = a + b lambda mod r, |a|, |b| < 2^H (a, b: rawN Unit), return the sign bits (bit0: a < 0, bit1: b < 0)
+		x: the lower 2H bits of the scalar (x < r < 2^(2H))
+		H = MCL_GLV_RAW_BIT = 128 (192 if MCL_USE_GRUMPKIN=2: the 382-bit r)
 	*/
 	typedef uint32_t (*SplitRawFunc)(Unit *a, Unit *b, const Unit *x);
 	static SplitRawFunc splitRaw;
@@ -2769,7 +2769,7 @@ struct GLV1T {
 	static const size_t bn = (MCL_GLV_RAW_BIT + 64) / UnitBitSize; // the size of BU
 	static Unit v0U[xn];
 	static Unit v1U[xn];
-	static Unit BU[2][2][bn]; // |B[i][j]| < 2^(H + UnitBitSize) : BU[i][j][rawN] is the top Unit, BU[i][j][k] = 0 for k > rawN
+	static Unit BU[2][2][bn]; // |B[i][j]| < 2^(H + UnitBitSize): BU[i][j][rawN] is the top Unit, BU[i][j][k] = 0 for k > rawN
 	static uint32_t Bneg; // the bit (i * 2 + j) is set if B[i][j] < 0
 	static Unit LU[rawN]; // L = z^2 - 1 for BLS12
 	static Unit qU[rawN]; // floor(2^rBitSize / L) for BLS12
@@ -2863,7 +2863,7 @@ public:
 		}
 		return 0;
 	}
-	// y[rawN] = (x >> s) mod 2^H ; x must have (s / UnitBitSize) + rawN + 1 Unit (+ rawN if s is a multiple of UnitBitSize)
+	// y[rawN] = (x >> s) mod 2^H; x must have (s / UnitBitSize) + rawN + 1 Unit (+ rawN if s is a multiple of UnitBitSize)
 	static void shrRaw(Unit *y, const Unit *x, size_t s)
 	{
 		const size_t q = s / UnitBitSize;
@@ -2936,7 +2936,7 @@ public:
 			bint::addT<rawN>(y + rawN, y + rawN, q);
 		}
 	}
-	// y[rawN] = ((x[xn * 2] + 2^(s-1)) >> s) mod 2^H ; x is broken
+	// y[rawN] = ((x[xn * 2] + 2^(s-1)) >> s) mod 2^H; x is broken
 	static void roundShrRaw(Unit *y, Unit *x, size_t s)
 	{
 		const size_t q = (s - 1) / UnitBitSize;
@@ -2972,7 +2972,7 @@ public:
 	/*
 		set the parameters from glv1ParamBNTbl / glv1ParamBLS12Tbl / glv1ParamWideTbl (generated by src/gen_glv.py)
 		return false if not found
-		The key is the pair of the id of p and r (src/prime_tbl.hpp) : the curves y^2 = x^3 + b over Fp
+		The key is the pair of the id of p and r (src/prime_tbl.hpp): the curves y^2 = x^3 + b over Fp
 		of the same order r are isomorphic by (x, y) -> (u^2 x, u^3 y), which commutes with (x, y) -> (rw x, y),
 		so the parameters do not depend on b.
 	*/
@@ -2984,7 +2984,7 @@ public:
 		if (!Ec::a_.isZero()) return false;
 		bool b;
 		if (Fr::getOp().bitSize > 256) {
-			// MCL_GLV_RAW_BIT = 192 (MCL_USE_GRUMPKIN=2) : splitRawTbl, otherwise split() by mpz (no splitRaw)
+			// MCL_GLV_RAW_BIT = 192 (MCL_USE_GRUMPKIN=2): splitRawTbl, otherwise split() by mpz (no splitRaw)
 			for (size_t i = 0; i < CYBOZU_NUM_OF_ARRAY(glv1ParamWideTbl); i++) {
 				const GLV1ParamWide& prm = glv1ParamWideTbl[i];
 				if (prm.pId != pId || prm.rId != rId) continue;
@@ -3134,7 +3134,7 @@ struct GLV2 {
 	static mpz_class abs_z;
 	static bool isBLS12;
 	/*
-		the min n of G2::mulVec without the split (sequential) : see MCL_MSM_NO_SPLIT_PAR_MIN_THREAD
+		the min n of G2::mulVec without the split (sequential): see MCL_MSM_NO_SPLIT_PAR_MIN_THREAD
 		the split is slower from n = 2^16 (BN_SNARK1) and 2^18 (BLS12-381) on x64
 		(the split scalars of BN are 65 bits, which requires one more window)
 	*/

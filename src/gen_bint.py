@@ -1,6 +1,6 @@
 # Generate src/bint{32,64}.ll in LLVM-IR.
-# Author : MITSUNARI Shigeo(@herumi)
-# License : modified new BSD license http://opensource.org/licenses/BSD-3-Clause
+# Author: MITSUNARI Shigeo(@herumi)
+# License: modified new BSD license http://opensource.org/licenses/BSD-3-Clause
 import argparse
 from s_xbyak_llvm import *
 import common
@@ -268,7 +268,7 @@ def setUnit(u):
   unit2 = u * 2
 
 
-# mul/sqr : N <= maxN, mulUnit/mulUnitAdd/add/sub/addNF/subNF : N <= addN
+# mul/sqr: N <= maxN, mulUnit/mulUnitAdd/add/sub/addNF/subNF: N <= addN
 def gen(maxN, addN):
   gen_once()
   for n in range(1, addN + 1):

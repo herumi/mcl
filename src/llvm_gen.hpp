@@ -155,7 +155,7 @@ struct Generator {
 	void store(const Operand& r, const Operand& p);
 	Eval select(const Operand& c, const Operand& r1, const Operand& r2);
 	Eval alloca_(uint32_t bit, uint32_t n);
-	// QQQ : type of type must be Type
+	// QQQ: type of type must be Type
 	Eval bitcast(const Operand& r, const Operand& type);
 	Eval icmp(CondType type, const Operand& r1, const Operand& r2);
 	void br(const Operand& op, const Label& ifTrue, const Label& ifFalse);

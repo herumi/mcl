@@ -427,7 +427,7 @@ CYBOZU_TEST_AUTO(modp)
 		"0xfffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffeffffffff0000000000000000ffffffff",
 	};
 	const size_t maxXN = 64 / sizeof(mcl::Unit); // the generated function accepts xN <= maxXN
-	// modp_generic accepts any xN ; 2 maxUnitSize is the largest size mpz_class (Vint) can hold
+	// modp_generic accepts any xN; 2 maxUnitSize is the largest size mpz_class (Vint) can hold
 	const size_t maxGenericXN = mcl::maxUnitSize * 2;
 	cybozu::XorShift rg;
 	mcl::Modp modp;
@@ -551,7 +551,7 @@ CYBOZU_TEST_AUTO(mulUnitMod)
 			if (y < (mcl::Unit(1) << (mcl::Modp::smallMaxE - 1))) CYBOZU_TEST_ASSERT(small);
 			if (small) CYBOZU_TEST_EQUAL_ARRAY(z, z3, N);
 		}
-		// x y in [2^(N BIT), 2^(N BIT) + y) for a full-bit p (p > 2^(N BIT - 1)) : xy[N] = 1 must not take the q == 0 path
+		// x y in [2^(N BIT), 2^(N BIT) + y) for a full-bit p (p > 2^(N BIT - 1)): xy[N] = 1 must not take the q == 0 path
 		if (mcl::gmp::getBitSize(p) == N * mcl::UnitBitSize) {
 			for (mcl::Unit y = 2; y <= 100; y++) {
 				mpz_class mx = ((mpz_class(1) << (N * mcl::UnitBitSize)) + y - 1) / y; // ceil(2^(N BIT) / y) < p
@@ -742,7 +742,7 @@ inline void modpMul(F& z, const F& x, Unit y)
 	op.fp_mulUnit(const_cast<Unit*>(z.getUnit()), x.getUnit(), y, op);
 }
 
-// mulUnit with the add chain only for y <= TH (TH = -1 : never, TH = 4 : F::mulUnit)
+// mulUnit with the add chain only for y <= TH (TH = -1: never, TH = 4: F::mulUnit)
 template<class F, int TH>
 inline void mulUnitTH(F& z, const F& x, Unit y)
 {
@@ -752,7 +752,7 @@ inline void mulUnitTH(F& z, const F& x, Unit y)
 	modpMul(z, x, y);
 }
 
-// issue #199 style : s += x[i] y[i] for small integers y[i]
+// issue #199 style: s += x[i] y[i] for small integers y[i]
 template<class F, int TH>
 void dotTH(F& s, const F *x, const Unit *y, size_t n)
 {
@@ -792,7 +792,7 @@ double benchDot(Dot dotF, const F *x, const Unit *y, size_t n, int C)
 	clk.begin(); for (int i = 0; i < C; i++) dotF(s, x, y, n); clk.end();
 	return clk.getClock() / double(C) / n;
 }
-// throughput : z[i] = x[i] y (independent)
+// throughput: z[i] = x[i] y (independent)
 template<class F, class Mul>
 double benchThr(Mul mul, F *z, const F *x, size_t n, int C)
 {
@@ -800,7 +800,7 @@ double benchThr(Mul mul, F *z, const F *x, size_t n, int C)
 	clk.begin(); for (int i = 0; i < C; i++) for (size_t j = 0; j < n; j++) mul(z[j], x[j]); clk.end();
 	return clk.getClock() / double(C) / n;
 }
-// latency : x = x y (dependent chain)
+// latency: x = x y (dependent chain)
 template<class F, class Mul>
 double benchLat(Mul mul, F& x, int C)
 {

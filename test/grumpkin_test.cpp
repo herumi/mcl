@@ -1,7 +1,7 @@
 /*
-	the class GG : the 2-cycle partner of the BN curve fixed by MCL_USE_GRUMPKIN
-	1 : Grumpkin : y^2 = x^3 - 17 over the Fr of BN_SNARK1, the order is the p of BN_SNARK1
-	2 : Grumpkin382 : y^2 = x^3 + 2 over the Fr of BN382, the order is the p of BN382
+	the class GG: the 2-cycle partner of the BN curve fixed by MCL_USE_GRUMPKIN
+	1: Grumpkin: y^2 = x^3 - 17 over the Fr of BN_SNARK1, the order is the p of BN_SNARK1
+	2: Grumpkin382: y^2 = x^3 + 2 over the Fr of BN382, the order is the p of BN382
 	G1 / G2 / GT of the BN curve and GG are used at the same time
 */
 #include <cybozu/test.hpp>
@@ -248,7 +248,7 @@ template<class G>
 void foldVecTest()
 {
 	typedef typename G::Fr F;
-	const size_t maxN = 18; // > mcl::fp::maxMulVecNGLV : the generic one
+	const size_t maxN = 18; // > mcl::fp::maxMulVecNGLV: the generic one
 	const size_t stride = 300;
 	std::vector<G> base(maxN * stride), xVec, z(stride), ok(stride);
 	for (size_t i = 0; i < base.size(); i++) setRandom(base[i]);
@@ -274,7 +274,7 @@ void foldVecTest()
 		}
 		xVec = base;
 		if (mode == 3) {
-			// a non-normalized point : the generic one
+			// a non-normalized point: the generic one
 			G::dbl(xVec[40], xVec[40]);
 			G::dbl(xVec[stride + 290], xVec[stride + 290]);
 		}
@@ -492,7 +492,7 @@ CYBOZU_TEST_AUTO(otherCurve)
 		R += getGGbasePoint();
 		CYBOZU_TEST_ASSERT(R.isZero());
 	}
-	// G1 as the partner curve by initCurve<G1> exchanges Fp and Fr ; initGrumpkin restores them by initPairing
+	// G1 as the partner curve by initCurve<G1> exchanges Fp and Fr; initGrumpkin restores them by initPairing
 	{
 		G1 P0;
 		mcl::initCurve<G1>(&b, g_ggType, &P0);

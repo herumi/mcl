@@ -230,9 +230,9 @@ ifeq ($(MCL_MSM),1)
     MSM=msm_avx
   endif
   CFLAGS+=-DMCL_MSM=1
-  # msm_ifma.o : the 256-bit version (AVX2 + AVX-IFMA) of the same source with -DMCL_MSM_IFMA=1 (mcl::msm_ifma)
+  # msm_ifma.o: the 256-bit version (AVX2 + AVX-IFMA) of the same source with -DMCL_MSM_IFMA=1 (mcl::msm_ifma)
   LIB_OBJ+=$(OBJ_DIR)/$(MSM).o $(OBJ_DIR)/msm_ifma.o
-  # -mavx512f is not given : the kernels are compiled with the target attribute (MCL_MSM_AVX512_BEGIN / END in msm_avx.cpp),
+  # -mavx512f is not given: the kernels are compiled with the target attribute (MCL_MSM_AVX512_BEGIN / END in msm_avx.cpp),
   # otherwise the template instances shared with the other objects (COMDAT) may use AVX-512 and crash on a CPU without it
   MSM_CFLAGS=-std=c++11
 $(OBJ_DIR)/$(MSM).o: src/$(MSM).cpp src/$(MSM)_impl.hpp src/$(MSM)_para.h src/avx512.hpp

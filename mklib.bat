@@ -4,8 +4,8 @@ rem clang=1 (default) requires clang++ to build src\base64.ll (MCL_USE_LLVM=1)
 rem clang=2 also builds src\fp.cpp and src\msm_avx.cpp with clang-cl (CLANG_CFLAGS in setvar.bat)
 rem clang=0 builds without clang++
 rem -256 builds with MCL_FP_BIT=256 (BN254, secp256k1, ...) into obj256\ and lib\mcl256.lib (bin\mcl256.dll) instead of obj\ and lib\mcl.lib (MCL_FP_BIT=384)
-rem -grumpkin adds MCL_USE_GRUMPKIN=1 (the curve GG, Grumpkin) ; requires -256
-rem -grumpkin382 adds MCL_USE_GRUMPKIN=2 (the curve GG, Grumpkin382) with MCL_FP_BIT=MCL_FR_BIT=384 into obj384\ and lib\mcl384.lib ; not with -256
+rem -grumpkin adds MCL_USE_GRUMPKIN=1 (the curve GG, Grumpkin); requires -256
+rem -grumpkin382 adds MCL_USE_GRUMPKIN=2 (the curve GG, Grumpkin382) with MCL_FP_BIT=MCL_FR_BIT=384 into obj384\ and lib\mcl384.lib; not with -256
 rem USE_CLANG, MCL_FP_BIT, MCL_FR_BIT and MCL_USE_GRUMPKIN remain in the environment so that a following mk.bat uses the same compiler and flags
 set USE_DLL=0
 set USE_CLANG=1

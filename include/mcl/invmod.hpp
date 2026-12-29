@@ -86,7 +86,7 @@ static inline Sint divsteps_n_matrix(Quad& t, Sint eta, Unit f, Unit g)
 			r = -v0;
 		}
 #if MCL_INVMOD_USE_TABLE == 1
-		// 1 <= limit <= modL ; the mask is the low min(limit, 8) bits
+		// 1 <= limit <= modL; the mask is the low min(limit, 8) bits
 		int limit = mcl::fp::min_<Sint>(eta + 1, i);
 		Unit w = (g * negInv256[(f & 255) >> 1]) & ((Unit(-1) >> (UnitBitSize - limit)) & 255);
 		g += w * f;
@@ -295,7 +295,7 @@ void normalize(Limb *r, Limb sign, const Limb *M)
 	}
 }
 
-// y[N] = x[N]^-1 mod M (0 if x = 0) ; y = x is allowed
+// y[N] = x[N]^-1 mod M (0 if x = 0); y = x is allowed
 template<int N>
 void exec(const InvModT<N>& im, Unit *py, const Unit *px)
 {
@@ -318,7 +318,7 @@ void exec(const InvModT<N>& im, Unit *py, const Unit *px)
 	fromLimb<N>(py, d);
 }
 
-// M[N] : odd modulus
+// M[N]: odd modulus
 template<int N>
 void init(InvModT<N>& invMod, const Unit *M)
 {

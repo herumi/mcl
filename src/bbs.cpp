@@ -1,6 +1,6 @@
 /*
 	BBS signature (draft-irtf-cfrg-bbs-signatures-12)
-	ciphersuite : BLS12-381-SHA-256
+	ciphersuite: BLS12-381-SHA-256
 */
 #define CYBOZU_DONT_USE_OPENSSL
 #include <mcl/bls12_381.hpp>
@@ -623,8 +623,8 @@ static int cmpLinComb(const bbsPredicate& a, const bbsPredicate& b)
 	- sorted by the linear combination in ascending order (see cmpLinComb)
 	- 1 <= termN <= MAX_PRED_TERM, coef[k] != 0 and idx[k] is strictly increasing for k < termN, coef[k] = idx[k] = 0 for k >= termN
 	- type is BBS_PRED_GE or BBS_PRED_LE, 1 <= bitN <= MAX_PRED_BIT and reserved is 0
-	*pK : the number of the distinct linear combinations
-	*pBitN : the sum of bitN
+	*pK: the number of the distinct linear combinations
+	*pBitN: the sum of bitN
 */
 static bool checkPreds(size_t *pK, size_t *pBitN, const bbsPredicate *preds, size_t predN)
 {
@@ -1030,14 +1030,14 @@ size_t proofGenEx(uint8_t *proof, size_t maxProofSize, const PublicKey& pub, con
 	if (!setRandomScalars(s, K) || !setRandomScalars(s_tilde, K)) return 0;
 	/*
 		secrets for each bit
-		bt : E = Y_0 * bt + Y_1 * bit
-		bk : the random value of the real branch of the OR-proof
-		bc, bz : the challenge and the response of the simulated branch
+		bt: E = Y_0 * bt + Y_1 * bit
+		bk: the random value of the real branch of the OR-proof
+		bc, bz: the challenge and the response of the simulated branch
 	*/
 	Array<Fr, true> bt, bk, bc, bz;
 	Array<uint8_t, true> bits;
 	if (!bt.resize(bitN) || !setRandomScalars(bk, bitN) || !setRandomScalars(bc, bitN) || !setRandomScalars(bz, bitN) || !bits.resize(bitN)) return 0;
-	// 2-way OR proof for each bit : E - bit * Y_1 = Y_0 * bt
+	// 2-way OR proof for each bit: E - bit * Y_1 = Y_0 * bt
 	typedef sigma::BitOr<G1, Fr, 1> Or;
 	const sigma::MulG<G1> Y0mul(s_Y[0]);
 	const sigma::Bases1<G1, sigma::MulG<G1> > B(Y0mul);
@@ -1115,9 +1115,9 @@ size_t proofGenEx(uint8_t *proof, size_t maxProofSize, const PublicKey& pub, con
 			if (bit) E += s_Y[1];
 			const G1 *const X[1] = { &E };
 			G1 *const a[2] = { &tr.a0[q], &tr.a1[q] };
-			// simulated branch for 1 - bit : a = Y_0 * bz - (E - Y_1 * (1 - bit)) * bc
+			// simulated branch for 1 - bit: a = Y_0 * bz - (E - Y_1 * (1 - bit)) * bc
 			Or::simulate(a[1 - bit], B, X, O, 1 - bit, bc[q], bz[q]);
-			// real branch : a = Y_0 * bk
+			// real branch: a = Y_0 * bk
 			Or::commit(a[bit], B, bk[q]);
 		}
 		pos += n;

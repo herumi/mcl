@@ -77,7 +77,7 @@ void usePrimitiveCipherText()
 
 	int a1 = 1, a2 = 2;
 	int b1 = 5, b2 = -4;
-	CipherTextG1 c1, c2; // size of CipherTextG1 = N * 2 ; N = 256-bit for CurveFp254BNb
+	CipherTextG1 c1, c2; // size of CipherTextG1 = N * 2; N = 256-bit for CurveFp254BNb
 	CipherTextG2 d1, d2; // size of CipherTextG2 = N * 4
 	pub.enc(c1, a1);
 	pub.enc(c2, a2);

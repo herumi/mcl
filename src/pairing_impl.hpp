@@ -79,7 +79,7 @@ struct Param {
 		(x', y') = phi(x, y) = (x/w^2, y/w^3)
 		y^2 = x^3 + b
 		=> (y'w^3)^2 = (x'w^2)^3 + b
-		=> y'^2 = x'^3 + b / w^6 ; w^6 = xi
+		=> y'^2 = x'^3 + b / w^6; w^6 = xi
 		=> y'^2 = x'^3 + twist_b;
 	*/
 	Fp2 twist_b;
@@ -309,7 +309,7 @@ inline void fasterSqrN(Fp12& y, size_t n)
 }
 /*
 	y = x^z for z = 0x44e992b44a6909f1 of BN_SNARK1 and x in the cyclotomic subgroup
-	an addition-subtraction chain with the dictionary {15, 19, 133} : 62 sqr + 12 mul
+	an addition-subtraction chain with the dictionary {15, 19, 133}: 62 sqr + 12 mul
 	z = 133 2^55 + 19 2^53 + 19 2^47 + 19 2^40 - 19 2^34 + 19 2^26 - 2^24 - 19 2^19 + 133 2^9 - 15
 	found by misc/snark1_chain.cpp (the previous chain with {15, 19} was 62 sqr + 13 mul)
 */
@@ -738,7 +738,7 @@ inline void expHardPartBN(Fp12& y, const Fp12& x)
 	  adjP = (0, 0, 0)
 	else:
 	  adjP = (P.x * 3, -P.y, 1)
-	remark : returned value is NOT on a curve
+	remark: returned value is NOT on a curve
 */
 inline void makeAdjP(G1& adjP, const G1& P)
 {
@@ -1179,7 +1179,7 @@ inline void millerLoopVecSeq(Fp12& f, const G1* Pvec, const G2* Qvec, size_t n, 
 }
 
 /*
-	the parallel millerLoopVec : the points are split into C chunks of about n / C (>= minN) and the tasks are the chunk indices [0, C),
+	the parallel millerLoopVec: the points are split into C chunks of about n / C (>= minN) and the tasks are the chunk indices [0, C),
 	each thread computes the product of its chunks into fs[tid] (the tasks of a thread are contiguous)
 */
 struct MillerLoopVecCtx {
@@ -1189,7 +1189,7 @@ struct MillerLoopVecCtx {
 	size_t C;
 	size_t maxThreads;
 	Fp12 *fs; // [maxThreads]
-	size_t *len; // [maxThreads] the number of the points done by the thread (0 : nothing)
+	size_t *len; // [maxThreads] the number of the points done by the thread (0: nothing)
 	size_t chunkBegin(size_t c) const
 	{
 		const size_t q = n / C;
@@ -1200,7 +1200,7 @@ struct MillerLoopVecCtx {
 	{
 		MillerLoopVecCtx& ctx = *(MillerLoopVecCtx*)arg;
 		assert(tid < ctx.maxThreads && begin < end && end <= ctx.C);
-		if (tid >= ctx.maxThreads || begin >= end || end > ctx.C) return; // the parallel-for violates the contract : the points are left undone (then the caller recomputes sequentially)
+		if (tid >= ctx.maxThreads || begin >= end || end > ctx.C) return; // the parallel-for violates the contract: the points are left undone (then the caller recomputes sequentially)
 		const size_t pos = ctx.chunkBegin(begin);
 		const size_t m = ctx.chunkBegin(end) - pos;
 		millerLoopVecSeq(ctx.fs[tid], ctx.Pvec + pos, ctx.Qvec + pos, m, true);

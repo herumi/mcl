@@ -171,7 +171,7 @@ CoreNum getCoreNum()
 
 namespace mcl {
 
-// the curves fixed by MCL_USE_GRUMPKIN : the pairing curve and its 2-cycle partner (GG)
+// the curves fixed by MCL_USE_GRUMPKIN: the pairing curve and its 2-cycle partner (GG)
 #if MCL_USE_GRUMPKIN == 1
 	#define MCL_FIXED_BN_TYPE MCL_BN_SNARK1
 	#define MCL_FIXED_GG_TYPE MCL_GRUMPKIN
@@ -634,7 +634,7 @@ bool Op::init(const mpz_class& _p, int _u, int _xi_a, int tag, size_t sizeofF)
 	this->u = _u;
 	this->xi_a = _xi_a;
 /*
-	priority : MCL_USE_XBYAK > MCL_USE_LLVM > none
+	priority: MCL_USE_XBYAK > MCL_USE_LLVM > none
 	Xbyak > llvm_mont > llvm > gmp_mont > gmp
 */
 	fp::Mode mode = FP_AUTO; // will be removed later
@@ -848,7 +848,7 @@ GG s_ggBasePoint;
 
 void initGrumpkin(bool *pb, int mode)
 {
-	// mode is the MCL_USE_GRUMPKIN of the caller : return before changing anything if it differs from that of the library
+	// mode is the MCL_USE_GRUMPKIN of the caller: return before changing anything if it differs from that of the library
 	if (mode != MCL_USE_GRUMPKIN) {
 		*pb = false;
 		return;
@@ -875,7 +875,7 @@ void initGrumpkin(bool *pb, int mode)
 		s_ggBasePoint.set(pb, x, y);
 		if (!*pb) return;
 	}
-	// #E = p is prime (cofactor 1), so every point on the curve is in the group : no setOrder
+	// #E = p is prime (cofactor 1), so every point on the curve is in the group: no setOrder
 	typedef GLV1T<GG> GLVGG;
 	*pb = GLVGG::useParamTbl();
 	if (!*pb) return;

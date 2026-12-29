@@ -40,7 +40,7 @@ struct AsConstArray {
 	the elements not in {0, 1} are multiplied in K independent product chains
 	(chain c = x[c] x[c+K] x[c+2K] ...) to hide the latency of mul
 	and the products of the chains are inverted at once
-	checkZeroOne = false : assume all x[i] != 0 and skip the check
+	checkZeroOne = false: assume all x[i] != 0 and skip the check
 */
 template<bool checkZeroOne, class Tout, class Tin, class T>
 size_t invVecWork(Tout& y, Tin& x, size_t n, T *t)

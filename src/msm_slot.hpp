@@ -1,11 +1,11 @@
 #pragma once
 /*
-	the slots of the work buffers of mulVec (the multi-scalar multiplication) : used by mulVecGLVlargeCore, mulVecCore and mulVecCorePar in glv.hpp
+	the slots of the work buffers of mulVec (the multi-scalar multiplication): used by mulVecGLVlargeCore, mulVecCore and mulVecCorePar in glv.hpp
 
 	a call of mulVec takes one slot (the first free one) and all the buffers of the call (the split scalars and the converted points of the caller,
 	the context of the parallel run and the bucket tables of the threads) are taken from the buffers of the slot.
 	the buffers are kept after the call and reused by the next call (a buffer is reallocated only if it is too small),
-	because the first touch of the pages of a fresh malloc is a bottleneck of the parallel mulVec :
+	because the first touch of the pages of a fresh malloc is a bottleneck of the parallel mulVec:
 	glibc unmaps a buffer over its mmap threshold by free (and trims the top of the heap), the heap of Windows returns the pages of a block of about 1 MB or more by free,
 	and both page in again by the next malloc (about 1 GB of page faults in a proof of 128k constraints of mnova, 5-15% of the time).
 	the slots are taken from the first one, so only the first slot holds memory if mulVec is not called concurrently.
@@ -23,10 +23,10 @@
 namespace mcl { namespace ec { namespace local {
 
 /*
-	malloc of a large buffer of mulVec (freed by free) :
+	malloc of a large buffer of mulVec (freed by free):
 	on Linux the buffer is 2 MiB aligned and madvise(MADV_HUGEPAGE) (effective if /sys/kernel/mm/transparent_hugepage/enabled is always or madvise),
 	because the page faults of the first touch of a fresh mmap
-	are the bottleneck of the parallel mulVec (2^20 points on 56 threads : 100 ms with 4 KiB pages, 75 ms with 2 MiB pages)
+	are the bottleneck of the parallel mulVec (2^20 points on 56 threads: 100 ms with 4 KiB pages, 75 ms with 2 MiB pages)
 */
 inline void* mallocLarge(size_t size)
 {
@@ -44,7 +44,7 @@ inline void* mallocLarge(size_t size)
 	return malloc(size);
 }
 
-// a buffer which is kept and grows (POD : zero-initialized as a static object)
+// a buffer which is kept and grows (POD: zero-initialized as a static object)
 struct MsmBuf {
 	void *p;
 	size_t size; // the capacity in bytes
@@ -68,8 +68,8 @@ struct MsmBuf {
 // the buffers of one call of mulVec (POD)
 struct MsmSlot {
 	enum {
-		OUTER = 0, // mulVecGLVlargeCore : the split scalars, the converted (or copied) points
-		PAR = 1, // mulVecCorePar : the converted points, the results of the tasks, the works of the threads
+		OUTER = 0, // mulVecGLVlargeCore: the split scalars, the converted (or copied) points
+		PAR = 1, // mulVecCorePar: the converted points, the results of the tasks, the works of the threads
 		WORK = 2, // the bucket tables (and the works of the batch affine addition) of the threads of mulVecCorePar or of the sequential mulVecCore
 		N = 3
 	};
@@ -123,7 +123,7 @@ inline void msmSlotFreeAll()
 }
 
 /*
-	the slot of a call of mulVec : the slot of the outer call if given (then nothing is done here),
+	the slot of a call of mulVec: the slot of the outer call if given (then nothing is done here),
 	otherwise a slot taken here and released by the destructor (a temporary slot freed by the destructor if all the slots are busy)
 */
 struct MsmSlotHolder {

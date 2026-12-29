@@ -648,7 +648,7 @@ public:
 	}
 	static inline void divBy4(FpT& y, const FpT& x)
 	{
-		divBy2(y, x); // QQQ : optimize later
+		divBy2(y, x); // QQQ: optimize later
 		divBy2(y, y);
 	}
 	bool isZero() const { return op_.fp_isZero(v_); }

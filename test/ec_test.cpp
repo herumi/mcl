@@ -66,7 +66,7 @@ void mulVecTest(const mcl::EcParam& para, mcl::ec::Mode ecMode)
 		CYBOZU_TEST_EQUAL(Q1, Q2);
 		Q2.clear();
 		{
-			// mulEach (mulEachOpti if available) : xVec2[i] = xVec[i] * yVec[i]
+			// mulEach (mulEachOpti if available): xVec2[i] = xVec[i] * yVec[i]
 			Ec xVec2[N];
 			for (size_t j = 0; j < n; j++) xVec2[j] = xVec[j];
 			Ec::mulEach(xVec2, yVec, n);
@@ -764,7 +764,7 @@ struct Test {
 		printf("%s %.2fusec\n", msg, (end - begin) / double(CLOCKS_PER_SEC) / N * 1e6);
 	}
 /*
-Affine : sandy-bridge
+Affine: sandy-bridge
 add 3.17usec
 sub 2.43usec
 dbl 3.32usec

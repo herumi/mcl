@@ -205,7 +205,7 @@ MCL_DLL_API bool bbsProofVerifyFr(const bbsPublicKey *pub, const uint8_t *proof,
 		x = sum_{k < termN} coef[k] * msgs[idx[k]]
 	of undisclosed integer messages with public coefficients.
 	The messages of a predicate must be integers set by bbsUint64ToFr.
-	e.g. a condition of the age by the signed year, month and day of the birthday : x = 512 * year + 32 * month + day
+	e.g. a condition of the age by the signed year, month and day of the birthday: x = 512 * year + 32 * month + day
 
 	The proof consists of
 	- a proof of the spec whose presentation header binds the following values
@@ -322,7 +322,7 @@ MCL_DLL_API bool bbsSignCommitment(bbsSignature *sig, const bbsSecretKey *sec, c
 
 	comGens are chosen by the application.
 	Nobody may know a non-trivial linear relation sum_{k <= comN} a_k * comGens[k] = 0 among all of them.
-	It is not enough that the discrete logarithm of each pair is unknown :
+	It is not enough that the discrete logarithm of each pair is unknown:
 	if comGens[2] = comGens[0] + comGens[1], then (m_0, m_1, t) and (m_0 + d, m_1 + d, t - d) have the same commX,
 	so commX does not bind the messages and the other proof system can show a statement on other values.
 	Make each generator by hash-to-curve of a string which contains the name of the application (the purpose) and the index k,
