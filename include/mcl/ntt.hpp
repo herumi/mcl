@@ -22,9 +22,7 @@
 	so a pair such as inttNR -> nttRN or nttNR -> inttRN is faster than ntt -> intt.
 	ntt = nttNR + bitRev, intt = bitRev + inttRN.
 
-	threads: the same rule as mulVec (see "multi-scalar multiplication" in api.md).
-	the parallel-for registered by mcl::ec::setParallelFor is used if any, otherwise cpuN threads of the library
-	(cpuN = 1: sequential, cpuN = 0: the number of the processors).
+	threads: the same rule of cpuN as mulVecMT (sequential if cpuN = 1): see "multi-scalar multiplication" in api.md.
 
 	G is Fr or a group whose elements are multiplied by Fr (G::add(G, G, G), G::sub(G, G, G), G::mul(G, G, Fr)) such as G1.
 

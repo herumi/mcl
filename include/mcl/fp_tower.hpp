@@ -1488,15 +1488,20 @@ struct Fp12 : public fp::Serializable<Fp12, fp::Operator<Fp12> > {
 	}
 	static void pow(Fp12& z, const Fp12& x, int64_t y) { BaseClass::pow(z, x, y); }
 	static void pow(Fp12& z, const Fp12& x, const mpz_class& y) { BaseClass::pow(z, x, y); }
-	// z = prod xVec[i]^yVec[i] (the registered parallel-for is used if any, as G1::mulVec)
+	// z = prod xVec[i]^yVec[i] (sequential)
 	static inline void powVec(Fp12& z, const Fp12 *xVec, const Fr *yVec, size_t n)
+	{
+		powVecMT(z, xVec, yVec, n, 1);
+	}
+	// multi thread version of powVec (the rule of cpuN is the same as G1::mulVecMT)
+	static inline void powVecMT(Fp12& z, const Fp12 *xVec, const Fr *yVec, size_t n, size_t cpuN = 0)
 	{
 		if (n == 0) {
 			z.clear();
 			return;
 		}
 		const Fp12PowVecGLVFunc f = getFp12PowVecGLV();
-		if (f && f(z, xVec, yVec, n, ec::getParallelForOrThread(1))) {
+		if (f && f(z, xVec, yVec, n, ec::getParallelForOrThread(cpuN))) {
 			return;
 		}
 		size_t done = powVecN(z, xVec, yVec, n);

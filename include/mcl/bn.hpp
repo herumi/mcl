@@ -62,7 +62,7 @@ MCL_CXX_API void precomputedMillerLoop2(Fp12& f, const G1& P1_, const Fp6* Q1coe
 */
 MCL_CXX_API void millerLoopVec(Fp12& f, const G1* Pvec, const G2* Qvec, size_t n, bool initF = true);
 
-// multi thread version of millerLoopVec with cpuN threads (the number of the processors if cpuN = 0) : see api.md
+// multi thread version of millerLoopVec (the rule of cpuN is the same as G1::mulVecMT): see api.md
 MCL_CXX_API void millerLoopVecMT(Fp12& f, const G1* Pvec, const G2* Qvec, size_t n, size_t cpuN = 0);
 
 MCL_CXX_API bool setMapToMode(int mode);

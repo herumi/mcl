@@ -446,7 +446,7 @@ struct ParallelFor {
 		}
 	}
 };
-// the registered parallel-for if any, otherwise parallelForThread with cpuN threads (the number of the processors if cpuN = 0)
+// sequential if cpuN = 1, otherwise the registered parallel-for if any, otherwise parallelForThread with cpuN threads (the number of the processors if cpuN = 0)
 MCL_CXX_API ParallelFor getParallelForOrThread(size_t cpuN);
 
 } } // mcl::ec

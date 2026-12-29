@@ -1,5 +1,5 @@
 /*
-	the parallel mulVec and millerLoopVecMT by the parallel-for registered by mcl::ec::setParallelFor (the windows and the point chunks are the tasks)
+	the parallel mulVecMT and millerLoopVecMT by the parallel-for registered by mcl::ec::setParallelFor (the windows and the point chunks are the tasks)
 	the results must not depend on the number of threads nor on the implementation of the parallel-for
 	(a sequential one, a pthread one of this test and mcl::ec::parallelForThread of the library)
 */
@@ -164,12 +164,12 @@ void testPar(const char *name, const G& P, const size_t *nTbl, size_t nTblN)
 					mcl::ec::setParallelFor(mcl::ec::parallelForThread, g_parts);
 				}
 				G Q1;
-				G::mulVec(Q1, xVec.data(), yVec.data(), n);
+				G::mulVecMT(Q1, xVec.data(), yVec.data(), n);
 				CYBOZU_TEST_EQUAL(Q0, Q1);
 				G::mulVecMT(Q1, xVec.data(), yVec.data(), n, 7); // the registered one is used (cpuN is ignored)
 				CYBOZU_TEST_EQUAL(Q0, Q1);
 				// the bucket size of the argument
-				G::mulVec(Q1, xVec.data(), yVec.data(), n, 7);
+				G::mulVecMT(Q1, xVec.data(), yVec.data(), n, 0, 7);
 				CYBOZU_TEST_EQUAL(Q0, Q1);
 			}
 		}
@@ -301,10 +301,10 @@ void testSmallScalar(const char *name, const G& P, const size_t *nTbl, size_t nT
 				} else {
 					mcl::ec::setParallelFor(mcl::ec::parallelForThread, 4);
 				}
-				G::mulVec(Q1, xVec.data(), yVec.data(), n);
+				G::mulVecMT(Q1, xVec.data(), yVec.data(), n);
 				CYBOZU_TEST_EQUAL(Q0, Q1);
 				// the bucket size of the argument
-				G::mulVec(Q1, xVec.data(), yVec.data(), n, 3);
+				G::mulVecMT(Q1, xVec.data(), yVec.data(), n, 0, 3);
 				CYBOZU_TEST_EQUAL(Q0, Q1);
 			}
 			mcl::ec::setParallelFor(0, 0);
@@ -367,15 +367,27 @@ CYBOZU_TEST_AUTO(GT)
 	for (size_t pi = 0; pi < CYBOZU_NUM_OF_ARRAY(partsTbl); pi++) {
 		g_parts = partsTbl[pi];
 		mcl::ec::setParallelFor(parallelForSeq, g_parts);
+		GT::powVecMT(z1, xVec.data(), yVec.data(), n);
+		CYBOZU_TEST_EQUAL(z0, z1);
+		// powVec and powVecMT with cpuN = 1 do not use the registered one
+		const size_t calls = g_seqCalls;
 		GT::powVec(z1, xVec.data(), yVec.data(), n);
 		CYBOZU_TEST_EQUAL(z0, z1);
+		GT::powVecMT(z1, xVec.data(), yVec.data(), n, 1);
+		CYBOZU_TEST_EQUAL(z0, z1);
+		CYBOZU_TEST_EQUAL(g_seqCalls, calls);
 #ifndef _WIN32
 		mcl::ec::setParallelFor(parallelForThread, g_parts);
-		GT::powVec(z1, xVec.data(), yVec.data(), n);
+		GT::powVecMT(z1, xVec.data(), yVec.data(), n);
 		CYBOZU_TEST_EQUAL(z0, z1);
 #endif
 		mcl::ec::setParallelFor(mcl::ec::parallelForThread, g_parts);
-		GT::powVec(z1, xVec.data(), yVec.data(), n);
+		GT::powVecMT(z1, xVec.data(), yVec.data(), n);
+		CYBOZU_TEST_EQUAL(z0, z1);
+	}
+	// without registration: the threads of the library
+	for (size_t cpuN = 0; cpuN < 4; cpuN++) {
+		GT::powVecMT(z1, xVec.data(), yVec.data(), n, cpuN);
 		CYBOZU_TEST_EQUAL(z0, z1);
 	}
 	mcl::ec::setParallelFor(0, 0);
@@ -412,9 +424,9 @@ CYBOZU_TEST_AUTO(badParallelFor)
 	millerLoopVec(f0, xVec.data(), Qvec.data(), Qvec.size());
 	for (g_badMode = 0; g_badMode < 4; g_badMode++) {
 		mcl::ec::setParallelFor(parallelForBad, 4);
-		G1::mulVec(Q1, xVec.data(), yVec.data(), n);
+		G1::mulVecMT(Q1, xVec.data(), yVec.data(), n);
 		CYBOZU_TEST_EQUAL(Q0, Q1);
-		millerLoopVec(f1, xVec.data(), Qvec.data(), Qvec.size());
+		millerLoopVecMT(f1, xVec.data(), Qvec.data(), Qvec.size());
 		CYBOZU_TEST_EQUAL(f0, f1);
 	}
 	mcl::ec::setParallelFor(0, 0);
@@ -679,10 +691,11 @@ CYBOZU_TEST_AUTO(millerLoopVecMT)
 			}
 		}
 	}
-	// the non-MT millerLoopVec uses the registered parallel-for (initF = true / false)
+	// the non-MT millerLoopVec and millerLoopVecMT with cpuN = 1 do not use the registered parallel-for (initF = true / false)
 	for (size_t pi = 0; pi < CYBOZU_NUM_OF_ARRAY(partsTbl); pi++) {
 		g_parts = partsTbl[pi];
 		mcl::ec::setParallelFor(parallelForSeq, g_parts);
+		const size_t calls = g_seqCalls;
 		for (size_t ni = 0; ni < CYBOZU_NUM_OF_ARRAY(nTbl); ni++) {
 			const size_t n = nTbl[ni];
 			Fp12 f;
@@ -692,7 +705,11 @@ CYBOZU_TEST_AUTO(millerLoopVecMT)
 			f = prod[1];
 			millerLoopVec(f, Pvec.data(), Qvec.data(), n, false);
 			CYBOZU_TEST_EQUAL(f, prod[1] * prod[n]);
+			f.clear();
+			millerLoopVecMT(f, Pvec.data(), Qvec.data(), n, 1);
+			CYBOZU_TEST_EQUAL(f, prod[n]);
 		}
+		CYBOZU_TEST_EQUAL(g_seqCalls, calls);
 	}
 	// the MT functions with cpuN threads of the library without registration : the registration is not changed
 	for (size_t cpuN = 0; cpuN < 4; cpuN++) {
@@ -709,7 +726,7 @@ CYBOZU_TEST_AUTO(millerLoopVecMT)
 	mcl::ec::setParallelFor(0, 0);
 }
 
-// mulVecMT / millerLoopVecMT : the registered parallel-for is used (cpuN is ignored) if any, the registration is never changed
+// mulVecMT / millerLoopVecMT: the registered parallel-for is used (cpuN is ignored) if any and cpuN != 1, the registration is never changed
 CYBOZU_TEST_AUTO(mulVecMT)
 {
 	G1 P;
@@ -734,7 +751,7 @@ CYBOZU_TEST_AUTO(mulVecMT)
 		CYBOZU_TEST_EQUAL(Q0, Q1);
 		CYBOZU_TEST_ASSERT(mcl::ec::getParallelFor() == 0);
 	}
-	// with registration : the registered one is used and cpuN is ignored
+	// with registration: the registered one is used and cpuN is ignored if cpuN != 1
 	g_parts = 3;
 	mcl::ec::setParallelFor(parallelForSeq, g_parts);
 	g_seqCalls = 0;
@@ -743,10 +760,16 @@ CYBOZU_TEST_AUTO(mulVecMT)
 	CYBOZU_TEST_EQUAL(Q0, Q1);
 	CYBOZU_TEST_ASSERT(g_seqCalls > 0);
 	size_t calls = g_seqCalls;
-	G1::mulVec(Q1, xVec2.data(), yVec.data(), n); // mulVec uses it too
+	G1::mulVecMT(Q1, xVec2.data(), yVec.data(), n); // cpuN = 0
 	CYBOZU_TEST_EQUAL(Q0, Q1);
 	CYBOZU_TEST_ASSERT(g_seqCalls > calls);
 	calls = g_seqCalls;
+	// mulVec and mulVecMT with cpuN = 1 are sequential (the registered one is not used)
+	G1::mulVec(Q1, xVec2.data(), yVec.data(), n);
+	CYBOZU_TEST_EQUAL(Q0, Q1);
+	G1::mulVecMT(Q1, xVec2.data(), yVec.data(), n, 1);
+	CYBOZU_TEST_EQUAL(Q0, Q1);
+	CYBOZU_TEST_EQUAL(g_seqCalls, calls);
 	{
 		const size_t m = 64;
 		std::vector<G2> Qvec(m);
@@ -754,9 +777,10 @@ CYBOZU_TEST_AUTO(mulVecMT)
 		Fp12 f1, f2;
 		millerLoopVecMT(f1, xVec.data(), Qvec.data(), m, 7);
 		CYBOZU_TEST_ASSERT(g_seqCalls > calls);
-		mcl::ec::setParallelFor(0, 0);
+		calls = g_seqCalls;
 		millerLoopVec(f2, xVec.data(), Qvec.data(), m);
 		CYBOZU_TEST_EQUAL(f1, f2);
+		CYBOZU_TEST_EQUAL(g_seqCalls, calls);
 	}
 	// without registration : mulVec and millerLoopVec do not call any parallel-for
 	mcl::ec::setParallelFor(0, 0);
@@ -872,10 +896,10 @@ CYBOZU_TEST_AUTO(bench)
 		mcl::ec::setParallelFor(parallelForThread, g_parts);
 		char buf[64];
 		snprintf(buf, sizeof(buf), "mulVec %2zd threads", g_parts);
-		CYBOZU_BENCH_C(buf, C, G1::mulVec, z, xVec.data(), yVec.data(), n);
+		CYBOZU_BENCH_C(buf, C, G1::mulVecMT, z, xVec.data(), yVec.data(), n);
 		mcl::ec::setParallelFor(mcl::ec::parallelForThread, g_parts);
 		snprintf(buf, sizeof(buf), "   lib %2zd threads", g_parts);
-		CYBOZU_BENCH_C(buf, C, G1::mulVec, z, xVec.data(), yVec.data(), n);
+		CYBOZU_BENCH_C(buf, C, G1::mulVecMT, z, xVec.data(), yVec.data(), n);
 	}
 	mcl::ec::setParallelFor(0, 0);
 }

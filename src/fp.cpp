@@ -940,8 +940,9 @@ void parallelForThread(ParallelForTask task, void *arg, size_t n)
 {
 	if (n > 0) task(0, n, 0, arg);
 }
-ParallelFor getParallelForOrThread(size_t)
+ParallelFor getParallelForOrThread(size_t cpuN)
 {
+	if (cpuN == 1) return ParallelFor::seq();
 	ParallelFor par;
 	par.f = s_parallelFor;
 	par.maxThreads = s_parallelFor ? s_parallelForMaxThreads : 1;
@@ -964,6 +965,7 @@ void parallelForThread(ParallelForTask task, void *arg, size_t n)
 
 ParallelFor getParallelForOrThread(size_t cpuN)
 {
+	if (cpuN == 1) return ParallelFor::seq();
 	ParallelFor par;
 	if (s_parallelFor) {
 		par.f = s_parallelFor;

@@ -1889,11 +1889,12 @@ public:
 		GLV : 7680, 15360, 30720
 		Long: 9779, 16322, 24533
 	*/
+	// sequential (the registered parallel-for is not used)
 	static inline void mulVec(EcT& z, const EcT *xVec, const Fr *yVec, size_t n, size_t b = 0)
 	{
 		mulVecMT(z, xVec, yVec, n, 1, b);
 	}
-	// multi thread version of mulVec with cpuN threads (the number of the processors if cpuN = 0) : see api.md
+	// multi thread version of mulVec (sequential if cpuN = 1): see api.md
 	static inline void mulVecMT(EcT& z, const EcT *xVec, const Fr *yVec, size_t n, size_t cpuN = 0, size_t b = 0)
 	{
 		mulVecPar(z, xVec, yVec, n, b, ec::getParallelForOrThread(cpuN));

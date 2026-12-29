@@ -699,7 +699,7 @@ T::mulVec(T& z, const T* x, const Fr *y, size_t n);
 - z = prod_{i=0}^{n-1} pow(x[i], y[i]) for GT.
 - `x[]` is not modified. `T::mulVecConstRef` is an alias of `T::mulVec` (kept for compatibility).
 
-`mulVec` runs in parallel by a parallel-for: it splits the windows and the point chunks into tasks. The library owns no thread if a parallel-for is registered by `setParallelFor`: otherwise the MT functions use `parallelForThread`, which uses a thread pool (see below).
+`mulVecMT` runs in parallel by a parallel-for: it splits the windows and the point chunks into tasks. The library owns no thread if a parallel-for is registered by `setParallelFor`: otherwise the MT functions use `parallelForThread`, which uses a thread pool (see below).
 ```cpp
 namespace mcl { namespace ec { // mcl/op.hpp
 typedef void (*ParallelForTask)(size_t begin, size_t end, size_t tid, void *arg);
@@ -710,10 +710,10 @@ void parallelForThread(ParallelForTask task, void *arg, size_t n);
 void parallelForThreadN(ParallelForTask task, void *arg, size_t n, size_t nt);
 } }
 ```
-The rule: the functions use the parallel-for registered by `setParallelFor` if any, otherwise `parallelForThread` (the threads of the OS) with `cpuN` threads, where `cpuN` is the argument of the MT functions (`mulVecMT`, `millerLoopVecMT`) and 1 (sequential) for the others (`mulVec`, `millerLoopVec`, `powVec`). So `mulVec` is `mulVecMT` with `cpuN = 1`, the MT functions are parallel without any setting, and no function changes the registration.
+The rule: `mulVec`, `millerLoopVec` and `powVec` are always sequential (they are the MT functions with `cpuN = 1`). The MT functions (`mulVecMT`, `millerLoopVecMT`, `powVecMT`) are sequential if `cpuN = 1`; otherwise they use the parallel-for registered by `setParallelFor` if any (`cpuN` is ignored), otherwise `parallelForThread` (the threads of the OS) with `cpuN` threads (the number of the processors if `cpuN = 0`). So the MT functions are parallel without any setting, and no function changes the registration.
 - `f(task, arg, n)` calls `task(begin, end, tid, arg)` for a partition `[begin, end)` of `[0, n)` (`begin < end`) on at most `maxThreads` threads (`tid` < the number of the parts <= `maxThreads`) and returns after all the parts are done. The tasks do not call `f` (not reentrant). The tasks of `mulVec` are the windows and the point chunks (see `mulVecCore` in src/glv.hpp), those of `millerLoopVec` are chunks of at least 16 pairs.
 - `setParallelFor(f, maxThreads)` registers `f` (`f = 0` or `maxThreads <= 1`: sequential, `maxThreads = 0` is treated as 1). It is a global setting and not thread-safe: call it before `mulVec` etc. run on other threads (typically once after `initPairing`).
-- `f` is implemented by the caller (a thread pool, std::thread, ...) or is `parallelForThread`. `setParallelFor(0, 1)` removes the registration. Register one when you have your own thread pool (so that the library does not create threads of its own), or when you want `mulVec` / `powVec` / `millerLoopVec` to be parallel without changing the call sites.
+- `f` is implemented by the caller (a thread pool, std::thread, ...) or is `parallelForThread`. `setParallelFor(0, 1)` removes the registration. Register one when you have your own thread pool (so that the library does not create threads of its own). The registered one is used only by the MT functions with `cpuN != 1`.
 - `getParallelFor` returns the registered function (0 if none) and its `maxThreads`.
 - `parallelForThread` is the `ParallelForFunc` of the library by the threads of the OS (pthread or the Windows threads): `nt = min(maxThreads, n)` threads with the `maxThreads` of `setParallelFor`, `nt - 1` threads and the caller as the last one (the caller works in place of a thread which can not be created). The threads come from the thread pool below; they are created at each call and joined if `MCL_THREAD_POOL=0` is defined (`MCL_THREAD_POOL`: 0 no pool, 1 own worker threads (default), 2 the thread pool of the OS (Windows only, the same as 1 on the other OSes); include/mcl/config.hpp). The threads take the `n` tasks one by one (`task(i, i + 1, tid, arg)`) from a shared counter (cybozu::AtomicAdd) instead of equal shares decided in advance, so a slow thread (an efficiency core of a hybrid CPU) takes fewer tasks and the others do not wait for it. If `nt <= 1`, `task(0, n, 0, arg)` runs on the caller. `parallelForThreadN` is the same with `nt` given. They are sequential if `MCL_DONT_USE_THREAD` is defined (always for wasm and `MCL_STANDALONE`).
 - The thread pool of `parallelForThread` (Linux / macOS, pthread; `MCL_THREAD_POOL` is not 0): the worker threads are created at the first parallel call (more are added if a later call requires more, at most 1024), wait for the next call and are joined at `exit`. A call costs tens of microseconds instead of about 26 microseconds per created thread, so the parallel `mulVec` starts from 128 (split) scalars (`MCL_MSM_PAR_MIN_N` in src/glv.hpp). The pool runs one call at a time: a call during another one (from another thread, or from a task of the running call) runs all its tasks on the caller (`task(0, n, 0, arg)`) and creates no thread, because the cores are already used by the running call. So `mulVecMT` called from many threads of the application at the same time does not oversubscribe the cores.
@@ -732,7 +732,7 @@ C++
 T::mulVecMT(T& z, const T* x, const Fr *y, size_t n, size_t cpuN = 0);
 ```
 
-- `mulVec` with `cpuN` threads of the library (the number of the processors if `cpuN = 0`). If a parallel-for is registered by `mcl::ec::setParallelFor`, it is used and `cpuN` is ignored. `mulVec` is `mulVecMT` with `cpuN = 1`. The registration is not changed.
+- `mulVec` with `cpuN` threads of the library (the number of the processors if `cpuN = 0`). If a parallel-for is registered by `mcl::ec::setParallelFor` and `cpuN != 1`, it is used and `cpuN` is ignored. `cpuN = 1` is always sequential: `mulVec` is `mulVecMT` with `cpuN = 1`. The registration is not changed.
 - sequential if `MCL_DONT_USE_THREAD` (wasm, `MCL_STANDALONE`) and none is registered.
 
 ### the work buffers of mulVec
@@ -869,7 +869,7 @@ void millerLoopVec(GT& z, const G1 *x, const G2 *y, size_t n);
 ```c
 void mclBn_millerLoopVecMT(mclBnGT *z, const mclBnG1 *x, const mclBnG2 *y, mclSize n, mclSize cpuN);
 ```
-- multi-threaded version of `mclBn_millerLoopVec` with `cpuN` threads: the points are split into chunks of at least 16 pairs and the chunks are the tasks of the parallel-for. The rule of `cpuN` is the same as `mulVecMT` (ignored if a parallel-for is registered by `mcl::ec::setParallelFor`, otherwise the threads of the library). `millerLoopVec` is `millerLoopVecMT` with `cpuN = 1` (parallel only if a parallel-for is registered).
+- multi-threaded version of `mclBn_millerLoopVec` with `cpuN` threads: the points are split into chunks of at least 16 pairs and the chunks are the tasks of the parallel-for. The rule of `cpuN` is the same as `mulVecMT` (sequential if `cpuN = 1`, otherwise ignored if a parallel-for is registered by `mcl::ec::setParallelFor`, otherwise the threads of the library). `millerLoopVec` is `millerLoopVecMT` with `cpuN = 1` (always sequential).
 
 ### pairing for a fixed point of G2
 ```c
