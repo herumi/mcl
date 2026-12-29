@@ -81,7 +81,7 @@ struct MsmSlot {
 	}
 };
 
-static const size_t MSM_SLOT_N = 8; // the max number of the concurrent calls of mulVec which keep the buffers
+static const size_t MSM_SLOT_N = 64; // the max number of the concurrent calls of mulVec which keep the buffers
 
 struct MsmSlotPool {
 	MsmSlot slot[MSM_SLOT_N];
