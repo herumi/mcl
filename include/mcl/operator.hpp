@@ -9,7 +9,7 @@
 #include <mcl/op.hpp>
 #include <mcl/util.hpp>
 #ifdef _MSC_VER
-	#pragma warning(push)
+	// C4714 (__forceinline not inlined) is reported at the callers, so it is not restored
 	#pragma warning(disable : 4714)
 #endif
 
