@@ -482,6 +482,47 @@ CYBOZU_TEST_AUTO(parallelForThread)
 	mcl::ec::setParallelFor(0, 0);
 }
 
+#if MCL_THREAD_POOL == 1 || (MCL_THREAD_POOL == 2 && !defined(_WIN32))
+// the thread pool runs one call at a time: a call during another one runs all its tasks on the caller
+struct NestInner {
+	size_t n;
+	size_t calls;
+	bool ok;
+};
+static void nestInnerTask(size_t begin, size_t end, size_t tid, void *arg)
+{
+	NestInner& a = *(NestInner*)arg;
+	a.calls++;
+	a.ok = begin == 0 && end == a.n && tid == 0;
+}
+struct NestOuter {
+	size_t maxThreads;
+	std::vector<size_t> ng; // [maxThreads]
+};
+static void nestOuterTask(size_t begin, size_t end, size_t tid, void *arg)
+{
+	NestOuter& ctx = *(NestOuter*)arg;
+	for (size_t i = begin; i < end; i++) {
+		NestInner a;
+		a.n = 5;
+		a.calls = 0;
+		a.ok = false;
+		mcl::ec::parallelForThreadN(nestInnerTask, &a, a.n, 4);
+		if (a.calls != 1 || !a.ok) ctx.ng[tid]++;
+	}
+}
+CYBOZU_TEST_AUTO(parallelForThreadBusy)
+{
+	NestOuter ctx;
+	ctx.maxThreads = 4;
+	ctx.ng.resize(ctx.maxThreads);
+	for (int i = 0; i < 100; i++) {
+		mcl::ec::parallelForThreadN(nestOuterTask, &ctx, 16, ctx.maxThreads);
+	}
+	for (size_t i = 0; i < ctx.maxThreads; i++) CYBOZU_TEST_EQUAL(ctx.ng[i], 0u);
+}
+#endif
+
 struct ConcurrentArg {
 	const std::vector<G1> *xVec;
 	const std::vector<Fr> *yVec;
@@ -505,7 +546,7 @@ static void* concurrentEntry(void *p)
 	return 0;
 }
 // mulVecMT from several threads at the same time
-// MCL_THREAD_POOL=1 (pthread or the own workers of Windows): one call uses the thread pool of parallelForThread and the others create their own threads
+// MCL_THREAD_POOL=1 (pthread or the own workers of Windows): one call uses the thread pool of parallelForThread and the others run on their callers while it is busy
 // MCL_THREAD_POOL=2 (Windows): all the calls use the thread pool of the OS
 // MCL_THREAD_POOL=0: all the calls create their own threads
 CYBOZU_TEST_AUTO(mulVecMTconcurrent)

@@ -86,11 +86,19 @@ static void parallelForThreadSpawn(Task task, void *arg, size_t n, size_t nt)
 	free(args);
 }
 
+// the result of pool::run
+enum RunResult {
+	RunDone, // all the tasks are done
+	RunBusy, // another job is running (nothing is done)
+	RunNoWorker // no worker is available (nothing is done)
+};
+
 #if MCL_THREAD_POOL != 0 && !defined(_WIN32)
 /*
 	the thread pool of parallelFor (pthread):
 	the workers are created at the first parallel call (and added if a later call requires more), wait for the jobs and are joined at exit.
-	one job runs at a time: a call during another job (from another thread) creates its own threads (parallelForThreadSpawn).
+	one job runs at a time: a call during another job (from another thread or from a task of the job) runs all its tasks on the caller,
+	because the cores are already used by the running job (creating more threads only makes them compete).
 	the workers do not exist in the child of fork, so the pool is cleared in the child (pthread_atfork) and created again by the next call.
 	each worker has its own condition variable and a job of k workers wakes the workers 0, ..., k - 1 (the worker i is the thread i of the job).
 	if the workers share one condition variable, then small jobs wake all the workers in turn, which is slow for many threads.
@@ -188,10 +196,10 @@ void stop()
 	pthread_mutex_unlock(&s_jobMutex);
 }
 
-// return false if another job is running or no worker is available (2 <= nt <= n)
-bool run(Task task, void *arg, size_t n, size_t nt)
+// 2 <= nt <= n
+RunResult run(Task task, void *arg, size_t n, size_t nt)
 {
-	if (pthread_mutex_trylock(&s_jobMutex) != 0) return false;
+	if (pthread_mutex_trylock(&s_jobMutex) != 0) return RunBusy;
 	pthread_mutex_lock(&s_mutex);
 	if (!s_registered) {
 		s_registered = true;
@@ -212,7 +220,7 @@ bool run(Task task, void *arg, size_t n, size_t nt)
 	if (k == 0) {
 		pthread_mutex_unlock(&s_mutex);
 		pthread_mutex_unlock(&s_jobMutex);
-		return false;
+		return RunNoWorker;
 	}
 	s_task = task;
 	s_arg = arg;
@@ -231,7 +239,7 @@ bool run(Task task, void *arg, size_t n, size_t nt)
 	while (s_active > 0) pthread_cond_wait(&s_cvDone, &s_mutex);
 	pthread_mutex_unlock(&s_mutex);
 	pthread_mutex_unlock(&s_jobMutex);
-	return true;
+	return RunDone;
 }
 
 } // pool
@@ -242,7 +250,7 @@ bool run(Task task, void *arg, size_t n, size_t nt)
 	the thread pool of parallelFor (Windows, MCL_THREAD_POOL == 1: own workers):
 	the same as the pool of pthread (SRWLOCK and CONDITION_VARIABLE, Windows 7 or later).
 	the workers are created at the first parallel call (and added if a later call requires more) and wait for the jobs.
-	one job runs at a time: a call during another job (from another thread) creates its own threads (parallelForThreadSpawn).
+	one job runs at a time: a call during another job (from another thread or from a task of the job) runs all its tasks on the caller.
 	each worker has its own condition variable and a job of k workers wakes the workers 0, ..., k - 1, so all of them start soon.
 	(the pool of the OS starts the callbacks one after another, which is slow for a job of many threads; see the pool below.)
 	a call wakes the workers even for a very small job, so it costs tens of microseconds (about 1 microsecond for the pool of the OS).
@@ -298,10 +306,10 @@ DWORD WINAPI workerEntry(LPVOID p)
 	}
 }
 
-// return false if another job is running or no worker is available (2 <= nt <= n)
-bool run(Task task, void *arg, size_t n, size_t nt)
+// 2 <= nt <= n
+RunResult run(Task task, void *arg, size_t n, size_t nt)
 {
-	if (!TryAcquireSRWLockExclusive(&s_jobLock)) return false;
+	if (!TryAcquireSRWLockExclusive(&s_jobLock)) return RunBusy;
 	AcquireSRWLockExclusive(&s_lock);
 	size_t k = nt - 1; // the number of the workers of this job
 	if (k > maxWorkerN) k = maxWorkerN;
@@ -325,7 +333,7 @@ bool run(Task task, void *arg, size_t n, size_t nt)
 	if (k == 0) {
 		ReleaseSRWLockExclusive(&s_lock);
 		ReleaseSRWLockExclusive(&s_jobLock);
-		return false;
+		return RunNoWorker;
 	}
 	s_task = task;
 	s_arg = arg;
@@ -344,7 +352,7 @@ bool run(Task task, void *arg, size_t n, size_t nt)
 	while (s_active > 0) SleepConditionVariableSRW(&s_cvDone, &s_lock, INFINITE, 0);
 	ReleaseSRWLockExclusive(&s_lock);
 	ReleaseSRWLockExclusive(&s_jobLock);
-	return true;
+	return RunDone;
 }
 
 } // pool
@@ -382,8 +390,8 @@ VOID CALLBACK callback(PTP_CALLBACK_INSTANCE, PVOID p, PTP_WORK)
 	takeTasks(job, cybozu::AtomicAdd(&job.tid, size_t(1)));
 }
 
-// return false if the work object is not created (2 <= nt <= n)
-bool run(Task task, void *arg, size_t n, size_t nt)
+// RunNoWorker if the work object is not created (2 <= nt <= n)
+RunResult run(Task task, void *arg, size_t n, size_t nt)
 {
 	Job job;
 	job.task = task;
@@ -392,7 +400,7 @@ bool run(Task task, void *arg, size_t n, size_t nt)
 	job.next = 0;
 	job.tid = 0;
 	PTP_WORK work = CreateThreadpoolWork(callback, &job, 0);
-	if (work == 0) return false;
+	if (work == 0) return RunNoWorker;
 	const size_t k = nt - 1; // the number of the callbacks (tid = 0, ..., k - 1)
 	for (size_t i = 0; i < k; i++) SubmitThreadpoolWork(work);
 	// the caller is the thread k
@@ -400,7 +408,7 @@ bool run(Task task, void *arg, size_t n, size_t nt)
 	// all the tasks are taken, so the callbacks which have not started yet are canceled
 	WaitForThreadpoolWorkCallbacks(work, TRUE);
 	CloseThreadpoolWork(work);
-	return true;
+	return RunDone;
 }
 
 } // pool
@@ -410,7 +418,7 @@ bool run(Task task, void *arg, size_t n, size_t nt)
 
 /*
 	call task(i, i + 1, tid, arg) for i = 0, ..., n - 1 by at most nt threads (0 <= tid < nt, the caller is one of them)
-	task(0, n, 0, arg) is called if nt <= 1 or n = 1
+	task(0, n, 0, arg) is called if nt <= 1 or n = 1, or if the pool is running another job (MCL_THREAD_POOL = 1)
 */
 static inline void parallelFor(Task task, void *arg, size_t n, size_t nt)
 {
@@ -421,7 +429,15 @@ static inline void parallelFor(Task task, void *arg, size_t n, size_t nt)
 		return;
 	}
 #if MCL_THREAD_POOL != 0
-	if (pool::run(task, arg, n, nt)) return;
+	switch (pool::run(task, arg, n, nt)) {
+	case RunDone:
+		return;
+	case RunBusy:
+		task(0, n, 0, arg);
+		return;
+	default:
+		break;
+	}
 #endif
 	parallelForThreadSpawn(task, arg, n, nt);
 }
