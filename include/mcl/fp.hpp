@@ -633,6 +633,45 @@ public:
 	}
 	// alias of mulUnit
 	static inline void mulSmall(FpT& z, const FpT& x, const uint32_t y) { mulUnit(z, x, y); }
+	/*
+		z = sum_{i<n} xVec[i] yVec[i]
+		z = 0 if n = 0. z may be an element of xVec or yVec.
+		The products of 2N units are added without the reduction and the sum is reduced only once.
+		A simple loop is used for small n, and if Fp is not in the Montgomery form or Modp does not support p (e.g., secp256k1).
+	*/
+	static inline void innerProduct(FpT& z, const FpT *xVec, const FpT *yVec, size_t n)
+	{
+		if (n < 4 || !isMont() || op_.modp.N == 0) {
+			FpT sum, v;
+			sum.clear();
+			for (size_t i = 0; i < n; i++) {
+				mul(v, xVec[i], yVec[i]);
+				add(sum, sum, v);
+			}
+			z = sum;
+			return;
+		}
+		const size_t N = op_.N;
+		const size_t N2 = N * 2;
+		const bint::void_ppp mul = bint::get_mul(N);
+		const bint::u_ppp add = bint::get_add(N2);
+		Unit s[maxSize * 2 + 1];
+		Unit t[maxSize * 2];
+		bint::clearN(s, N2);
+		Unit c = 0;
+		for (size_t i = 0; i < n; i++) {
+			mul(t, xVec[i].v_, yVec[i].v_);
+			c += add(s, s, t);
+		}
+		s[N2] = c;
+		/*
+			s = H R + L where R = 2^(N * UnitBitSize), L = s[0, N) and H = s[N, 2N]
+			h = H mod p, then h R + L < p R is the input of the Montgomery reduction
+		*/
+		op_.modp.modp(t, s + N, N + 1);
+		bint::copyN(s + N, t, N);
+		op_.fpDbl_mod(z.v_, s, op_.p);
+	}
 	static inline void inv(FpT& y, const FpT& x)
 	{
 		assert(!x.isZero());

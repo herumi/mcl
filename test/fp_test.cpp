@@ -1074,6 +1074,63 @@ void invVecTest()
 	}
 }
 
+void innerProductTest()
+{
+	const size_t maxN = 300;
+	Fp x[maxN], y[maxN];
+	cybozu::XorShift rg;
+	Fp m1 = -1;
+	for (int mode = 0; mode < 3; mode++) {
+		for (size_t i = 0; i < maxN; i++) {
+			switch (mode) {
+			case 0: // random
+				x[i].setByCSPRNG(rg);
+				y[i].setByCSPRNG(rg);
+				break;
+			case 1: // p - 1
+				x[i] = m1;
+				y[i] = m1;
+				break;
+			default: // 0, 1, -1 and random
+				x[i] = (i % 3) == 0 ? Fp(0) : (i % 3) == 1 ? Fp(1) : m1;
+				y[i].setByCSPRNG(rg);
+				break;
+			}
+		}
+		const size_t nTbl[] = { 0, 1, 2, 3, 4, 5, 7, 8, 9, 11, 12, 13, 15, 16, 17, 31, 32, 33, 100, maxN };
+		for (size_t j = 0; j < CYBOZU_NUM_OF_ARRAY(nTbl); j++) {
+			const size_t n = nTbl[j];
+			Fp ok = 0;
+			for (size_t i = 0; i < n; i++) {
+				ok += x[i] * y[i];
+			}
+			Fp z = 123;
+			Fp::innerProduct(z, x, y, n);
+			CYBOZU_TEST_EQUAL(z, ok);
+			// x = y
+			ok = 0;
+			for (size_t i = 0; i < n; i++) {
+				ok += x[i] * x[i];
+			}
+			Fp::innerProduct(z, x, x, n);
+			CYBOZU_TEST_EQUAL(z, ok);
+		}
+	}
+	// z is an element of xVec
+	{
+		Fp ok = 0;
+		for (size_t i = 0; i < maxN; i++) {
+			ok += x[i] * y[i];
+		}
+		Fp save = x[3];
+		Fp::innerProduct(x[3], x, y, maxN);
+		CYBOZU_TEST_EQUAL(x[3], ok);
+		x[3] = save;
+	}
+	Fp z;
+	CYBOZU_BENCH_C("innerProduct(300)", 1000, Fp::innerProduct, z, x, y, maxN);
+}
+
 void getMontgomeryCoeffTest()
 {
 	const mcl::fp::Op& op = Fp::getOp();
@@ -1162,6 +1219,7 @@ void mainTest()
 		getMontgomeryCoeffTest();
 		invVecTest();
 		mul2Test();
+		innerProductTest();
 	sqrLoopTest();
 		cstrTest();
 		setStrTest();
