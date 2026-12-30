@@ -1131,6 +1131,77 @@ void innerProductTest()
 	CYBOZU_BENCH_C("innerProduct(300)", 1000, Fp::innerProduct, z, x, y, maxN);
 }
 
+void mulAddVecTest()
+{
+	const size_t maxN = 300;
+	Fp x[maxN], z[maxN], ok[maxN], w[maxN];
+	cybozu::XorShift rg;
+	const Fp m1 = -1;
+	for (int mode = 0; mode < 4; mode++) {
+		Fp y;
+		for (size_t i = 0; i < maxN; i++) {
+			switch (mode) {
+			case 0: // random
+				x[i].setByCSPRNG(rg);
+				z[i].setByCSPRNG(rg);
+				break;
+			case 1: // p - 1
+				x[i] = m1;
+				z[i] = m1;
+				break;
+			default: // 0, 1, -1 and random
+				x[i] = (i % 3) == 0 ? Fp(0) : (i % 3) == 1 ? Fp(1) : m1;
+				z[i].setByCSPRNG(rg);
+				break;
+			}
+		}
+		switch (mode) {
+		case 0: y.setByCSPRNG(rg); break;
+		case 1: y = m1; break;
+		case 2: y = 0; break;
+		default: y = 1; break;
+		}
+		for (size_t i = 0; i < maxN; i++) {
+			ok[i] = z[i] + x[i] * y;
+		}
+		const size_t nTbl[] = { 0, 1, 2, 3, 4, 5, 7, 8, 9, 11, 12, 13, 15, 16, 17, 31, 32, 33, 100, maxN };
+		for (size_t j = 0; j < CYBOZU_NUM_OF_ARRAY(nTbl); j++) {
+			const size_t n = nTbl[j];
+			for (size_t i = 0; i < maxN; i++) w[i] = z[i];
+			Fp::mulAddVec(w, x, y, n);
+			CYBOZU_TEST_EQUAL_ARRAY(w, ok, n);
+			// the elements after n are not changed
+			for (size_t i = n; i < maxN; i++) CYBOZU_TEST_EQUAL(w[i], z[i]);
+			// z = x
+			for (size_t i = 0; i < maxN; i++) w[i] = x[i];
+			Fp::mulAddVec(w, w, y, n);
+			for (size_t i = 0; i < n; i++) CYBOZU_TEST_EQUAL(w[i], x[i] * (y + 1));
+		}
+	}
+	// y is an element of zVec or xVec
+	for (size_t i = 0; i < maxN; i++) {
+		x[i].setByCSPRNG(rg);
+		z[i].setByCSPRNG(rg);
+	}
+	const size_t posTbl[] = { 0, 3, maxN - 1 };
+	for (size_t j = 0; j < CYBOZU_NUM_OF_ARRAY(posTbl); j++) {
+		const size_t pos = posTbl[j];
+		for (size_t i = 0; i < maxN; i++) {
+			w[i] = z[i];
+			ok[i] = z[i] + x[i] * z[pos];
+		}
+		Fp::mulAddVec(w, x, w[pos], maxN);
+		CYBOZU_TEST_EQUAL_ARRAY(w, ok, maxN);
+		for (size_t i = 0; i < maxN; i++) {
+			w[i] = z[i];
+			ok[i] = z[i] + x[i] * x[pos];
+		}
+		Fp::mulAddVec(w, x, x[pos], maxN);
+		CYBOZU_TEST_EQUAL_ARRAY(w, ok, maxN);
+	}
+	CYBOZU_BENCH_C("mulAddVec(300)", 1000, Fp::mulAddVec, z, x, x[0], maxN);
+}
+
 void getMontgomeryCoeffTest()
 {
 	const mcl::fp::Op& op = Fp::getOp();
@@ -1220,6 +1291,7 @@ void mainTest()
 		invVecTest();
 		mul2Test();
 		innerProductTest();
+		mulAddVecTest();
 	sqrLoopTest();
 		cstrTest();
 		setStrTest();

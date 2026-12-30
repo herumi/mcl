@@ -828,6 +828,14 @@ void initG1onlyGLV(int curveType)
 {
 	typedef GLV1T<G1> GLV1;
 	G1::setMulVecIntOpti(mcl::ec::mulVecIntT<G1>); // GLV is not used
+#if MCL_MSM == 1 && MCL_USE_GRUMPKIN == 0
+	// the kernels of Fr::innerProduct and Fr::mulAddVec
+	if (bint::getCpuType() & bint::tAVX512_IFMA) {
+		mcl::msm::initMsmFr();
+	} else if (bint::getCpuType() & bint::tAVX_IFMA) {
+		mcl::msm_ifma::initMsmFr();
+	}
+#endif
 	if (!GLV1::useParamTbl()) return; // by the id of the primes of Fp and Fr
 	G1::setMulVecGLV(mcl::ec::mulVecGLVT<GLV1, G1>);
 	G1::setFoldVecOpti(mcl::ec::foldVecGLV1T<G1>);

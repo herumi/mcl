@@ -1334,6 +1334,14 @@ MCL_CXX_API void init(bool *pb, const mcl::CurveParam& cp)
 		if (mcl::msm_ifma::initMsm(cp.curveType, GLV1::splitRaw)) mcl::msm_ifma::initMsmG2();
 	}
 #endif
+#if MCL_MSM == 1 && MCL_USE_GRUMPKIN == 0
+	// the kernels of Fr::innerProduct and Fr::mulAddVec
+	if (bint::getCpuType() & bint::tAVX512_IFMA) {
+		mcl::msm::initMsmFr();
+	} else if (bint::getCpuType() & bint::tAVX_IFMA) {
+		mcl::msm_ifma::initMsmFr();
+	}
+#endif
 	Fp12::setPowVecGLV(powVecGLV);
 	G1::setCompressedExpression();
 	G2::setCompressedExpression();

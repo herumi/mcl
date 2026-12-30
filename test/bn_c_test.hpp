@@ -520,6 +520,67 @@ void innerProductTest()
 	CYBOZU_TEST_ASSERT(mclBnFp_isEqual(&py[5], &psum));
 }
 
+void vecOpTest()
+{
+	const size_t maxN = 300;
+	mclBnFr x[maxN], z[maxN], w[maxN], y, t;
+	mclBnFp px[maxN], pz[maxN], pw[maxN], py, pt;
+	for (size_t i = 0; i < maxN; i++) {
+		mclBnFr_setByCSPRNG(&x[i]);
+		mclBnFr_setByCSPRNG(&z[i]);
+		mclBnFp_setByCSPRNG(&px[i]);
+		mclBnFp_setByCSPRNG(&pz[i]);
+	}
+	mclBnFr_setByCSPRNG(&y);
+	mclBnFp_setByCSPRNG(&py);
+	const size_t nTbl[] = { 0, 1, 2, 7, 8, 9, 15, 16, 17, 100, maxN };
+	for (size_t j = 0; j < CYBOZU_NUM_OF_ARRAY(nTbl); j++) {
+		const size_t n = nTbl[j];
+		for (size_t i = 0; i < maxN; i++) {
+			w[i] = z[i];
+			pw[i] = pz[i];
+		}
+		CYBOZU_TEST_EQUAL(mclBnFr_vecOp(w, x, &y, n, MCL_VECOP_MUL_ADD), 0);
+		CYBOZU_TEST_EQUAL(mclBnFp_vecOp(pw, px, &py, n, MCL_VECOP_MUL_ADD), 0);
+		for (size_t i = 0; i < maxN; i++) {
+			t = z[i];
+			pt = pz[i];
+			if (i < n) {
+				mclBnFr_mul(&t, &x[i], &y);
+				mclBnFr_add(&t, &t, &z[i]);
+				mclBnFp_mul(&pt, &px[i], &py);
+				mclBnFp_add(&pt, &pt, &pz[i]);
+			}
+			CYBOZU_TEST_ASSERT(mclBnFr_isEqual(&w[i], &t));
+			CYBOZU_TEST_ASSERT(mclBnFp_isEqual(&pw[i], &pt));
+		}
+	}
+	// y is an element of z
+	for (size_t i = 0; i < maxN; i++) {
+		w[i] = z[i];
+	}
+	CYBOZU_TEST_EQUAL(mclBnFr_vecOp(w, x, &w[3], maxN, MCL_VECOP_MUL_ADD), 0);
+	for (size_t i = 0; i < maxN; i++) {
+		mclBnFr_mul(&t, &x[i], &z[3]);
+		mclBnFr_add(&t, &t, &z[i]);
+		CYBOZU_TEST_ASSERT(mclBnFr_isEqual(&w[i], &t));
+	}
+	// an unsupported mode changes nothing
+	const int badTbl[] = { -1, 1, 0x100 };
+	for (size_t j = 0; j < CYBOZU_NUM_OF_ARRAY(badTbl); j++) {
+		for (size_t i = 0; i < maxN; i++) {
+			w[i] = z[i];
+			pw[i] = pz[i];
+		}
+		CYBOZU_TEST_EQUAL(mclBnFr_vecOp(w, x, &y, maxN, badTbl[j]), -1);
+		CYBOZU_TEST_EQUAL(mclBnFp_vecOp(pw, px, &py, maxN, badTbl[j]), -1);
+		for (size_t i = 0; i < maxN; i++) {
+			CYBOZU_TEST_ASSERT(mclBnFr_isEqual(&w[i], &z[i]));
+			CYBOZU_TEST_ASSERT(mclBnFp_isEqual(&pw[i], &pz[i]));
+		}
+	}
+}
+
 void Fr_isNegativeTest()
 {
 	mclBnFr a, half, one;
@@ -1545,6 +1606,7 @@ void testAll(int curveType)
 	Fp_invVecTest();
 	Fr_invVecTest();
 	innerProductTest();
+	vecOpTest();
 	Fr_isNegativeTest();
 	Fp_isNegativeTest();
 	Fr_isOddTest();

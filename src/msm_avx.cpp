@@ -40,9 +40,11 @@
 	// the namespaces of the kernels of G1 and GG
 	#define MCL_MSM_NS_G1 msm_ifma
 	#define MCL_MSM_NS_GG msm_ifma_gg
+	#define MCL_MSM_NS_FR msm_ifma_fr
 #else
 	#define MCL_MSM_NS_G1 msm
 	#define MCL_MSM_NS_GG msm_gg
+	#define MCL_MSM_NS_FR msm_fr
 #endif
 
 // the AVX-512 code generation is enabled only for the functions defined in the regions of MCL_MSM_AVX512_BEGIN / END
@@ -77,6 +79,11 @@ bool initMsmG2()
 }
 #if MCL_USE_GRUMPKIN != 0
 bool initMsmGG(int, uint32_t (*)(Unit *a, Unit *b, const Unit *x))
+{
+	return false;
+}
+#else
+bool initMsmFr()
 {
 	return false;
 }
@@ -164,6 +171,33 @@ namespace mcl { namespace MCL_MSM_NS_G1 {
 bool initMsmGG(int curveType, uint32_t (*splitRaw)(Unit *a, Unit *b, const Unit *x))
 {
 	return MCL_MSM_NS_GG::initMsm(curveType, splitRaw);
+}
+
+} } // mcl::msm
+#else
+/*
+	the kernels of Fr::innerProduct and Fr::mulAddVec (mcl::msm_fr): only the field arithmetic of msm_avx_impl.hpp.
+	If MCL_USE_GRUMPKIN != 0, then the kernel of GG has them.
+*/
+#define MCL_MSM_FIELD_ONLY
+#define MCL_MSM_FP mcl::Fr
+#define MCL_MSM_FR mcl::Fp
+#define MCL_MSM_NS MCL_MSM_NS_FR
+#define MCL_MSM_FP_BIT MCL_FR_BIT
+#define MCL_MSM_FR_BIT MCL_FP_BIT
+#include "msm_avx_impl.hpp"
+#undef MCL_MSM_FIELD_ONLY
+#undef MCL_MSM_FP
+#undef MCL_MSM_FR
+#undef MCL_MSM_NS
+#undef MCL_MSM_FP_BIT
+#undef MCL_MSM_FR_BIT
+
+namespace mcl { namespace MCL_MSM_NS_G1 {
+
+bool initMsmFr()
+{
+	return MCL_MSM_NS_FR::initMsmField();
 }
 
 } } // mcl::msm
@@ -1254,6 +1288,102 @@ void innerProductTest(const char *name)
 #endif
 }
 
+// Fp::mulAddVec with the kernel mulAddVecKernel (Op::fp_mulAddVec) vs the simple loop
+template<class F>
+void mulAddVecTest(const char *name)
+{
+	CYBOZU_TEST_ASSERT(F::getOp().fp_mulAddVec != 0);
+	const size_t maxN = M * 5 + 3;
+	const size_t benchN = 4096;
+	std::vector<F> x(benchN), z(benchN), w(benchN), ok(benchN);
+	cybozu::XorShift rg;
+	const F m1 = -1;
+	for (int mode = 0; mode < 4; mode++) {
+		F y;
+		for (size_t i = 0; i < maxN; i++) {
+			switch (mode) {
+			case 0:
+				x[i].setByCSPRNG(rg);
+				z[i].setByCSPRNG(rg);
+				break;
+			case 1: // the max value
+				x[i] = m1;
+				z[i] = m1;
+				break;
+			default:
+				x[i] = (i % 3) == 0 ? F(0) : (i % 3) == 1 ? F(1) : m1;
+				z[i] = (i % 5) == 0 ? F(0) : (i % 5) == 1 ? m1 : F(i);
+				break;
+			}
+		}
+		switch (mode) {
+		case 0: y.setByCSPRNG(rg); break;
+		case 1: y = m1; break;
+		case 2: y = 0; break;
+		default: y = 1; break;
+		}
+		for (size_t i = 0; i < maxN; i++) {
+			ok[i] = z[i] + x[i] * y;
+		}
+		for (size_t n = 0; n <= maxN; n++) {
+			for (size_t i = 0; i < maxN; i++) w[i] = z[i];
+			F::mulAddVec(w.data(), x.data(), y, n);
+			for (size_t i = 0; i < maxN; i++) {
+				CYBOZU_TEST_EQUAL(w[i], i < n ? ok[i] : z[i]);
+			}
+			// z = x
+			for (size_t i = 0; i < maxN; i++) w[i] = x[i];
+			F::mulAddVec(w.data(), w.data(), y, n);
+			for (size_t i = 0; i < maxN; i++) {
+				CYBOZU_TEST_EQUAL(w[i], i < n ? x[i] * (y + 1) : x[i]);
+			}
+		}
+		// y is an element of z
+		for (size_t i = 0; i < maxN; i++) {
+			w[i] = z[i];
+			ok[i] = z[i] + x[i] * z[1];
+		}
+		F::mulAddVec(w.data(), x.data(), w[1], maxN);
+		for (size_t i = 0; i < maxN; i++) {
+			CYBOZU_TEST_EQUAL(w[i], ok[i]);
+		}
+	}
+#ifdef NDEBUG
+	for (size_t i = 0; i < benchN; i++) {
+		x[i].setByCSPRNG(rg);
+		z[i].setByCSPRNG(rg);
+	}
+	printf("%s ", name);
+	CYBOZU_BENCH_C("mulAddVec(4096)", 1000, F::mulAddVec, z.data(), x.data(), x[0], benchN);
+	// the simple loop
+	const mcl::fp::size3u kernel = F::getOp().fp_mulAddVec;
+	F::getOpNonConst().fp_mulAddVec = 0;
+	printf("%s ", name);
+	CYBOZU_BENCH_C("mulAddVec(4096) loop", 1000, F::mulAddVec, z.data(), x.data(), x[0], benchN);
+	F::getOpNonConst().fp_mulAddVec = kernel;
+#else
+	(void)name;
+#endif
+}
+
+CYBOZU_TEST_AUTO(mulAddVec)
+{
+	mulAddVecTest<Fp>("Fp");
+#if MCL_USE_GRUMPKIN != 0
+	// the kernel of GG is that of Fr
+	const int orgCurveType = g_rt.curveType;
+	initGrumpkin();
+	mulAddVecTest<Fp>("Fp");
+	mulAddVecTest<Fr>("Fr");
+	initPairing(*getCurveParam(orgCurveType));
+#else
+	// the kernel of Fr is mcl::msm_fr (MCL_MSM_FIELD_ONLY), which has 8 limbs if MCL_FR_BIT is 384 (see isSlowMulAddVecKernel)
+	const bool slow = MCL_FR_BIT == 384 && Fr::getOp().N <= 4;
+	CYBOZU_TEST_EQUAL(Fr::getOp().fp_mulAddVec != 0, !slow);
+	if (!slow) mulAddVecTest<Fr>("Fr");
+#endif
+}
+
 CYBOZU_TEST_AUTO(innerProduct)
 {
 	innerProductTest<Fp>("Fp");
@@ -1265,8 +1395,8 @@ CYBOZU_TEST_AUTO(innerProduct)
 	innerProductTest<Fr>("Fr");
 	initPairing(*getCurveParam(orgCurveType));
 #else
-	// no kernel of Fr
-	CYBOZU_TEST_ASSERT(Fr::getOp().fp_innerProductPre == 0);
+	// the kernel of Fr is mcl::msm_fr (MCL_MSM_FIELD_ONLY)
+	innerProductTest<Fr>("Fr");
 #endif
 }
 
@@ -1498,6 +1628,7 @@ CYBOZU_TEST_AUTO(mulEachCurves)
 			CYBOZU_TEST_ASSERT(G1::mulEachOpti == 0);
 			CYBOZU_TEST_ASSERT(G1::msmKernel == 0);
 			CYBOZU_TEST_ASSERT(Fp::getOp().fp_innerProductPre == 0);
+			CYBOZU_TEST_ASSERT(Fp::getOp().fp_mulAddVec == 0);
 			G1::setMulEachOpti(mulEachAVX512);
 			G1::setMsmKernel(getMsmKernelAVX512());
 		}

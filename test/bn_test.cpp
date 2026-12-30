@@ -461,6 +461,13 @@ CYBOZU_TEST_AUTO(naive)
 			CYBOZU_TEST_EQUAL(G1::msmKernel != 0, used);
 			CYBOZU_TEST_EQUAL(G1::mulEachOpti != 0, used);
 			CYBOZU_TEST_EQUAL(Fp::getOp().fp_innerProductPre != 0, used);
+			// the kernel of mulAddVec with 8 limbs is not used for p of 256 bits or less
+			CYBOZU_TEST_EQUAL(Fp::getOp().fp_mulAddVec != 0, enabled && MCL_FP_BIT == 256);
+#if MCL_USE_GRUMPKIN == 0
+			// the kernel of Fr has the limbs for MCL_FR_BIT
+			CYBOZU_TEST_EQUAL(Fr::getOp().fp_innerProductPre != 0, enabled && (avx512 || MCL_FR_BIT == 256));
+			CYBOZU_TEST_EQUAL(Fr::getOp().fp_mulAddVec != 0, enabled && MCL_FR_BIT == 256);
+#endif
 		}
 #endif
 		const G1 P(ts.g1.a, ts.g1.b);

@@ -260,12 +260,9 @@ struct Op {
 	u3u fp_subPre; // without modulo p
 	u3u fpDbl_addPre;
 	u3u fpDbl_subPre;
-	/*
-		the optional SIMD kernel of FpT::innerProduct (0 if none, set by initMsm of src/msm_avx_impl.hpp)
-		m = fp_innerProductPre(s, x, y, n): s[2N + 1] = sum_{i<m} x[i] y[i] as integers without the reduction
-		where x and y are the arrays of n FpT and m <= n is the number of the processed elements (m may be 0)
-	*/
+	//	the optional SIMD kernel (0 if none, set by initMsm of src/msm_avx_impl.hpp)
 	size3u fp_innerProductPre;
+	size3u fp_mulAddVec;
 	/*
 		for Fp2 = F[X] / (X^2 + u)
 		x = a + bu
@@ -355,6 +352,7 @@ struct Op {
 		fpDbl_addPre = 0;
 		fpDbl_subPre = 0;
 		fp_innerProductPre = 0;
+		fp_mulAddVec = 0;
 
 		u = 0;
 		xi_a = 0;

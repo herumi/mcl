@@ -679,6 +679,21 @@ public:
 		bint::copyN(s + N, t, N);
 		op_.fpDbl_mod(z.v_, s, op_.p);
 	}
+	// zVec[i] += xVec[i] * y: see api.md
+	static inline void mulAddVec(FpT *zVec, const FpT *xVec, const FpT& y, size_t n)
+	{
+		if (n == 0) return;
+		const FpT yy = y; // y may be changed by the update of zVec
+		size_t i = 0;
+		if (op_.fp_mulAddVec) {
+			i = op_.fp_mulAddVec(zVec[0].v_, xVec[0].v_, yy.v_, n);
+		}
+		FpT t;
+		for (; i < n; i++) {
+			mul(t, xVec[i], yy);
+			add(zVec[i], zVec[i], t);
+		}
+	}
 	static inline void inv(FpT& y, const FpT& x)
 	{
 		assert(!x.isZero());

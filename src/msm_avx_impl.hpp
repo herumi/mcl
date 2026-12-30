@@ -14,11 +14,15 @@
 	MCL_MSM_FP_BIT / MCL_MSM_FR_BIT: the max bit size of the base / scalar field (MCL_FP_BIT / MCL_FR_BIT or the swap)
 	The MsmCurvePara table (msm_avx_para.h) is shared.
 
+	MCL_MSM_FIELD_ONLY: only the field arithmetic and the kernels of Fp::innerProduct / Fp::mulAddVec are defined (initMsmField).
+	msm_avx.cpp uses it for Fr (mcl::msm_fr) if MCL_USE_GRUMPKIN == 0, where there is no curve over Fr.
+	MCL_MSM_G1 is not used, and the constants are computed from the modulus instead of the table.
+
 	The SIMD functions (Vec, Vmask, vmulL, ...) are those of avx512.hpp (M = 8 lanes) or avx_ifma.hpp (M = 4 lanes, AVX2 + AVX-IFMA):
 	msm_avx.cpp selects one of them by MCL_MSM_IFMA. The code is written by M and must not assume M = 8.
 	A set of lanes is passed as a bit pattern (the bit i for the lane i) by maskToBits / bitsToMask.
 */
-#if !defined(MCL_MSM_FP) || !defined(MCL_MSM_FR) || !defined(MCL_MSM_G1) || !defined(MCL_MSM_NS) || !defined(MCL_MSM_FP_BIT) || !defined(MCL_MSM_FR_BIT)
+#if !defined(MCL_MSM_FP) || !defined(MCL_MSM_FR) || (!defined(MCL_MSM_G1) && !defined(MCL_MSM_FIELD_ONLY)) || !defined(MCL_MSM_NS) || !defined(MCL_MSM_FP_BIT) || !defined(MCL_MSM_FR_BIT)
 	#error "msm_avx_impl.hpp must be included by msm_avx.cpp with the MCL_MSM_* macros"
 #endif
 
@@ -37,17 +41,23 @@ namespace {
 
 typedef MCL_MSM_FP Fp; // the base field
 typedef MCL_MSM_FR Fr; // the scalar field
+#ifndef MCL_MSM_FIELD_ONLY
 typedef MCL_MSM_G1 G1; // the group
 
 // the fixed-width GLV split of G1 (set by initMsm, see GLV1T::splitRaw in src/glv.hpp)
 typedef uint32_t (*SplitRawFunc)(Unit *a, Unit *b, const Unit *x);
 static SplitRawFunc g_splitRaw;
+#endif
 static const size_t glvRawN = MCL_GLV_RAW_BIT / 64; // the number of 64-bit limbs of a, b of g_splitRaw
 
 static const size_t S = sizeof(Unit)*8-1; // 63
 static const size_t W = 52;
 static const size_t M = sizeof(Vec) / sizeof(Unit); // the number of lanes (8: AVX-512, 4: AVX-IFMA)
+#ifdef MCL_MSM_FIELD_ONLY
+static const size_t N = (MCL_MSM_FP_BIT + W - 1) / W; // the number of 52-bit limbs of FpM (5 or 8)
+#else
 static const size_t N = MSM_N; // the number of 52-bit limbs of FpM (= ceil(MCL_FP_BIT / 52), 5 or 8)
+#endif
 static const size_t unitN = MCL_MSM_FP_BIT / 64; // the number of 64-bit limbs of Fp (the max size, Fp::getOp().N <= unitN)
 static const uint64_t g_mask = (uint64_t(1) << W) - 1;
 static const CYBOZU_ALIGN(64) uint64_t g_offset_[] = { 0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15 };
@@ -872,6 +882,22 @@ struct FpM : FpMT<FpM, Vmask, Vec> {
 #endif
 };
 
+// true if the kernels are slower than the generic ones (AVX-IFMA on the MCL_FP_BIT=384 build and p is 256 bits or less)
+inline bool isSlowMsmKernel(size_t pN)
+{
+	return M == 4 && N == 8 && pN <= 4;
+}
+
+/*
+	true if mulAddVecKernel is slower than the loop of Fp::mul and Fp::add: p is 256 bits or less and FpM has 8 limbs.
+	(AVX-512 IFMA, n = 4096: 106 Kclk vs 85 Kclk. innerProductPre is still faster: 31 Kclk vs 42 Kclk)
+*/
+inline bool isSlowMulAddVecKernel(size_t pN)
+{
+	return N == 8 && pN <= 4;
+}
+
+#ifndef MCL_MSM_FIELD_ONLY
 /*
 	the SIMD kernel of the batch affine addition of G1::mulVec (ec::MsmKernel, see mulVecUpdateTableBatch in src/glv.hpp)
 	AffM: a point in the layout of the kernel. x and y are N limbs of W bits in the Montgomery form of FpM (R = 2^(W N)).
@@ -2286,12 +2312,6 @@ size_t getBatchMinNAffM()
 	return (N == 8 && g_rt.pN <= 4) ? 192 : 96;
 }
 
-// true if the kernels are slower than the generic ones (AVX-IFMA on the MCL_FP_BIT=384 build and p is 256 bits or less)
-inline bool isSlowMsmKernel(size_t pN)
-{
-	return M == 4 && N == 8 && pN <= 4;
-}
-
 const ec::MsmKernel* getMsmKernelAVX512()
 {
 	static ec::MsmKernel kn = { sizeof(AffM), sizeof(AffMWork), cvtBaseAffM, addPairsAffM, addToBucketAffM, getBucketSizeAffM, 0, cvtBaseGLVAffM };
@@ -2374,6 +2394,10 @@ void mulEachAVX512(G1 *_x, const Fr *_y, size_t n)
 	the kernel of the batch affine addition (G1::setMsmKernel) and mulEachAVX512 (Jacobian, a = 0)
 	return false if the curve is not supported (AVX-512 IFMA is required)
 */
+#else
+} // namespace
+#endif // MCL_MSM_FIELD_ONLY
+
 /*
 	the kernel of Fp::innerProduct (Op::fp_innerProductPre)
 	s[2 pN + 1] = sum_{i<m} x[i] y[i] as integers (no reduction) and return m,
@@ -2444,6 +2468,135 @@ inline size_t innerProductPre(Unit *s, const Unit *x, const Unit *y, size_t n)
 	return m;
 }
 
+/*
+	d[i] (lane j) = x[j * unitN + i] for i in [0, unitN), j in [0, M), where x is an array of M Fp
+	The M elements are loaded as M Vec and transposed (it is faster than gatherFpx8).
+	The limbs beyond Fp::getOp().N may be garbage, so they are not loaded and are set to zero.
+*/
+inline void loadTransFp(Vec d[unitN], const Unit *x)
+{
+	const size_t pN = g_rt.pN;
+	for (size_t i0 = 0; i0 < unitN; i0 += M) {
+		const size_t n = (pN <= i0) ? 0 : (pN - i0 < M) ? pN - i0 : M;
+		Vec s[M], t[M];
+		if (n == M) {
+			for (size_t j = 0; j < M; j++) s[j] = vmovdqu64(x + j * unitN + i0);
+		} else {
+			const Vmask k = bitsToMask((1u << n) - 1);
+			for (size_t j = 0; j < M; j++) s[j] = vmovdqu64(k, x + j * unitN + i0);
+		}
+		transMxM(t, s);
+		for (size_t k = 0; k < M && i0 + k < unitN; k++) d[i0 + k] = t[k];
+	}
+}
+
+// x[j * unitN + i] = d[i] (lane j) for i in [0, unitN), j in [0, M)
+inline void storeTransFp(Unit *x, const Vec d[unitN])
+{
+	for (size_t i0 = 0; i0 < unitN; i0 += M) {
+		const size_t n = (unitN - i0 < M) ? unitN - i0 : M;
+		Vec s[M], t[M];
+		for (size_t k = 0; k < M; k++) s[k] = (k < n) ? d[i0 + k] : vzero();
+		transMxM(t, s);
+		if (n == M) {
+			for (size_t j = 0; j < M; j++) vmovdqu64(x + j * unitN + i0, t[j]);
+		} else {
+			const Vmask k = bitsToMask((1u << n) - 1);
+			for (size_t j = 0; j < M; j++) vmovdqu64(x + j * unitN + i0, k, t[j]);
+		}
+	}
+}
+
+/*
+	the kernel of Fp::mulAddVec (Op::fp_mulAddVec)
+	z[i] += x[i] y for i < m and return m, where m = n - (n % M) and z, x are the arrays of n Fp.
+	x[i] and z[i] are used as they are (the Montgomery form of Fp, x R64) and only y is converted to FpM (y R52),
+	so the Montgomery multiplication of FpM returns (x R64)(y R52) / R52 = x y R64, which is the form of Fp.
+*/
+inline size_t mulAddVecKernel(Unit *z, const Unit *x, const Unit *y, size_t n)
+{
+	if (n < M) return 0;
+	const size_t m = n - (n % M);
+	CYBOZU_ALIGN(64) FpA ya[M];
+	for (size_t i = 0; i < M; i++) {
+		for (size_t j = 0; j < unitN; j++) {
+			ya[i].v[j] = j < g_rt.pN ? y[j] : 0;
+		}
+	}
+	FpM ym;
+	ym.setFpA(ya);
+	for (size_t i = 0; i < m; i += M) {
+		FpM xm, zm;
+		Vec t[unitN];
+		loadTransFp(t, x + i * unitN);
+		split52bit(xm.v, t);
+		loadTransFp(t, z + i * unitN);
+		split52bit(zm.v, t);
+		FpM::mul(xm, xm, ym);
+		FpM::add(zm, zm, xm);
+		concat52bit(t, zm.v);
+		storeTransFp(z + i * unitN, t);
+	}
+	return m;
+}
+
+#ifdef MCL_MSM_FIELD_ONLY
+/*
+	register the kernels of Fp::innerProduct and Fp::mulAddVec for the current modulus of Fp (no curve).
+	The constants (p, rp and m64to52) are computed from Fp::getOp(), so every modulus in the Montgomery form
+	with bits(p) <= W N - 2 (one conditional subtraction in vmul) is supported. The other constants of g_rt are not used.
+	return false if the modulus is not supported.
+*/
+bool initMsmField()
+{
+	const mcl::fp::Op& op = Fp::getOp();
+	if (!op.isMont || op.N > unitN || op.bitSize > W * N - 2) return false;
+	if (isSlowMsmKernel(op.N)) return false;
+	struct Local {
+		// the i-th W-bit limb of x[xn]
+		static uint64_t getLimb(const Unit *x, size_t xn, size_t i)
+		{
+			const size_t bit = W * i;
+			const size_t q = bit / 64;
+			const size_t r = bit % 64;
+			uint64_t v = (q < xn) ? x[q] >> r : 0;
+			if (r + W > 64 && q + 1 < xn) v |= x[q + 1] << (64 - r);
+			return v & g_mask;
+		}
+	};
+	uint64_t ap[N];
+	for (size_t i = 0; i < N; i++) {
+		ap[i] = Local::getLimb(op.p, op.N, i);
+	}
+	const uint64_t rp = mcl::bint::getMontgomeryCoeff(ap[0], W);
+	/*
+		m64to52 = 2^s R52 mod p in W-bit limbs where R52 = 2^(W N) and s = W N - 64 pN (R52 = R64 2^s),
+		then FpM::mul(x R64, m64to52) = x R52 (FpM::setFpA). see m64to52 of src/gen_msm_para.py
+	*/
+	Fp t = 1;
+	for (size_t i = 0; i < W * N * 2 - 64 * op.N; i++) {
+		Fp::add(t, t, t);
+	}
+	mcl::fp::Block b;
+	t.getBlock(b);
+	for (size_t i = 0; i < N; i++) {
+		g_rt.m64to52u[i] = Local::getLimb(b.p, b.n, i);
+		for (size_t j = 0; j < M; j++) {
+			g_rt.ap[i * M + j] = ap[i];
+			g_rt.zero[i * M + j] = 0;
+		}
+	}
+	for (size_t j = 0; j < M; j++) {
+		g_rt.mask[j] = g_mask;
+		g_rt.rp[j] = rp;
+	}
+	g_rt.pN = op.N;
+	g_rt.curveType = -1;
+	Fp::getOpNonConst().fp_innerProductPre = innerProductPre;
+	if (!isSlowMulAddVecKernel(op.N)) Fp::getOpNonConst().fp_mulAddVec = mulAddVecKernel;
+	return true;
+}
+#else
 bool initMsm(int curveType, uint32_t (*splitRaw)(Unit *a, Unit *b, const Unit *x))
 {
 	(void)EcM::a_; // disable unused warning
@@ -2556,13 +2709,16 @@ bool initMsm(int curveType, uint32_t (*splitRaw)(Unit *a, Unit *b, const Unit *x
 	g_splitRaw = splitRaw;
 	if (isSlowMsmKernel(op.N)) return true;
 	G1::setMsmKernel(getMsmKernelAVX512());
-	if (op.isMont) Fp::getOpNonConst().fp_innerProductPre = innerProductPre;
+	if (op.isMont) {
+		Fp::getOpNonConst().fp_innerProductPre = innerProductPre;
+		if (!isSlowMulAddVecKernel(op.N)) Fp::getOpNonConst().fp_mulAddVec = mulAddVecKernel;
+	}
 	// mulEachAVX512 returns Jacobian coordinates and assumes a = 0.
 	if (G1::a_.isZero() && G1::getMode() == ec::Jacobi) {
 		G1::setMulEachOpti(mulEachAVX512);
 	}
 	return true;
 }
-
+#endif // MCL_MSM_FIELD_ONLY
 
 } } // mcl::MCL_MSM_NS
