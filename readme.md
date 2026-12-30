@@ -306,11 +306,12 @@ mklib [dll] [clang=(0|1|2)] [-256] [-grumpkin] [-grumpkin382]
 mk (-s|-d) <source file>
 ```
 - `dll`: build `bin\mcl.dll` (and `bin\mcl.lib` for import) instead of the static library `lib\mcl.lib`.
-- `clang=1` (default): build `src\base64.ll` with clang++ (`MCL_USE_LLVM=1`). clang++ (installed by the LLVM component of Visual Studio) is required.
+- `clang=2` (default): build `src\base64.ll` with clang++ (`MCL_USE_LLVM=1`), and `src\fp.cpp` and `src\msm_avx.cpp` with clang-cl instead of cl, with the same optimization options as Makefile on x64 (`CLANG_CFLAGS` in `setvar.bat`). Some functions such as `Fr::mulUnit` become faster than cl.
+  clang++ and clang-cl (installed by the LLVM component of Visual Studio) are required. If they are not found, a warning is shown and `clang=0` is used.
+- `clang=1`: build `src\base64.ll` with clang++ and the others with cl.
 - `clang=0`: build without clang++ (`src\base64.ll` is not used).
-- `clang=2`: also build `src\fp.cpp` and `src\msm_avx.cpp` with clang-cl instead of cl, with the same optimization options as Makefile on x64 (`CLANG_CFLAGS` in `setvar.bat`). Some functions such as `Fr::mulUnit` become faster.
-  `mklib` leaves `USE_CLANG=2` in the environment, and then `mk` also uses clang-cl.
-  A program that links the library built with `clang=2` requires `clang_rt.builtins-x86_64.lib` (`CLANG_RT_LIB` in `setvar.bat`, found via `clang -print-resource-dir`); `mk` adds it if `USE_CLANG=2`.
+- `mklib` leaves `USE_CLANG` in the environment, and then `mk` uses the same compiler (clang-cl if `USE_CLANG` is 2 or not defined; it warns and uses cl if clang-cl is not found).
+  A program that links the library built with `clang=2` requires `clang_rt.builtins-x86_64.lib` (`CLANG_RT_LIB` in `setvar.bat`, found via `clang -print-resource-dir`); `mk` adds it if clang is found.
 - `-256`: build with `MCL_FP_BIT=256` (BN254, secp256k1, ...) into `obj256\` and `lib\mcl256.lib` (`bin\mcl256.dll` and `bin\mcl256.lib` with `dll`) instead of `obj\` and `lib\mcl.lib` (`MCL_FP_BIT=384`), so that both libraries can coexist.
 - `-grumpkin`: also define `MCL_USE_GRUMPKIN=1` (the curve `GG`, Grumpkin). It requires `-256`.
   `mklib` leaves `MCL_FP_BIT` and `MCL_USE_GRUMPKIN` in the environment, and then `mk` compiles with the same flags and links `lib\mcl256.lib` (`bin\mcl256.lib`).
