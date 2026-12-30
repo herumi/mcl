@@ -6,9 +6,9 @@
 	http://opensource.org/licenses/BSD-3-Clause
 
 	This file is included twice by msm_avx.cpp: for G1 (the base field Fp, the scalar field Fr) and
-	for GG (Grumpkin: the base field Fr, the scalar field Fp, only if MCL_FP_BIT=256).
+	for GG (Grumpkin / Grumpkin382: the base field Fr, the scalar field Fp, only if MCL_USE_GRUMPKIN != 0).
 	The runtime constants of the curve (g_rt) are the static globals of each namespace, so the two kernels
-	can be registered at the same time (G1 of BN_SNARK1 and GG for the 2-cycle).
+	can be registered at the same time (G1 of BN_SNARK1 / BN382 and GG for the 2-cycle).
 	MCL_MSM_FP: the base field (mcl::Fp / mcl::Fr), MCL_MSM_FR: the scalar field (mcl::Fr / mcl::Fp),
 	MCL_MSM_G1: the group (mcl::G1 / mcl::GG), MCL_MSM_NS: the namespace in mcl (msm / msm_gg),
 	MCL_MSM_FP_BIT / MCL_MSM_FR_BIT: the max bit size of the base / scalar field (MCL_FP_BIT / MCL_FR_BIT or the swap)
