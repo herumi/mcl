@@ -211,7 +211,16 @@ elseif(MSVC)
 
 	# Set /Brepro for reproducible builds in linker flags
 	set(CMAKE_SHARED_LINKER_FLAGS "${CMAKE_SHARED_LINKER_FLAGS} /Brepro")
-	set(CMAKE_STATIC_LINKER_FLAGS "${CMAKE_STATIC_LINKER_FLAGS} /Brepro")
+	if(CMAKE_CXX_COMPILER_ID MATCHES "Clang")
+		# llvm-lib is deterministic by default and takes /Brepro for a file name.
+		# clang-cl calls __udivti3 etc. (128-bit division in bint.hpp), which are in clang_rt.builtins.
+		execute_process(COMMAND "${CMAKE_CXX_COMPILER}" /clang:-print-resource-dir
+			OUTPUT_VARIABLE MCL_CLANG_RESOURCE_DIR OUTPUT_STRIP_TRAILING_WHITESPACE)
+		file(TO_CMAKE_PATH "${MCL_CLANG_RESOURCE_DIR}" MCL_CLANG_RESOURCE_DIR)
+		target_link_libraries(mcl PRIVATE "${MCL_CLANG_RESOURCE_DIR}/lib/windows/clang_rt.builtins-x86_64.lib")
+	else()
+		set(CMAKE_STATIC_LINKER_FLAGS "${CMAKE_STATIC_LINKER_FLAGS} /Brepro")
+	endif()
 
 	# Set mklib.bat compatible static linker flags for x64 Windows
 	if(CMAKE_SYSTEM_PROCESSOR STREQUAL "AMD64")
