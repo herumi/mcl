@@ -549,6 +549,10 @@ MCL_DLL_API void mclBnG1_mulEach(mclBnG1 *x, const mclBnFr *y, mclSize n);
 MCL_DLL_API mclSize mclBnFr_invVec(mclBnFr *y, const mclBnFr *x, mclSize n);
 MCL_DLL_API mclSize mclBnFp_invVec(mclBnFp *y, const mclBnFp *x, mclSize n);
 
+// z = sum_{i=0}^{n-1} x[i] y[i] (z = 0 if n = 0). z may be an element of x or y.
+MCL_DLL_API void mclBnFr_innerProduct(mclBnFr *z, const mclBnFr *x, const mclBnFr *y, mclSize n);
+MCL_DLL_API void mclBnFp_innerProduct(mclBnFp *z, const mclBnFp *x, const mclBnFp *y, mclSize n);
+
 // y[i] = normalize(x[i]): [X:Y:Z] -> [x:y:1] or 0 where (x, y) is Affine coordinate
 MCL_DLL_API void mclBnG1_normalizeVec(mclBnG1 *y, const mclBnG1 *x, mclSize n);
 MCL_DLL_API void mclBnG2_normalizeVec(mclBnG2 *y, const mclBnG2 *x, mclSize n);

@@ -939,6 +939,16 @@ mclSize mclBnFp_invVec(mclBnFp *y, const mclBnFp *x, mclSize n)
 	return mcl::invVec(cast(y), cast(x), n);
 }
 
+void mclBnFr_innerProduct(mclBnFr *z, const mclBnFr *x, const mclBnFr *y, mclSize n)
+{
+	Fr::innerProduct(*cast(z), cast(x), cast(y), n);
+}
+
+void mclBnFp_innerProduct(mclBnFp *z, const mclBnFp *x, const mclBnFp *y, mclSize n)
+{
+	Fp::innerProduct(*cast(z), cast(x), cast(y), n);
+}
+
 void mclBnG1_normalizeVec(mclBnG1 *y, const mclBnG1 *x, mclSize n)
 {
 	mcl::ec::normalizeVec(cast(y), cast(x), n);

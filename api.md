@@ -588,6 +588,20 @@ T::inv(T& y, const T& x);
 mcl::invVec(T y[], const T x[], size_t n);
 ```
 
+### inner product of `Fr`, `Fp`
+```c
+void mclBnFr_innerProduct(mclBnFr *z, const mclBnFr *x, const mclBnFr *y, mclSize n);
+void mclBnFp_innerProduct(mclBnFp *z, const mclBnFp *x, const mclBnFp *y, mclSize n);
+```
+C++
+```cpp
+T::innerProduct(T& z, const T *x, const T *y, size_t n);
+```
+
+- z = sum_{i=0}^{n-1} x[i] y[i]. z = 0 if n = 0. `z` may be an element of `x` or `y`.
+- It is faster than a loop of `mul` and `add` because the products are added without the reduction and the sum is reduced only once.
+- It is sequential. Split the range and add the results to run it in parallel.
+
 ### pow of `Fr`, `Fp`
 - `pow(z, x, y)` means `z = x^y`.
 - `powArray(z, x, y, ySize)` means z = x^y where y is a little endian `ySize`-byte sequence.

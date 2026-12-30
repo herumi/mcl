@@ -489,6 +489,37 @@ void Fr_invVecTest()
 	CYBOZU_TEST_EQUAL(doneN, n-c);
 }
 
+void innerProductTest()
+{
+	const size_t maxN = 300;
+	mclBnFr x[maxN], y[maxN], z, sum, t;
+	mclBnFp px[maxN], py[maxN], pz, psum, pt;
+	for (size_t i = 0; i < maxN; i++) {
+		mclBnFr_setByCSPRNG(&x[i]);
+		mclBnFr_setByCSPRNG(&y[i]);
+		mclBnFp_setByCSPRNG(&px[i]);
+		mclBnFp_setByCSPRNG(&py[i]);
+	}
+	mclBnFr_clear(&sum);
+	mclBnFp_clear(&psum);
+	for (size_t n = 0; n <= maxN; n++) {
+		mclBnFr_innerProduct(&z, x, y, n);
+		CYBOZU_TEST_ASSERT(mclBnFr_isEqual(&z, &sum));
+		mclBnFp_innerProduct(&pz, px, py, n);
+		CYBOZU_TEST_ASSERT(mclBnFp_isEqual(&pz, &psum));
+		if (n == maxN) break;
+		mclBnFr_mul(&t, &x[n], &y[n]);
+		mclBnFr_add(&sum, &sum, &t);
+		mclBnFp_mul(&pt, &px[n], &py[n]);
+		mclBnFp_add(&psum, &psum, &pt);
+	}
+	// the output is an element of the input
+	mclBnFr_innerProduct(&x[3], x, y, maxN);
+	CYBOZU_TEST_ASSERT(mclBnFr_isEqual(&x[3], &sum));
+	mclBnFp_innerProduct(&py[5], px, py, maxN);
+	CYBOZU_TEST_ASSERT(mclBnFp_isEqual(&py[5], &psum));
+}
+
 void Fr_isNegativeTest()
 {
 	mclBnFr a, half, one;
@@ -1513,6 +1544,7 @@ void testAll(int curveType)
 	GT_invTest();
 	Fp_invVecTest();
 	Fr_invVecTest();
+	innerProductTest();
 	Fr_isNegativeTest();
 	Fp_isNegativeTest();
 	Fr_isOddTest();
