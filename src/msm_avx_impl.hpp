@@ -2374,6 +2374,76 @@ void mulEachAVX512(G1 *_x, const Fr *_y, size_t n)
 	the kernel of the batch affine addition (G1::setMsmKernel) and mulEachAVX512 (Jacobian, a = 0)
 	return false if the curve is not supported (AVX-512 IFMA is required)
 */
+/*
+	the kernel of Fp::innerProduct (Op::fp_innerProductPre)
+	s[2 pN + 1] = sum_{i<m} x[i] y[i] as integers (no reduction) and return m,
+	where m = n - (n % M) (m = 0 if n is small), pN = Fp::getOp().N and x, y are the arrays of n Fp.
+	The M elements are split into N 52-bit limbs and the N^2 products are added to 2N + 1 columns of 64 bits.
+	A product adds at most 2N values less than 2^W to a column, so the columns are normalized
+	every innerProductBlockN products (innerProductBlockN 2N 2^W + 2^W < 2^64).
+	The value does not depend on the modulus and the Montgomery form: the caller reduces the sum.
+*/
+static const size_t innerProductBlockN = 128;
+static const size_t innerProductMinN = 2 * M;
+
+inline size_t innerProductPre(Unit *s, const Unit *x, const Unit *y, size_t n)
+{
+	const size_t CN = N * 2 + 1; // the number of the columns
+	const size_t pN = g_rt.pN;
+	const size_t outN = pN * 2 + 1;
+	mcl::bint::clearN(s, outN);
+	if (n < innerProductMinN) return 0;
+	const size_t m = n - (n % M);
+	const Vec& idx = pickUpFp();
+	const Vec mask = vpbroadcastq(g_mask);
+	Vec acc[CN];
+	for (size_t i = 0; i < CN; i++) acc[i] = vzero();
+	size_t i = 0;
+	while (i < m) {
+		const size_t end = (std::min)(m, i + innerProductBlockN * M);
+		for (; i < end; i += M) {
+			Vec t[unitN], a[N], b[N];
+			gatherFpx8(t, x + i * unitN, idx);
+			split52bit(a, t);
+			gatherFpx8(t, y + i * unitN, idx);
+			split52bit(b, t);
+			for (size_t j = 0; j < N; j++) {
+				for (size_t k = 0; k < N; k++) {
+					acc[j + k] = vmulL(a[j], b[k], acc[j + k]);
+					acc[j + k + 1] = vmulH(a[j], b[k], acc[j + k + 1]);
+				}
+			}
+		}
+		// normalize the columns except the top one
+		for (size_t j = 0; j < CN - 1; j++) {
+			acc[j + 1] = vpaddq(acc[j + 1], vpsrlq(acc[j], W));
+			acc[j] = vpandq(acc[j], mask);
+		}
+	}
+	// add the lanes: each column is less than M 2^W except the top one
+	uint64_t v[CN];
+	for (size_t j = 0; j < CN; j++) {
+		CYBOZU_ALIGN(64) uint64_t buf[M];
+		vmovdqu64(buf, acc[j]);
+		uint64_t sum = 0;
+		for (size_t k = 0; k < M; k++) sum += buf[k];
+		v[j] = sum;
+	}
+	for (size_t j = 0; j < CN - 1; j++) {
+		v[j + 1] += v[j] >> W;
+		v[j] &= g_mask;
+	}
+	// 52-bit limbs to 64-bit units (the value is less than m p^2, so it fits in outN units)
+	for (size_t j = 0; j < CN; j++) {
+		const size_t bit = W * j;
+		const size_t w = bit / 64;
+		const size_t sh = bit % 64;
+		if (w < outN) s[w] |= v[j] << sh;
+		if (sh > 0 && w + 1 < outN) s[w + 1] |= v[j] >> (64 - sh);
+	}
+	return m;
+}
+
 bool initMsm(int curveType, uint32_t (*splitRaw)(Unit *a, Unit *b, const Unit *x))
 {
 	(void)EcM::a_; // disable unused warning
@@ -2485,6 +2555,7 @@ bool initMsm(int curveType, uint32_t (*splitRaw)(Unit *a, Unit *b, const Unit *x
 	}
 	g_splitRaw = splitRaw;
 	if (!isSlowMsmKernel(op.N)) G1::setMsmKernel(getMsmKernelAVX512());
+	if (op.isMont) Fp::getOpNonConst().fp_innerProductPre = innerProductPre;
 	// mulEachAVX512 returns Jacobian coordinates and assumes a = 0.
 	if (G1::a_.isZero() && G1::getMode() == ec::Jacobi) {
 		G1::setMulEachOpti(mulEachAVX512);

@@ -125,6 +125,7 @@ typedef void (*void4u)(Unit*, const Unit*, const Unit*, const Unit*);
 
 typedef Unit (*u1uII)(Unit*, Unit, Unit);
 typedef Unit (*u3u)(Unit*, const Unit*, const Unit*);
+typedef size_t (*size3u)(Unit*, const Unit*, const Unit*, size_t);
 typedef Unit (*u2uI)(Unit*, const Unit *, Unit);
 
 /*
@@ -260,6 +261,12 @@ struct Op {
 	u3u fpDbl_addPre;
 	u3u fpDbl_subPre;
 	/*
+		the optional SIMD kernel of FpT::innerProduct (0 if none, set by initMsm of src/msm_avx_impl.hpp)
+		m = fp_innerProductPre(s, x, y, n): s[2N + 1] = sum_{i<m} x[i] y[i] as integers without the reduction
+		where x and y are the arrays of n FpT and m <= n is the number of the processed elements (m may be 0)
+	*/
+	size3u fp_innerProductPre;
+	/*
 		for Fp2 = F[X] / (X^2 + u)
 		x = a + bu
 	*/
@@ -347,6 +354,7 @@ struct Op {
 		fp_subPre = 0;
 		fpDbl_addPre = 0;
 		fpDbl_subPre = 0;
+		fp_innerProductPre = 0;
 
 		u = 0;
 		xi_a = 0;

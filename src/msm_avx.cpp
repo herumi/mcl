@@ -1195,6 +1195,74 @@ CYBOZU_TEST_AUTO(cvtBaseGLV)
 }
 
 // the cost of addPairsAffM per pair
+// Fp::innerProduct with the kernel innerProductPre (Op::fp_innerProductPre) vs the simple loop
+template<class F>
+void innerProductTest(const char *name)
+{
+	CYBOZU_TEST_ASSERT(F::getOp().fp_innerProductPre != 0);
+	const size_t maxN = innerProductBlockN * M * 3 + M + 3; // three blocks and the rest
+	std::vector<F> x(maxN), y(maxN);
+	cybozu::XorShift rg;
+	const F m1 = -1;
+	for (int mode = 0; mode < 3; mode++) {
+		for (size_t i = 0; i < maxN; i++) {
+			switch (mode) {
+			case 0:
+				x[i].setByCSPRNG(rg);
+				y[i].setByCSPRNG(rg);
+				break;
+			case 1: // the max value
+				x[i] = m1;
+				y[i] = m1;
+				break;
+			default:
+				x[i] = (i % 3) == 0 ? F(0) : (i % 3) == 1 ? F(1) : m1;
+				y[i].setByCSPRNG(rg);
+				break;
+			}
+		}
+		F ok = 0;
+		size_t pos = 0;
+		const size_t nTbl[] = {
+			0, 1, 3, 4, M - 1, M, M + 1, innerProductMinN - 1, innerProductMinN, innerProductMinN + 1, innerProductMinN + M - 1, innerProductMinN + M,
+			innerProductBlockN * M - 1, innerProductBlockN * M, innerProductBlockN * M + 1, innerProductBlockN * M + M,
+			innerProductBlockN * M * 2, maxN,
+		};
+		for (size_t j = 0; j < CYBOZU_NUM_OF_ARRAY(nTbl); j++) {
+			const size_t n = nTbl[j];
+			for (; pos < n; pos++) {
+				ok += x[pos] * y[pos];
+			}
+			F z = 123;
+			F::innerProduct(z, x.data(), y.data(), n);
+			CYBOZU_TEST_EQUAL(z, ok);
+		}
+	}
+#ifdef NDEBUG
+	F z;
+	printf("%s ", name);
+	CYBOZU_BENCH_C("innerProduct(4096)", 1000, F::innerProduct, z, x.data(), y.data(), 4096);
+#else
+	(void)name;
+#endif
+}
+
+CYBOZU_TEST_AUTO(innerProduct)
+{
+	innerProductTest<Fp>("Fp");
+#if MCL_USE_GRUMPKIN != 0
+	// the kernel of GG is that of Fr
+	const int orgCurveType = g_rt.curveType;
+	initGrumpkin();
+	innerProductTest<Fp>("Fp");
+	innerProductTest<Fr>("Fr");
+	initPairing(*getCurveParam(orgCurveType));
+#else
+	// no kernel of Fr
+	CYBOZU_TEST_ASSERT(Fr::getOp().fp_innerProductPre == 0);
+#endif
+}
+
 CYBOZU_TEST_AUTO(kernelBench)
 {
 #ifdef NDEBUG

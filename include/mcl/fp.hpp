@@ -637,6 +637,7 @@ public:
 		z = sum_{i<n} xVec[i] yVec[i]
 		z = 0 if n = 0. z may be an element of xVec or yVec.
 		The products of 2N units are added without the reduction and the sum is reduced only once.
+		The sum is computed by the SIMD kernel if op_.fp_innerProductPre is set (AVX-512 IFMA / AVX-IFMA, see src/msm_avx_impl.hpp).
 		A simple loop is used for small n, and if Fp is not in the Montgomery form or Modp does not support p (e.g., secp256k1).
 	*/
 	static inline void innerProduct(FpT& z, const FpT *xVec, const FpT *yVec, size_t n)
@@ -657,9 +658,15 @@ public:
 		const bint::u_ppp add = bint::get_add(N2);
 		Unit s[maxSize * 2 + 1];
 		Unit t[maxSize * 2];
-		bint::clearN(s, N2);
-		Unit c = 0;
-		for (size_t i = 0; i < n; i++) {
+		size_t i = 0;
+		if (op_.fp_innerProductPre) {
+			// the SIMD kernel processes the first i elements (i may be 0)
+			i = op_.fp_innerProductPre(s, xVec[0].v_, yVec[0].v_, n);
+		} else {
+			bint::clearN(s, N2 + 1);
+		}
+		Unit c = s[N2];
+		for (; i < n; i++) {
 			mul(t, xVec[i].v_, yVec[i].v_);
 			c += add(s, s, t);
 		}
