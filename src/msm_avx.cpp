@@ -1201,11 +1201,13 @@ void innerProductTest(const char *name)
 {
 	CYBOZU_TEST_ASSERT(F::getOp().fp_innerProductPre != 0);
 	const size_t maxN = innerProductBlockN * M * 3 + M + 3; // three blocks and the rest
-	std::vector<F> x(maxN), y(maxN);
+	const size_t benchN = 4096;
+	const size_t allN = (std::max)(maxN, benchN);
+	std::vector<F> x(allN), y(allN);
 	cybozu::XorShift rg;
 	const F m1 = -1;
 	for (int mode = 0; mode < 3; mode++) {
-		for (size_t i = 0; i < maxN; i++) {
+		for (size_t i = 0; i < allN; i++) {
 			switch (mode) {
 			case 0:
 				x[i].setByCSPRNG(rg);
@@ -1230,6 +1232,10 @@ void innerProductTest(const char *name)
 		};
 		for (size_t j = 0; j < CYBOZU_NUM_OF_ARRAY(nTbl); j++) {
 			const size_t n = nTbl[j];
+			if (n < pos) { // nTbl is not sorted if M = 4
+				ok = 0;
+				pos = 0;
+			}
 			for (; pos < n; pos++) {
 				ok += x[pos] * y[pos];
 			}
@@ -1241,9 +1247,10 @@ void innerProductTest(const char *name)
 #ifdef NDEBUG
 	F z;
 	printf("%s ", name);
-	CYBOZU_BENCH_C("innerProduct(4096)", 1000, F::innerProduct, z, x.data(), y.data(), 4096);
+	CYBOZU_BENCH_C("innerProduct(4096)", 1000, F::innerProduct, z, x.data(), y.data(), benchN);
 #else
 	(void)name;
+	(void)benchN;
 #endif
 }
 
@@ -1487,6 +1494,13 @@ CYBOZU_TEST_AUTO(mulEachCurves)
 			setParam(P, x, n, rg);
 		}
 		printf("%s mulEachOpti=%d\n", tbl[ti].name, G1::mulEachOpti != 0);
+		if (isSlowMsmKernel(Fp::getOp().N)) {
+			CYBOZU_TEST_ASSERT(G1::mulEachOpti == 0);
+			CYBOZU_TEST_ASSERT(G1::msmKernel == 0);
+			CYBOZU_TEST_ASSERT(Fp::getOp().fp_innerProductPre == 0);
+			G1::setMulEachOpti(mulEachAVX512);
+			G1::setMsmKernel(getMsmKernelAVX512());
+		}
 		CYBOZU_TEST_ASSERT(G1::mulEachOpti != 0);
 		CYBOZU_TEST_EQUAL(g_rt.curveType, curveType);
 		P[5].clear();

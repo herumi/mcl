@@ -455,10 +455,12 @@ CYBOZU_TEST_AUTO(naive)
 		if (ts.cp == mcl::BN254 || ts.cp == mcl::BN_SNARK1) {
 			// the kernel of IFMA
 			const bool enabled = (mcl::bint::getCpuType() & (mcl::bint::tAVX512_IFMA | mcl::bint::tAVX_IFMA)) != 0;
-			// the kernel of mulVec is not used by AVX-IFMA on the MCL_FP_BIT=384 build
+			// the kernels are not used by AVX-IFMA on the MCL_FP_BIT=384 build
 			const bool avx512 = (mcl::bint::getCpuType() & mcl::bint::tAVX512_IFMA) != 0;
-			CYBOZU_TEST_EQUAL(G1::msmKernel != 0, enabled && (avx512 || MCL_FP_BIT == 256));
-			CYBOZU_TEST_EQUAL(G1::mulEachOpti != 0, enabled);
+			const bool used = enabled && (avx512 || MCL_FP_BIT == 256);
+			CYBOZU_TEST_EQUAL(G1::msmKernel != 0, used);
+			CYBOZU_TEST_EQUAL(G1::mulEachOpti != 0, used);
+			CYBOZU_TEST_EQUAL(Fp::getOp().fp_innerProductPre != 0, used);
 		}
 #endif
 		const G1 P(ts.g1.a, ts.g1.b);

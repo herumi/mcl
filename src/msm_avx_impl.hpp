@@ -2286,7 +2286,7 @@ size_t getBatchMinNAffM()
 	return (N == 8 && g_rt.pN <= 4) ? 192 : 96;
 }
 
-// true if the kernel of mulVec is slower than the generic one (AVX-IFMA on the MCL_FP_BIT=384 build and p is 256 bits or less)
+// true if the kernels are slower than the generic ones (AVX-IFMA on the MCL_FP_BIT=384 build and p is 256 bits or less)
 inline bool isSlowMsmKernel(size_t pN)
 {
 	return M == 4 && N == 8 && pN <= 4;
@@ -2554,7 +2554,8 @@ bool initMsm(int curveType, uint32_t (*splitRaw)(Unit *a, Unit *b, const Unit *x
 	default: g_rt.specialB = mcl::ec::local::GenericB; break;
 	}
 	g_splitRaw = splitRaw;
-	if (!isSlowMsmKernel(op.N)) G1::setMsmKernel(getMsmKernelAVX512());
+	if (isSlowMsmKernel(op.N)) return true;
+	G1::setMsmKernel(getMsmKernelAVX512());
 	if (op.isMont) Fp::getOpNonConst().fp_innerProductPre = innerProductPre;
 	// mulEachAVX512 returns Jacobian coordinates and assumes a = 0.
 	if (G1::a_.isZero() && G1::getMode() == ec::Jacobi) {
