@@ -257,10 +257,10 @@ CYBOZU_TEST_AUTO(mulVec)
 			// C API
 			mclBnGG *cR = reinterpret_cast<mclBnGG*>(&Q2);
 			const mclBnGG *cx = reinterpret_cast<const mclBnGG*>(xVec.data());
-			mclBnGG_mulVecI64MT(cR, cx, sVec.data(), n, 1);
+			CYBOZU_TEST_EQUAL(mclBnGG_mulVecIntMT(cR, cx, sVec.data(), n, 1, MCL_MULVEC_I64), 0);
 			naiveMulVec(Q1, xVec.data(), fs.data(), n);
 			CYBOZU_TEST_EQUAL(Q2, Q1);
-			mclBnGG_mulVecU64MT(cR, cx, uVec.data(), n, 0);
+			CYBOZU_TEST_EQUAL(mclBnGG_mulVecIntMT(cR, cx, uVec.data(), n, 0, MCL_MULVEC_U64), 0);
 			naiveMulVec(Q1, xVec.data(), fu.data(), n);
 			CYBOZU_TEST_EQUAL(Q2, Q1);
 		}

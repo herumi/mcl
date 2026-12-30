@@ -1543,15 +1543,20 @@ void mulVecTest()
 		}
 		const mclSize cpuTbl[] = { 1, 0, 3 };
 		for (size_t j = 0; j < CYBOZU_NUM_OF_ARRAY(cpuTbl); j++) {
-			mclBnG1_mulVecI64MT(&t1, x1Vec, sVec, N, cpuTbl[j]);
+			CYBOZU_TEST_EQUAL(mclBnG1_mulVecIntMT(&t1, x1Vec, sVec, N, cpuTbl[j], MCL_MULVEC_I64), 0);
 			CYBOZU_TEST_ASSERT(mclBnG1_isEqual(&t1, &s1));
-			mclBnG1_mulVecU64MT(&t1, x1Vec, uVec, N, cpuTbl[j]);
+			CYBOZU_TEST_EQUAL(mclBnG1_mulVecIntMT(&t1, x1Vec, uVec, N, cpuTbl[j], MCL_MULVEC_U64), 0);
 			CYBOZU_TEST_ASSERT(mclBnG1_isEqual(&t1, &u1));
-			mclBnG2_mulVecI64MT(&t2, x2Vec, sVec, N, cpuTbl[j]);
+			CYBOZU_TEST_EQUAL(mclBnG2_mulVecIntMT(&t2, x2Vec, sVec, N, cpuTbl[j], MCL_MULVEC_I64), 0);
 			CYBOZU_TEST_ASSERT(mclBnG2_isEqual(&t2, &s2));
-			mclBnG2_mulVecU64MT(&t2, x2Vec, uVec, N, cpuTbl[j]);
+			CYBOZU_TEST_EQUAL(mclBnG2_mulVecIntMT(&t2, x2Vec, uVec, N, cpuTbl[j], MCL_MULVEC_U64), 0);
 			CYBOZU_TEST_ASSERT(mclBnG2_isEqual(&t2, &u2));
 		}
+		// an unsupported mode changes nothing
+		CYBOZU_TEST_EQUAL(mclBnG1_mulVecIntMT(&t1, x1Vec, uVec, N, 1, 2), -1);
+		CYBOZU_TEST_ASSERT(mclBnG1_isEqual(&t1, &u1));
+		CYBOZU_TEST_EQUAL(mclBnG2_mulVecIntMT(&t2, x2Vec, uVec, N, 1, -1), -1);
+		CYBOZU_TEST_ASSERT(mclBnG2_isEqual(&t2, &u2));
 	}
 	mclBnGT_powVec(&zt, xtVec, yVec, N);
 	mclBnG1_mulEach(x1Vec2, yVec, N);

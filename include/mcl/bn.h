@@ -571,11 +571,11 @@ MCL_DLL_API void mclBn_millerLoopVec(mclBnGT *z, const mclBnG1 *x, const mclBnG2
 MCL_DLL_API void mclBn_millerLoopVecMT(mclBnGT *z, const mclBnG1 *x, const mclBnG2 *y, mclSize n, mclSize cpuN);
 MCL_DLL_API void mclBnG1_mulVecMT(mclBnG1 *z, const mclBnG1 *x, const mclBnFr *y, mclSize n, mclSize cpuN);
 MCL_DLL_API void mclBnG2_mulVecMT(mclBnG2 *z, const mclBnG2 *x, const mclBnFr *y, mclSize n, mclSize cpuN);
-// z = sum_{i=0}^{n-1} y[i] x[i] for the 64-bit integers y[i] (the rule of cpuN is the same as mulVecMT, 1: sequential): see api.md
-MCL_DLL_API void mclBnG1_mulVecI64MT(mclBnG1 *z, const mclBnG1 *x, const int64_t *y, mclSize n, mclSize cpuN);
-MCL_DLL_API void mclBnG1_mulVecU64MT(mclBnG1 *z, const mclBnG1 *x, const uint64_t *y, mclSize n, mclSize cpuN);
-MCL_DLL_API void mclBnG2_mulVecI64MT(mclBnG2 *z, const mclBnG2 *x, const int64_t *y, mclSize n, mclSize cpuN);
-MCL_DLL_API void mclBnG2_mulVecU64MT(mclBnG2 *z, const mclBnG2 *x, const uint64_t *y, mclSize n, mclSize cpuN);
+// z = sum_{i=0}^{n-1} y[i] x[i] for the integers y[i] whose type is selected by mode: see api.md
+#define MCL_MULVEC_U64 0 // y is const uint64_t*
+#define MCL_MULVEC_I64 1 // y is const int64_t*
+MCL_DLL_API int mclBnG1_mulVecIntMT(mclBnG1 *z, const mclBnG1 *x, const void *y, mclSize n, mclSize cpuN, int mode);
+MCL_DLL_API int mclBnG2_mulVecIntMT(mclBnG2 *z, const mclBnG2 *x, const void *y, mclSize n, mclSize cpuN, int mode);
 // free the work buffers which mulVec keeps for the next call (about the peak work size of the largest mulVec so far): see api.md
 MCL_DLL_API void mclBn_freeMulVecBuffer(void);
 
@@ -661,9 +661,7 @@ MCL_DLL_API void mclBnGG_mulCT(mclBnGG *z, const mclBnGG *x, const mclBnFp *y);
 MCL_DLL_API void mclBnGG_mulVec(mclBnGG *z, const mclBnGG *x, const mclBnFp *y, mclSize n);
 // multi thread version of mclBnGG_mulVec with cpuN threads (the number of the processors if cpuN = 0): see api.md
 MCL_DLL_API void mclBnGG_mulVecMT(mclBnGG *z, const mclBnGG *x, const mclBnFp *y, mclSize n, mclSize cpuN);
-// z = sum_{i=0}^{n-1} y[i] x[i] for the 64-bit integers y[i] (the rule of cpuN is the same as mulVecMT, 1: sequential): see api.md
-MCL_DLL_API void mclBnGG_mulVecI64MT(mclBnGG *z, const mclBnGG *x, const int64_t *y, mclSize n, mclSize cpuN);
-MCL_DLL_API void mclBnGG_mulVecU64MT(mclBnGG *z, const mclBnGG *x, const uint64_t *y, mclSize n, mclSize cpuN);
+MCL_DLL_API int mclBnGG_mulVecIntMT(mclBnGG *z, const mclBnGG *x, const void *y, mclSize n, mclSize cpuN, int mode);
 // x[i] *= y[i]
 MCL_DLL_API void mclBnGG_mulEach(mclBnGG *x, const mclBnFp *y, mclSize n);
 // y[i] = normalize(x[i]): [X:Y:Z] -> [x:y:1] or 0 where (x, y) is Affine coordinate

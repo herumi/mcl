@@ -179,8 +179,7 @@ void mclBnGG_mul(mclBnGG *z, const mclBnGG *x, const mclBnFp *y);
 void mclBnGG_mulCT(mclBnGG *z, const mclBnGG *x, const mclBnFp *y);
 void mclBnGG_mulVec(mclBnGG *z, const mclBnGG *x, const mclBnFp *y, mclSize n);
 void mclBnGG_mulVecMT(mclBnGG *z, const mclBnGG *x, const mclBnFp *y, mclSize n, mclSize cpuN);
-void mclBnGG_mulVecI64MT(mclBnGG *z, const mclBnGG *x, const int64_t *y, mclSize n, mclSize cpuN);
-void mclBnGG_mulVecU64MT(mclBnGG *z, const mclBnGG *x, const uint64_t *y, mclSize n, mclSize cpuN);
+int mclBnGG_mulVecIntMT(mclBnGG *z, const mclBnGG *x, const void *y, mclSize n, mclSize cpuN, int mode);
 void mclBnGG_mulEach(mclBnGG *x, const mclBnFp *y, mclSize n);
 void mclBnGG_normalizeVec(mclBnGG *y, const mclBnGG *x, mclSize n);
 ```
@@ -756,10 +755,10 @@ The rule: `mulVec`, `millerLoopVec` and `powVec` are always sequential (they are
 - `mcl::ec::ParallelFor` (the pair of `f` and `maxThreads`) and `getParallelForOrThread(cpuN)` are how the library passes the chosen parallel-for to the MSM backends: they are not needed by the caller.
 ### multi-scalar multiplication of 64-bit integers
 ```c
-void mclBnG1_mulVecI64MT(mclBnG1 *z, const mclBnG1 *x, const int64_t *y, mclSize n, mclSize cpuN);
-void mclBnG1_mulVecU64MT(mclBnG1 *z, const mclBnG1 *x, const uint64_t *y, mclSize n, mclSize cpuN);
-void mclBnG2_mulVecI64MT(mclBnG2 *z, const mclBnG2 *x, const int64_t *y, mclSize n, mclSize cpuN);
-void mclBnG2_mulVecU64MT(mclBnG2 *z, const mclBnG2 *x, const uint64_t *y, mclSize n, mclSize cpuN);
+#define MCL_MULVEC_U64 0 // y is const uint64_t*
+#define MCL_MULVEC_I64 1 // y is const int64_t*
+int mclBnG1_mulVecIntMT(mclBnG1 *z, const mclBnG1 *x, const void *y, mclSize n, mclSize cpuN, int mode);
+int mclBnG2_mulVecIntMT(mclBnG2 *z, const mclBnG2 *x, const void *y, mclSize n, mclSize cpuN, int mode);
 ```
 C++
 ```cpp
@@ -769,7 +768,8 @@ T::mulVecIntMT(T& z, const T* x, const int64_t *y, size_t n, size_t cpuN = 0);
 T::mulVecIntMT(T& z, const T* x, const uint64_t *y, size_t n, size_t cpuN = 0);
 ```
 
-- z = sum_{i=0}^{n-1} mul(x[i], y[i]) for G1 / G2 / GG where y[i] is a 64-bit integer (`mclBnGG_mulVecI64MT` / `mclBnGG_mulVecU64MT` for GG).
+- z = sum_{i=0}^{n-1} mul(x[i], y[i]) for G1 / G2 / GG where y[i] is a 64-bit integer (`mclBnGG_mulVecIntMT` for GG).
+- The C API selects the type of `y` by `mode` (`MCL_MULVEC_U64` or `MCL_MULVEC_I64`) and returns 0 if success else -1 (`mode` is not supported; `z` is not changed).
 - Use it if the scalars are small integers.
 - A negative value of `int64_t` costs the same as its absolute value (the sign is put on the digits of the bucket method).
 - `mulVecInt` is sequential. The rule of `cpuN` is the same as `mulVecMT` (1: sequential).

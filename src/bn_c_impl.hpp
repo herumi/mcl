@@ -646,6 +646,20 @@ void mclBn_millerLoopVecMT(mclBnGT *z, const mclBnG1 *x, const mclBnG2 *y, mclSi
 {
 	millerLoopVecMT(*cast(z), cast(x), cast(y), n, cpuN);
 }
+template<class G>
+int mulVecIntMT_T(G& z, const G *x, const void *y, mclSize n, mclSize cpuN, int mode)
+{
+	switch (mode) {
+	case MCL_MULVEC_U64:
+		G::mulVecIntMT(z, x, (const uint64_t*)y, n, cpuN);
+		return 0;
+	case MCL_MULVEC_I64:
+		G::mulVecIntMT(z, x, (const int64_t*)y, n, cpuN);
+		return 0;
+	default:
+		return -1;
+	}
+}
 void mclBnG1_mulVecMT(mclBnG1 *z, const mclBnG1 *x, const mclBnFr *y, mclSize n, mclSize cpuN)
 {
 	G1::mulVecMT(*cast(z), cast(x), cast(y), n, cpuN);
@@ -654,21 +668,13 @@ void mclBnG2_mulVecMT(mclBnG2 *z, const mclBnG2 *x, const mclBnFr *y, mclSize n,
 {
 	G2::mulVecMT(*cast(z), cast(x), cast(y), n, cpuN);
 }
-void mclBnG1_mulVecI64MT(mclBnG1 *z, const mclBnG1 *x, const int64_t *y, mclSize n, mclSize cpuN)
+int mclBnG1_mulVecIntMT(mclBnG1 *z, const mclBnG1 *x, const void *y, mclSize n, mclSize cpuN, int mode)
 {
-	G1::mulVecIntMT(*cast(z), cast(x), y, n, cpuN);
+	return mulVecIntMT_T(*cast(z), cast(x), y, n, cpuN, mode);
 }
-void mclBnG1_mulVecU64MT(mclBnG1 *z, const mclBnG1 *x, const uint64_t *y, mclSize n, mclSize cpuN)
+int mclBnG2_mulVecIntMT(mclBnG2 *z, const mclBnG2 *x, const void *y, mclSize n, mclSize cpuN, int mode)
 {
-	G1::mulVecIntMT(*cast(z), cast(x), y, n, cpuN);
-}
-void mclBnG2_mulVecI64MT(mclBnG2 *z, const mclBnG2 *x, const int64_t *y, mclSize n, mclSize cpuN)
-{
-	G2::mulVecIntMT(*cast(z), cast(x), y, n, cpuN);
-}
-void mclBnG2_mulVecU64MT(mclBnG2 *z, const mclBnG2 *x, const uint64_t *y, mclSize n, mclSize cpuN)
-{
-	G2::mulVecIntMT(*cast(z), cast(x), y, n, cpuN);
+	return mulVecIntMT_T(*cast(z), cast(x), y, n, cpuN, mode);
 }
 void mclBn_freeMulVecBuffer(void)
 {
@@ -1047,13 +1053,9 @@ void mclBnGG_mulVecMT(mclBnGG *z, const mclBnGG *x, const mclBnFp *y, mclSize n,
 {
 	GG::mulVecMT(*cast(z), cast(x), cast(y), n, cpuN);
 }
-void mclBnGG_mulVecI64MT(mclBnGG *z, const mclBnGG *x, const int64_t *y, mclSize n, mclSize cpuN)
+int mclBnGG_mulVecIntMT(mclBnGG *z, const mclBnGG *x, const void *y, mclSize n, mclSize cpuN, int mode)
 {
-	GG::mulVecIntMT(*cast(z), cast(x), y, n, cpuN);
-}
-void mclBnGG_mulVecU64MT(mclBnGG *z, const mclBnGG *x, const uint64_t *y, mclSize n, mclSize cpuN)
-{
-	GG::mulVecIntMT(*cast(z), cast(x), y, n, cpuN);
+	return mulVecIntMT_T(*cast(z), cast(x), y, n, cpuN, mode);
 }
 void mclBnGG_mulEach(mclBnGG *x, const mclBnFp *y, mclSize n)
 {
