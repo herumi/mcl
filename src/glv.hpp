@@ -978,6 +978,7 @@ struct MsmBatch {
 		void setBuf(void *) {}
 	};
 	static const ec::MsmKernel* getKernel(size_t, size_t = 0) { return 0; }
+	static const ec::MsmKernel* getGenericKernel(size_t) { return 0; }
 	static bool isNormalizedVec(const G *, size_t) { return false; }
 };
 template<class Fp, class Fr>
@@ -993,6 +994,12 @@ struct MsmBatch<EcT<Fp, Fr> > {
 	{
 		typedef EcT<Fp, Fr> G;
 		if (G::msmKernel && (maxBitSize == 0 || maxBitSize >= G::msmKernel->minBitSize)) return G::msmKernel;
+		return getGenericKernel(n);
+	}
+	// the kernel for n (split) scalars without the SIMD kernel
+	static const ec::MsmKernel* getGenericKernel(size_t n)
+	{
+		typedef EcT<Fp, Fr> G;
 #ifdef MCL_MSM_NO_XY_KERNEL
 		(void)n;
 		return 0;
@@ -1838,9 +1845,9 @@ size_t mulVecCore(G& z, G *xVec, const Unit *yVec, size_t yUnitSize, size_t next
 	// (baseArg is already in the layout of the SIMD kernel, so the bit size is not checked)
 	const ec::MsmKernel *kernel = baseArg ? local::MsmBatch<G>::getKernel(n) : local::MsmBatch<G>::getKernel(n, maxBitSize);
 	// the batch affine addition is used for n >= batchMinN if wk.init succeeds (see below)
-	const size_t batchMinN = local::msmBatchMinN(kernel);
+	size_t batchMinN = local::msmBatchMinN(kernel);
 	assert(baseArg == 0 || (kernel && n >= batchMinN));
-	const bool tryBatch = local::MsmBatch<G>::enabled && n >= batchMinN;
+	bool tryBatch = local::MsmBatch<G>::enabled && n >= batchMinN;
 	const size_t bArg = b;
 
 	// the slot of the kept work buffers (taken here if the caller does not give one)
@@ -1871,6 +1878,16 @@ size_t mulVecCore(G& z, G *xVec, const Unit *yVec, size_t yUnitSize, size_t next
 	if (maxBitSize == 0) {
 		z.clear();
 		return n;
+	}
+	/*
+		the windows process only the non-zero scalars, so the batch affine addition is not used if they are less than batchMinN.
+		then the points in the layout of the SIMD kernel are converted back for each addition to a bucket (addToBucket),
+		so the generic kernel is used (hist[0] = 0 if perm = 0: the zero scalars are not counted)
+	*/
+	if (baseArg == 0 && tryBatch && n - hist[0] < batchMinN) {
+		kernel = local::MsmBatch<G>::getGenericKernel(n);
+		batchMinN = local::msmBatchMinN(kernel);
+		tryBatch = n >= batchMinN;
 	}
 	local::MsmSchedule sched;
 	sched.template init<G>(hist, maxBitSize, 1, bArg, 0, tryBatch, kernel, batchMinN);
@@ -2134,6 +2151,7 @@ struct MsmSplitCtx {
 	uint8_t *neg;
 	G *tbl;
 	size_t *maxBit; // [C] the max bit size of the split scalars of each chunk
+	size_t *nonZeroN; // [C] the number of the non-zero split scalars of each chunk (0: not counted)
 	uint8_t *done; // [C]
 	const Unit *r; // the order of the group (next units)
 	size_t chunkBegin(size_t c) const { return n * c / C; }
@@ -2147,6 +2165,7 @@ struct MsmSplitCtx {
 			const size_t off = ctx.chunkBegin(c);
 			const size_t nc = ctx.chunkBegin(c + 1) - off;
 			size_t maxBitSize = 0;
+			size_t nonZeroN = 0;
 			for (size_t j = 0; j < nc; j++) {
 				const size_t i = off + j;
 				Unit *ya, *yb;
@@ -2168,6 +2187,7 @@ struct MsmSplitCtx {
 				}
 				ctx.getUnitAt(y, ctx.yVec, i);
 				const uint32_t r = msmSplitRaw(ya, yb, y, ctx.next, ctx.splitRaw, maxBitSize, ctx.r);
+				nonZeroN += ((r & msmZeroA) == 0) + ((r & msmZeroB) == 0);
 				if (ctx.neg) {
 					ctx.neg[i] = uint8_t(r);
 				} else {
@@ -2176,10 +2196,12 @@ struct MsmSplitCtx {
 				}
 			}
 			ctx.maxBit[c] = maxBitSize;
+			if (ctx.nonZeroN) ctx.nonZeroN[c] = nonZeroN;
 		}
 	}
-	// run the split (by par if C > 1) and set the max bit size. return false if the parallel-for violates the contract
-	bool run(const ec::ParallelFor& par, size_t *pMaxBitSize)
+	// run the split (by par if C > 1) and set the max bit size (and the number of the non-zero split scalars if nonZeroN is set).
+	// return false if the parallel-for violates the contract
+	bool run(const ec::ParallelFor& par, size_t *pMaxBitSize, size_t *pNonZeroN = 0)
 	{
 		memset(done, 0, C);
 		if (C > 1) {
@@ -2193,6 +2215,11 @@ struct MsmSplitCtx {
 			if (maxBit[c] > maxBitSize) maxBitSize = maxBit[c];
 		}
 		*pMaxBitSize = maxBitSize;
+		if (pNonZeroN) {
+			size_t sum = 0;
+			for (size_t c = 0; nonZeroN && c < C; c++) sum += nonZeroN[c];
+			*pNonZeroN = sum;
+		}
 		return true;
 	}
 };
@@ -2376,6 +2403,38 @@ struct MsmCvtGLVCtx {
 	the bucket method for n * splitN >= MCL_MSM_MIN_SPLIT_N (MCL_MSM_MIN_SPLIT_N_NO_BATCH for GT)
 	return 1 if done, 0 if malloc fails, -1 if the tasks of par violate the contract (then retry sequentially)
 */
+/*
+	gather the points and the scalars of the non-zero split scalars of the fused path of mulVecGLVlarge (see MsmSplitCtx for the layout of yp and neg)
+	apply = false: tbl[k] = xVec[i] and yOut[k] = a or b of the i-th scalar
+	apply = true: tbl[k] is multiplied by lambda (for b) and negated by the sign (tbl is normalized between the two calls if necessary)
+	return the number of the non-zero split scalars
+*/
+template<class GLV, class G>
+size_t msmGatherNonZero(G *tbl, Unit *yOut, const G *xVec, const Unit *yp, const uint8_t *neg, size_t n, size_t C, size_t next, bool apply)
+{
+	size_t k = 0;
+	for (size_t c = 0; c < C; c++) {
+		const size_t off = n * c / C; // MsmSplitCtx::chunkBegin
+		const size_t nc = n * (c + 1) / C - off;
+		for (size_t j = 0; j < nc; j++) {
+			const size_t i = off + j;
+			const uint32_t f = neg[i];
+			for (uint32_t ab = 0; ab < 2; ab++) {
+				if (f & (ab == 0 ? local::msmZeroA : local::msmZeroB)) continue;
+				if (apply) {
+					if (ab) GLV::mulLambda(tbl[k], tbl[k]);
+					if (f & (1u << ab)) G::neg(tbl[k], tbl[k]);
+				} else {
+					tbl[k] = xVec[i];
+					bint::copyN(yOut + k * next, yp + (2 * off + ab * nc + j) * next, next);
+				}
+				k++;
+			}
+		}
+	}
+	return k;
+}
+
 template<class GLV, class G>
 int mulVecGLVlargeCore(G& z, const G *xVec, const void *yVec, size_t n, size_t bucket, const ec::ParallelFor& par)
 {
@@ -2404,7 +2463,8 @@ int mulVecGLVlargeCore(G& z, const G *xVec, const void *yVec, size_t n, size_t b
 	// the split (and cvtBaseGLV) are done in C chunks by the parallel-for par if parallel
 	const size_t C = splitRaw ? local::msmSplitChunks(n, par) : 1;
 	const size_t maxBitByteSize = sizeof(size_t) * C;
-	if (splitRaw && kernel && kernel->cvtBaseGLV && n * splitN >= local::msmBatchMinN(kernel)) {
+	const size_t kernelMinN = local::msmBatchMinN(kernel);
+	if (splitRaw && kernel && kernel->cvtBaseGLV && n * splitN >= kernelMinN) {
 		const size_t align = 64;
 		const size_t baseByteSize = (kernel->pointSize * splitN * n + align - 1) / align * align;
 		bool normalized;
@@ -2415,29 +2475,50 @@ int mulVecGLVlargeCore(G& z, const G *xVec, const void *yVec, size_t n, size_t b
 		}
 		const size_t tmpByteSize = normalized ? 0 : (sizeof(G) * n + align - 1) / align * align;
 		const size_t negByteSize = (n + align - 1) / align * align;
-		void *bp = slot.get(local::MsmSlot::OUTER, align + baseByteSize + tmpByteSize + negByteSize + ypByteSize + maxBitByteSize);
+		// the points and the scalars of the non-zero split scalars if they are less than kernelMinN (see below)
+		const size_t fewTblByteSize = (sizeof(G) * kernelMinN + align - 1) / align * align;
+		const size_t fewYByteSize = sizeof(Unit) * next * kernelMinN;
+		void *bp = slot.get(local::MsmSlot::OUTER, align + baseByteSize + tmpByteSize + negByteSize + fewTblByteSize + ypByteSize + maxBitByteSize * 2 + fewYByteSize);
 		if (bp == 0) return 0;
 		char *p = (char*)(((uintptr_t)bp + align - 1) & ~(uintptr_t)(align - 1));
 		void *base = p; p += baseByteSize;
 		G *tmp = local::alignedCast<G>(p); p += tmpByteSize;
 		uint8_t *neg = (uint8_t*)p; p += negByteSize;
+		G *fewTbl = local::alignedCast<G>(p); p += fewTblByteSize;
 		Unit *yp = local::alignedCast<Unit>(p); p += ypByteSize;
-		size_t *maxBit = local::alignedCast<size_t>(p);
-		if (!normalized) {
-			G::normalizeVec(tmp, xVec, n);
-			xVec = tmp;
-		}
+		size_t *maxBit = local::alignedCast<size_t>(p); p += maxBitByteSize;
+		size_t *nonZero = local::alignedCast<size_t>(p); p += maxBitByteSize;
+		Unit *fewY = local::alignedCast<Unit>(p);
+		size_t nonZeroN = 0;
 		{
-			local::MsmSplitCtx<G> ctx = { getUnitAt, yVec, n, next, C, splitRaw, yp, neg, 0, maxBit, done, F::getOp().p };
-			if (!ctx.run(par, &maxBitSize)) return -1;
+			local::MsmSplitCtx<G> ctx = { getUnitAt, yVec, n, next, C, splitRaw, yp, neg, 0, maxBit, nonZero, done, F::getOp().p };
+			if (!ctx.run(par, &maxBitSize, &nonZeroN)) return -1;
 		}
 		if (maxBitSize == 0) {
 			z.clear();
 			return 1;
 		}
+		const size_t yUnitSize = (maxBitSize + UnitBitSize - 1) / UnitBitSize;
+		/*
+			if the non-zero split scalars are too few for the batch affine addition (e.g. small scalars, whose b are zero, or many zero scalars),
+			then the kernel would convert the points to its layout and convert them back for each addition to a bucket.
+			so only the points of the non-zero split scalars are gathered (with lambda and the signs) and added without the kernel
+		*/
+		const bool few = nonZeroN < kernelMinN;
+		size_t fewN = 0;
+		if (few) fewN = msmGatherNonZero<GLV, G>(fewTbl, fewY, xVec, yp, neg, n, C, next, false);
+		if (!normalized) {
+			G::normalizeVec(few ? fewTbl : tmp, few ? fewTbl : xVec, few ? fewN : n);
+			if (!few) xVec = tmp;
+		}
+		if (few) {
+			assert(fewN == nonZeroN);
+			msmGatherNonZero<GLV, G>(fewTbl, fewY, xVec, yp, neg, n, C, next, true);
+			mulVecLong(z, fewTbl, fewY, yUnitSize, next, fewN, bucket, false, par, maxBitSize, slot.s);
+			return 1;
+		}
 		local::MsmCvtGLVCtx<G> ctx = { kernel, base, xVec, neg, n, C, done };
 		if (!ctx.run(par)) return -1;
-		const size_t yUnitSize = (maxBitSize + UnitBitSize - 1) / UnitBitSize;
 		return mulVecCore(z, (G*)0, yp, yUnitSize, next, n * splitN, bucket, false, par, maxBitSize, base, slot.s) == n * splitN ? 1 : 0;
 	}
 
@@ -2477,7 +2558,7 @@ int mulVecGLVlargeCore(G& z, const G *xVec, const void *yVec, size_t n, size_t b
 		}
 	}
 	if (splitRaw) {
-		local::MsmSplitCtx<G> ctx = { getUnitAt, yVec, n, next, C, splitRaw, yp, 0, tbl, maxBit, done, F::getOp().p };
+		local::MsmSplitCtx<G> ctx = { getUnitAt, yVec, n, next, C, splitRaw, yp, 0, tbl, maxBit, 0, done, F::getOp().p };
 		if (!ctx.run(par, &maxBitSize)) return -1;
 	}
 	for (size_t i = 0; splitRaw == 0 && i < n; i++) {

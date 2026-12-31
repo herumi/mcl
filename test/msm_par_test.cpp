@@ -266,6 +266,18 @@ static void setSmallVec(std::vector<Fr>& yVec, size_t n, int mode, cybozu::XorSh
 			}
 			break;
 		case 9: y.setByCSPRNG(rg); break; // all the windows scan all the scalars
+		// a half of the split scalars are zero (the SIMD kernel is not used if the non-zero ones are few)
+		case 12: // 64 bits: b of the split is zero
+			setBitFr(y, 64, rg);
+			if (v < 500) Fr::neg(y, y);
+			break;
+		case 13: // 126 bits: less than lambda of G1
+			setBitFr(y, 126, rg);
+			if (v < 500) Fr::neg(y, y);
+			break;
+		case 14: // every other scalar is zero
+			if (i & 1) y = 0; else y.setByCSPRNG(rg);
+			break;
 		default: // one non-zero scalar
 			y = 0;
 			if (i == n - 1) y = (mode & 1) ? -1 : 5;
@@ -283,7 +295,7 @@ void testSmallScalar(const char *name, const G& P, const size_t *nTbl, size_t nT
 	for (size_t ni = 0; ni < nTblN; ni++) {
 		const size_t n = nTbl[ni];
 		setVec(xVec, yTmp, P, n, rg); // with zero points, the same points and non-normalized points
-		for (int mode = 0; mode <= 11; mode++) {
+		for (int mode = 0; mode <= 14; mode++) {
 			setSmallVec(yVec, n, mode, rg);
 			G Q0, Q1, T;
 			Q0.clear();
@@ -318,9 +330,9 @@ CYBOZU_TEST_AUTO(smallScalarG1)
 	G1 P;
 	hashAndMapToG1(P, "abc", 3);
 #ifdef NDEBUG
-	const size_t nTbl[] = { 17, 40, 48, 64, 100, 500, 1025, 4096, 5000, 9000 };
+	const size_t nTbl[] = { 17, 40, 48, 64, 95, 96, 100, 191, 192, 500, 1025, 4096, 5000, 9000 };
 #else
-	const size_t nTbl[] = { 17, 48, 100, 1025 };
+	const size_t nTbl[] = { 17, 48, 96, 100, 1025 };
 #endif
 	testSmallScalar("G1", P, nTbl, CYBOZU_NUM_OF_ARRAY(nTbl));
 }
@@ -330,9 +342,9 @@ CYBOZU_TEST_AUTO(smallScalarG2)
 	G2 Q;
 	hashAndMapToG2(Q, "abc", 3);
 #ifdef NDEBUG
-	const size_t nTbl[] = { 20, 100, 1025, 5000 };
+	const size_t nTbl[] = { 20, 48, 64, 100, 128, 1025, 5000 };
 #else
-	const size_t nTbl[] = { 20, 1025 };
+	const size_t nTbl[] = { 20, 64, 1025 };
 #endif
 	testSmallScalar("G2", Q, nTbl, CYBOZU_NUM_OF_ARRAY(nTbl));
 }
