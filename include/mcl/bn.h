@@ -555,6 +555,7 @@ MCL_DLL_API void mclBnFp_innerProduct(mclBnFp *z, const mclBnFp *x, const mclBnF
 
 // element-wise operation selected by mode: see api.md
 #define MCL_VECOP_MUL_ADD 0 // z[i] += x[i] * y[0]
+#define MCL_VECOP_LERP 1 // z[i] += (x[i] - z[i]) * y[0]
 MCL_DLL_API int mclBnFr_vecOp(mclBnFr *z, const mclBnFr *x, const mclBnFr *y, mclSize n, int mode);
 MCL_DLL_API int mclBnFp_vecOp(mclBnFp *z, const mclBnFp *x, const mclBnFp *y, mclSize n, int mode);
 

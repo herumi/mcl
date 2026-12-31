@@ -957,16 +957,30 @@ void mclBnFp_innerProduct(mclBnFp *z, const mclBnFp *x, const mclBnFp *y, mclSiz
 
 int mclBnFr_vecOp(mclBnFr *z, const mclBnFr *x, const mclBnFr *y, mclSize n, int mode)
 {
-	if (mode != MCL_VECOP_MUL_ADD) return -1;
-	Fr::mulAddVec(cast(z), cast(x), *cast(y), n);
-	return 0;
+	switch (mode) {
+	case MCL_VECOP_MUL_ADD:
+		Fr::mulAddVec(cast(z), cast(x), *cast(y), n);
+		return 0;
+	case MCL_VECOP_LERP:
+		Fr::lerpVec(cast(z), cast(x), *cast(y), n);
+		return 0;
+	default:
+		return -1;
+	}
 }
 
 int mclBnFp_vecOp(mclBnFp *z, const mclBnFp *x, const mclBnFp *y, mclSize n, int mode)
 {
-	if (mode != MCL_VECOP_MUL_ADD) return -1;
-	Fp::mulAddVec(cast(z), cast(x), *cast(y), n);
-	return 0;
+	switch (mode) {
+	case MCL_VECOP_MUL_ADD:
+		Fp::mulAddVec(cast(z), cast(x), *cast(y), n);
+		return 0;
+	case MCL_VECOP_LERP:
+		Fp::lerpVec(cast(z), cast(x), *cast(y), n);
+		return 0;
+	default:
+		return -1;
+	}
 }
 
 void mclBnG1_normalizeVec(mclBnG1 *y, const mclBnG1 *x, mclSize n)

@@ -1288,11 +1288,27 @@ void innerProductTest(const char *name)
 #endif
 }
 
-// Fp::mulAddVec with the kernel mulAddVecKernel (Op::fp_mulAddVec) vs the simple loop
+/*
+	Fp::mulAddVec with the kernel mulAddVecKernel (Op::fp_mulAddVec) vs the simple loop
+	lerp: Fp::lerpVec with the kernel lerpVecKernel (Op::fp_lerpVec)
+*/
+template<class F>
+void mulAddVecTest(const char *name, bool lerp);
+
 template<class F>
 void mulAddVecTest(const char *name)
 {
-	CYBOZU_TEST_ASSERT(F::getOp().fp_mulAddVec != 0);
+	mulAddVecTest<F>(name, false);
+	mulAddVecTest<F>(name, true);
+}
+
+template<class F>
+void mulAddVecTest(const char *name, bool lerp)
+{
+	void (*const f)(F *, const F *, const F&, size_t) = lerp ? F::lerpVec : F::mulAddVec;
+	mcl::fp::size3u mcl::fp::Op::*const kernelPtr = lerp ? &mcl::fp::Op::fp_lerpVec : &mcl::fp::Op::fp_mulAddVec;
+	const char *const fname = lerp ? "lerpVec" : "mulAddVec";
+	CYBOZU_TEST_ASSERT(F::getOp().*kernelPtr != 0);
 	const size_t maxN = mulAddVecMinN + M * 4 + 3; // below and above the lower bound of the kernel, some blocks and the rest
 	const size_t benchN = 4096;
 	std::vector<F> x(benchN), z(benchN), w(benchN), ok(benchN);
@@ -1323,27 +1339,27 @@ void mulAddVecTest(const char *name)
 		default: y = 1; break;
 		}
 		for (size_t i = 0; i < maxN; i++) {
-			ok[i] = z[i] + x[i] * y;
+			ok[i] = z[i] + (lerp ? x[i] - z[i] : x[i]) * y;
 		}
 		for (size_t n = 0; n <= maxN; n++) {
 			for (size_t i = 0; i < maxN; i++) w[i] = z[i];
-			F::mulAddVec(w.data(), x.data(), y, n);
+			f(w.data(), x.data(), y, n);
 			for (size_t i = 0; i < maxN; i++) {
 				CYBOZU_TEST_EQUAL(w[i], i < n ? ok[i] : z[i]);
 			}
 			// z = x
 			for (size_t i = 0; i < maxN; i++) w[i] = x[i];
-			F::mulAddVec(w.data(), w.data(), y, n);
+			f(w.data(), w.data(), y, n);
 			for (size_t i = 0; i < maxN; i++) {
-				CYBOZU_TEST_EQUAL(w[i], i < n ? x[i] * (y + 1) : x[i]);
+				CYBOZU_TEST_EQUAL(w[i], i < n && !lerp ? x[i] * (y + 1) : x[i]);
 			}
 		}
 		// y is an element of z
 		for (size_t i = 0; i < maxN; i++) {
 			w[i] = z[i];
-			ok[i] = z[i] + x[i] * z[1];
+			ok[i] = z[i] + (lerp ? x[i] - z[i] : x[i]) * z[1];
 		}
-		F::mulAddVec(w.data(), x.data(), w[1], maxN);
+		f(w.data(), x.data(), w[1], maxN);
 		for (size_t i = 0; i < maxN; i++) {
 			CYBOZU_TEST_EQUAL(w[i], ok[i]);
 		}
@@ -1353,16 +1369,17 @@ void mulAddVecTest(const char *name)
 		x[i].setByCSPRNG(rg);
 		z[i].setByCSPRNG(rg);
 	}
-	printf("%s ", name);
-	CYBOZU_BENCH_C("mulAddVec(4096)", 1000, F::mulAddVec, z.data(), x.data(), x[0], benchN);
+	const std::string msg = std::string(name) + " " + fname + "(4096)";
+	CYBOZU_BENCH_C(msg.c_str(), 1000, f, z.data(), x.data(), x[0], benchN);
 	// the simple loop
-	const mcl::fp::size3u kernel = F::getOp().fp_mulAddVec;
-	F::getOpNonConst().fp_mulAddVec = 0;
-	printf("%s ", name);
-	CYBOZU_BENCH_C("mulAddVec(4096) loop", 1000, F::mulAddVec, z.data(), x.data(), x[0], benchN);
-	F::getOpNonConst().fp_mulAddVec = kernel;
+	const mcl::fp::size3u kernel = F::getOp().*kernelPtr;
+	F::getOpNonConst().*kernelPtr = 0;
+	const std::string msgLoop = msg + " loop";
+	CYBOZU_BENCH_C(msgLoop.c_str(), 1000, f, z.data(), x.data(), x[0], benchN);
+	F::getOpNonConst().*kernelPtr = kernel;
 #else
 	(void)name;
+	(void)fname;
 #endif
 }
 
@@ -1380,6 +1397,7 @@ CYBOZU_TEST_AUTO(mulAddVec)
 	// the kernel of Fr is mcl::msm_fr (MCL_MSM_FIELD_ONLY), which has 8 limbs if MCL_FR_BIT is 384 (see isSlowMulAddVecKernel)
 	const bool slow = MCL_FR_BIT == 384 && Fr::getOp().N <= 4;
 	CYBOZU_TEST_EQUAL(Fr::getOp().fp_mulAddVec != 0, !slow);
+	CYBOZU_TEST_EQUAL(Fr::getOp().fp_lerpVec != 0, !slow);
 	if (!slow) mulAddVecTest<Fr>("Fr");
 #endif
 }
@@ -1629,6 +1647,7 @@ CYBOZU_TEST_AUTO(mulEachCurves)
 			CYBOZU_TEST_ASSERT(G1::msmKernel == 0);
 			CYBOZU_TEST_ASSERT(Fp::getOp().fp_innerProductPre == 0);
 			CYBOZU_TEST_ASSERT(Fp::getOp().fp_mulAddVec == 0);
+			CYBOZU_TEST_ASSERT(Fp::getOp().fp_lerpVec == 0);
 			G1::setMulEachOpti(mulEachAVX512);
 			G1::setMsmKernel(getMsmKernelAVX512());
 		}

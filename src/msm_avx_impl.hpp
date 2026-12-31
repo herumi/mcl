@@ -2513,15 +2513,16 @@ inline void storeTransFp(Unit *x, const Vec d[unitN])
 }
 
 /*
-	the kernel of Fp::mulAddVec (Op::fp_mulAddVec)
-	z[i] += x[i] y for i < m and return m, where m = n - (n % M) and z, x are the arrays of n Fp.
+	the kernels of Fp::mulAddVec (Op::fp_mulAddVec, lerp = false) and Fp::lerpVec (Op::fp_lerpVec, lerp = true)
+	z[i] += (lerp ? x[i] - z[i] : x[i]) y for i < m and return m, where m = n - (n % M) and z, x are the arrays of n Fp.
 	x[i] and z[i] are used as they are (the Montgomery form of Fp, x R64) and only y is converted to FpM (y R52),
 	so the Montgomery multiplication of FpM returns (x R64)(y R52) / R52 = x y R64, which is the form of Fp.
 	return 0 if n < mulAddVecMinN: the conversion of y costs about 30 ns, so AVX-IFMA (M = 4) is slower than the loop for a small n
 	(Core Ultra 7 255H: the break-even point is n = 12 for 5 limbs and n = 24 for 8 limbs).
 */
 static const size_t mulAddVecMinN = M == 4 ? (N <= 5 ? 12 : 24) : M;
-inline size_t mulAddVecKernel(Unit *z, const Unit *x, const Unit *y, size_t n)
+template<bool lerp>
+inline size_t mulAddVecKernelT(Unit *z, const Unit *x, const Unit *y, size_t n)
 {
 	if (n < mulAddVecMinN) return 0;
 	const size_t m = n - (n % M);
@@ -2540,12 +2541,21 @@ inline size_t mulAddVecKernel(Unit *z, const Unit *x, const Unit *y, size_t n)
 		split52bit(xm.v, t);
 		loadTransFp(t, z + i * unitN);
 		split52bit(zm.v, t);
+		if (lerp) FpM::sub(xm, xm, zm);
 		FpM::mul(xm, xm, ym);
 		FpM::add(zm, zm, xm);
 		concat52bit(t, zm.v);
 		storeTransFp(z + i * unitN, t);
 	}
 	return m;
+}
+inline size_t mulAddVecKernel(Unit *z, const Unit *x, const Unit *y, size_t n)
+{
+	return mulAddVecKernelT<false>(z, x, y, n);
+}
+inline size_t lerpVecKernel(Unit *z, const Unit *x, const Unit *y, size_t n)
+{
+	return mulAddVecKernelT<true>(z, x, y, n);
 }
 
 #ifdef MCL_MSM_FIELD_ONLY
@@ -2601,7 +2611,10 @@ bool initMsmField()
 	g_rt.pN = op.N;
 	g_rt.curveType = -1;
 	Fp::getOpNonConst().fp_innerProductPre = innerProductPre;
-	if (!isSlowMulAddVecKernel(op.N)) Fp::getOpNonConst().fp_mulAddVec = mulAddVecKernel;
+	if (!isSlowMulAddVecKernel(op.N)) {
+		Fp::getOpNonConst().fp_mulAddVec = mulAddVecKernel;
+		Fp::getOpNonConst().fp_lerpVec = lerpVecKernel;
+	}
 	return true;
 }
 #else
@@ -2719,7 +2732,10 @@ bool initMsm(int curveType, uint32_t (*splitRaw)(Unit *a, Unit *b, const Unit *x
 	G1::setMsmKernel(getMsmKernelAVX512());
 	if (op.isMont) {
 		Fp::getOpNonConst().fp_innerProductPre = innerProductPre;
-		if (!isSlowMulAddVecKernel(op.N)) Fp::getOpNonConst().fp_mulAddVec = mulAddVecKernel;
+		if (!isSlowMulAddVecKernel(op.N)) {
+			Fp::getOpNonConst().fp_mulAddVec = mulAddVecKernel;
+			Fp::getOpNonConst().fp_lerpVec = lerpVecKernel;
+		}
 	}
 	// mulEachAVX512 returns Jacobian coordinates and assumes a = 0.
 	if (G1::a_.isZero() && G1::getMode() == ec::Jacobi) {

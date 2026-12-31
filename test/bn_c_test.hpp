@@ -534,21 +534,29 @@ void vecOpTest()
 	mclBnFr_setByCSPRNG(&y);
 	mclBnFp_setByCSPRNG(&py);
 	const size_t nTbl[] = { 0, 1, 2, 7, 8, 9, 15, 16, 17, 100, maxN };
-	for (size_t j = 0; j < CYBOZU_NUM_OF_ARRAY(nTbl); j++) {
-		const size_t n = nTbl[j];
+	for (size_t j = 0; j < CYBOZU_NUM_OF_ARRAY(nTbl) * 2; j++) {
+		const size_t n = nTbl[j / 2];
+		const bool lerp = (j & 1) != 0;
+		const int mode = lerp ? MCL_VECOP_LERP : MCL_VECOP_MUL_ADD;
 		for (size_t i = 0; i < maxN; i++) {
 			w[i] = z[i];
 			pw[i] = pz[i];
 		}
-		CYBOZU_TEST_EQUAL(mclBnFr_vecOp(w, x, &y, n, MCL_VECOP_MUL_ADD), 0);
-		CYBOZU_TEST_EQUAL(mclBnFp_vecOp(pw, px, &py, n, MCL_VECOP_MUL_ADD), 0);
+		CYBOZU_TEST_EQUAL(mclBnFr_vecOp(w, x, &y, n, mode), 0);
+		CYBOZU_TEST_EQUAL(mclBnFp_vecOp(pw, px, &py, n, mode), 0);
 		for (size_t i = 0; i < maxN; i++) {
 			t = z[i];
 			pt = pz[i];
 			if (i < n) {
-				mclBnFr_mul(&t, &x[i], &y);
+				t = x[i];
+				pt = px[i];
+				if (lerp) {
+					mclBnFr_sub(&t, &t, &z[i]);
+					mclBnFp_sub(&pt, &pt, &pz[i]);
+				}
+				mclBnFr_mul(&t, &t, &y);
 				mclBnFr_add(&t, &t, &z[i]);
-				mclBnFp_mul(&pt, &px[i], &py);
+				mclBnFp_mul(&pt, &pt, &py);
 				mclBnFp_add(&pt, &pt, &pz[i]);
 			}
 			CYBOZU_TEST_ASSERT(mclBnFr_isEqual(&w[i], &t));
@@ -566,7 +574,7 @@ void vecOpTest()
 		CYBOZU_TEST_ASSERT(mclBnFr_isEqual(&w[i], &t));
 	}
 	// an unsupported mode changes nothing
-	const int badTbl[] = { -1, 1, 0x100 };
+	const int badTbl[] = { -1, 2, 0x100 };
 	for (size_t j = 0; j < CYBOZU_NUM_OF_ARRAY(badTbl); j++) {
 		for (size_t i = 0; i < maxN; i++) {
 			w[i] = z[i];

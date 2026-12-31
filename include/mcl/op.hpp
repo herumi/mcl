@@ -263,6 +263,7 @@ struct Op {
 	//	the optional SIMD kernel (0 if none, set by initMsm of src/msm_avx_impl.hpp)
 	size3u fp_innerProductPre;
 	size3u fp_mulAddVec;
+	size3u fp_lerpVec;
 	/*
 		for Fp2 = F[X] / (X^2 + u)
 		x = a + bu
@@ -353,6 +354,7 @@ struct Op {
 		fpDbl_subPre = 0;
 		fp_innerProductPre = 0;
 		fp_mulAddVec = 0;
+		fp_lerpVec = 0;
 
 		u = 0;
 		xi_a = 0;

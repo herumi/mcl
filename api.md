@@ -603,17 +603,20 @@ T::innerProduct(T& z, const T *x, const T *y, size_t n);
 ### element-wise operation of the arrays of `Fr`, `Fp`
 ```c
 #define MCL_VECOP_MUL_ADD 0 // z[i] += x[i] * y[0]
+#define MCL_VECOP_LERP 1 // z[i] += (x[i] - z[i]) * y[0]
 int mclBnFr_vecOp(mclBnFr *z, const mclBnFr *x, const mclBnFr *y, mclSize n, int mode);
 int mclBnFp_vecOp(mclBnFp *z, const mclBnFp *x, const mclBnFp *y, mclSize n, int mode);
 ```
 C++
 ```cpp
 T::mulAddVec(T *z, const T *x, const T& y, size_t n);
+T::lerpVec(T *z, const T *x, const T& y, size_t n);
 ```
 
 - The C API selects the operation by `mode`, and the C++ API has a function for each operation.
 - Return 0 if success else -1 (`mode` is not supported; `z` is not changed).
 - `MCL_VECOP_MUL_ADD` (`mulAddVec`): z[i] += x[i] * y for i = 0, ..., n-1, where `y` is one element.
+- `MCL_VECOP_LERP` (`lerpVec`): z[i] = z[i] + (x[i] - z[i]) * y for i = 0, ..., n-1, where `y` is one element (the linear interpolation: z[i] if y = 0, x[i] if y = 1). It binds a variable of a multilinear polynomial in the sum-check protocol: `lerpVec(z, z + h, r, h)` for a table `z` of size 2h.
 - `y` may be an element of `z` or `x`. `z` and `x` may be the same array, but they must not overlap otherwise.
 - It uses the AVX-512 IFMA / AVX-IFMA kernel if the modulus fits the limbs of the build: `Fr` on the `MCL_FR_BIT=256` build, `Fp` of BLS12-381 on the `MCL_FP_BIT=384` build, and `Fp` of BN254 on the `MCL_FP_BIT=256` build. The kernel is not used for a modulus of 256 bits or less on a 384-bit build (e.g., `Fp` of BN254 with `MCL_FP_BIT=384`) because it is slower than the loop.
 - It is sequential. Split the range and add the results to run it in parallel.
@@ -812,7 +815,7 @@ G1::mulEach(G1 *xVec, const Fr *yVec, size_t n);
 - xVec[i] *= yVec[i]
 - `G1::mulVec` and `G1::mulEach` for BLS12-381 use AVX-512 IFMA if possible
 - `G2::mulVec` uses the AVX-512 IFMA kernel if `G1::mulVec` uses it, except for the curves whose G2 is not supported by the kernel (a != 0 or i^2 != -1 such as BLS12-377)
-- AVX-IFMA (256-bit, without AVX-512 IFMA) on the `MCL_FP_BIT=384` build: `G1::mulVec`, `G2::mulVec`, `G1::mulEach`, `Fp::innerProduct` and `Fp::mulAddVec` of the curves whose p is 256 bits or less (BN254, ...) do not use the kernel, because it is slower than the generic one
+- AVX-IFMA (256-bit, without AVX-512 IFMA) on the `MCL_FP_BIT=384` build: `G1::mulVec`, `G2::mulVec`, `G1::mulEach`, `Fp::innerProduct`, `Fp::mulAddVec` and `Fp::lerpVec` of the curves whose p is 256 bits or less (BN254, ...) do not use the kernel, because it is slower than the generic one
 
 ## hash-to-curve function
 ### Set hash of `buf[0..bufSize-1]` to `x`
