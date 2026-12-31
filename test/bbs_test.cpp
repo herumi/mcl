@@ -1014,7 +1014,7 @@ CYBOZU_TEST_AUTO(fr_api)
 
 /*
 	tests of the extension (range predicates for undisclosed integer messages)
-	messages : [ "abc", v[0], ..., v[intN-1], "xyz" ] where v[i] are integers (the index of v[i] is i + 1)
+	messages: [ "abc", v[0], ..., v[intN-1], "xyz" ] where v[i] are integers (the index of v[i] is i + 1)
 */
 struct PredTest {
 	bbsSecretKey sec;
@@ -1581,7 +1581,7 @@ CYBOZU_TEST_AUTO(pred_bench)
 
 /*
 	tests of the extension (signature on a commitment and proof with a commitment)
-	messages : ms[0..n) where the holder has ms[i] for i in holderIdxs and the signer has ms[i] for i in signerIdxs
+	messages: ms[0..n) where the holder has ms[i] for i in holderIdxs and the signer has ms[i] for i in signerIdxs
 */
 typedef std::vector<mclBnG1> G1Vec;
 
@@ -1933,7 +1933,7 @@ CYBOZU_TEST_AUTO(proofCom_zero)
 	mclBnG1 commX;
 	CYBOZU_TEST_ASSERT(bbsGetProofComCommitment(&commX, proof.data(), proof.size()));
 	CYBOZU_TEST_ASSERT(mclBnG1_isZero(&commX));
-	// the proof still binds the messages : a commitment to a nonzero message is not accepted
+	// the proof still binds the messages: a commitment to a nonzero message is not accepted
 	const uint32_t comIdxs2[] = { 1, 7 };
 	CYBOZU_TEST_ASSERT(!t.verify(proof, discIdxs, 2, g, comIdxs2, 2));
 	// t is zero and the messages are not
@@ -1946,14 +1946,14 @@ CYBOZU_TEST_AUTO(proofCom_zero)
 	CYBOZU_TEST_ASSERT(!mclBnG1_isZero(&commX));
 }
 
-// the whole flow : blind issuance and a proof with a commitment
+// the whole flow: blind issuance and a proof with a commitment
 CYBOZU_TEST_AUTO(signCommitment_proofCom)
 {
 	bbsSecretKey sec;
 	bbsPublicKey pub;
 	CYBOZU_TEST_ASSERT(bbsInitSecretKey(&sec));
 	CYBOZU_TEST_ASSERT(bbsGetPublicKey(&pub, &sec));
-	// ms = (name, birthday, blinding factor s, expiry) : the holder has 0, 1, 2 and the signer sets 3
+	// ms = (name, birthday, blinding factor s, expiry): the holder has 0, 1, 2 and the signer sets 3
 	const uint32_t n = 4;
 	FrVec ms(n);
 	bbsMsgToFr(&ms[0], (const uint8_t*)"alice", 5);

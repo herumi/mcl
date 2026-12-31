@@ -171,7 +171,7 @@ CoreNum getCoreNum()
 
 namespace mcl {
 
-// the curves fixed by MCL_USE_GRUMPKIN : the pairing curve and its 2-cycle partner (GG)
+// the curves fixed by MCL_USE_GRUMPKIN: the pairing curve and its 2-cycle partner (GG)
 #if MCL_USE_GRUMPKIN == 1
 	#define MCL_FIXED_BN_TYPE MCL_BN_SNARK1
 	#define MCL_FIXED_GG_TYPE MCL_GRUMPKIN
@@ -198,7 +198,8 @@ namespace mcl {
 	template int Ec::mode_; \
 	template Ec::MulEachOptiFunc Ec::mulEachOpti; \
 	template Ec::MsmKernelPtr Ec::msmKernel; \
-	template Ec::FoldVecOptiFunc Ec::foldVecOpti;
+	template Ec::FoldVecOptiFunc Ec::foldVecOpti; \
+	template Ec::MulVecIntFunc Ec::mulVecIntOpti;
 MCL_EC_STATIC_INST(EcT<Fp>, Fp)
 MCL_EC_STATIC_INST(EcT<Fp2>, Fp2)
 #if MCL_USE_GRUMPKIN != 0
@@ -634,7 +635,7 @@ bool Op::init(const mpz_class& _p, int _u, int _xi_a, int tag, size_t sizeofF)
 	this->u = _u;
 	this->xi_a = _xi_a;
 /*
-	priority : MCL_USE_XBYAK > MCL_USE_LLVM > none
+	priority: MCL_USE_XBYAK > MCL_USE_LLVM > none
 	Xbyak > llvm_mont > llvm > gmp_mont > gmp
 */
 	fp::Mode mode = FP_AUTO; // will be removed later
@@ -826,6 +827,15 @@ namespace mcl {
 void initG1onlyGLV(int curveType)
 {
 	typedef GLV1T<G1> GLV1;
+	G1::setMulVecIntOpti(mcl::ec::mulVecIntT<G1>); // GLV is not used
+#if MCL_MSM == 1 && MCL_USE_GRUMPKIN == 0
+	// the kernels of Fr::innerProduct and Fr::mulAddVec
+	if (bint::getCpuType() & bint::tAVX512_IFMA) {
+		mcl::msm::initMsmFr();
+	} else if (bint::getCpuType() & bint::tAVX_IFMA) {
+		mcl::msm_ifma::initMsmFr();
+	}
+#endif
 	if (!GLV1::useParamTbl()) return; // by the id of the primes of Fp and Fr
 	G1::setMulVecGLV(mcl::ec::mulVecGLVT<GLV1, G1>);
 	G1::setFoldVecOpti(mcl::ec::foldVecGLV1T<G1>);
@@ -848,7 +858,7 @@ GG s_ggBasePoint;
 
 void initGrumpkin(bool *pb, int mode)
 {
-	// mode is the MCL_USE_GRUMPKIN of the caller : return before changing anything if it differs from that of the library
+	// mode is the MCL_USE_GRUMPKIN of the caller: return before changing anything if it differs from that of the library
 	if (mode != MCL_USE_GRUMPKIN) {
 		*pb = false;
 		return;
@@ -875,12 +885,13 @@ void initGrumpkin(bool *pb, int mode)
 		s_ggBasePoint.set(pb, x, y);
 		if (!*pb) return;
 	}
-	// #E = p is prime (cofactor 1), so every point on the curve is in the group : no setOrder
+	// #E = p is prime (cofactor 1), so every point on the curve is in the group: no setOrder
 	typedef GLV1T<GG> GLVGG;
 	*pb = GLVGG::useParamTbl();
 	if (!*pb) return;
 	GG::setMulVecGLV(mcl::ec::mulVecGLVT<GLVGG, GG>);
 	GG::setFoldVecOpti(mcl::ec::foldVecGLV1T<GG>);
+	GG::setMulVecIntOpti(mcl::ec::mulVecIntT<GG>);
 #if MCL_MSM == 1
 	if (bint::getCpuType() & bint::tAVX512_IFMA) {
 		mcl::msm::initMsmGG(MCL_FIXED_GG_TYPE, GLVGG::splitRaw); // the second kernel of msm_avx.cpp (GG::setMsmKernel, GG::setMulEachOpti)
@@ -940,8 +951,9 @@ void parallelForThread(ParallelForTask task, void *arg, size_t n)
 {
 	if (n > 0) task(0, n, 0, arg);
 }
-ParallelFor getParallelForOrThread(size_t)
+ParallelFor getParallelForOrThread(size_t cpuN)
 {
+	if (cpuN == 1) return ParallelFor::seq();
 	ParallelFor par;
 	par.f = s_parallelFor;
 	par.maxThreads = s_parallelFor ? s_parallelForMaxThreads : 1;
@@ -964,6 +976,7 @@ void parallelForThread(ParallelForTask task, void *arg, size_t n)
 
 ParallelFor getParallelForOrThread(size_t cpuN)
 {
+	if (cpuN == 1) return ParallelFor::seq();
 	ParallelFor par;
 	if (s_parallelFor) {
 		par.f = s_parallelFor;

@@ -62,7 +62,7 @@ class Para:
     self.m52to64 = toArray(toMont(pow(2, -s, p)), N, W)
     self.m52to64s = toArray(pow(2, -s, p) * R64 % p, self.pN, 64) # the Montgomery form of Fp
     self.invR52 = toArray(pow(R52, -1, p), self.pN, 64) # for Fp not in the Montgomery form (secp256k1)
-    # the root used by the GLV method (verified on a point by gen_glv.py) ; the other root gives a different lattice
+    # the root used by the GLV method (verified on a point by gen_glv.py); the other root gives a different lattice
     rw = glvRw[cv.name]
     assert rw in cubeRootsOfUnity(p), cv.name
     self.rw = toArray(toMont(rw), N, W)

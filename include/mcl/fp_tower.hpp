@@ -89,7 +89,7 @@ public:
 		}
 		return *this;
 	}
-	// QQQ : does not check range of x strictly(use for debug)
+	// QQQ: does not check range of x strictly(use for debug)
 	void setMpz(const mpz_class& x)
 	{
 		assert(x >= 0);
@@ -632,7 +632,7 @@ private:
 		y.a = t;
 	}
 	/*
-		xi = 1 + i ; xi_a = 1
+		xi = 1 + i; xi_a = 1
 		y = (a + bi)xi = (a - b) + (a + b)i
 	*/
 	static void fp2_mul_xi_1_iA(Unit *py, const Unit *px MCL_A_PARAM)
@@ -689,7 +689,7 @@ private:
 	}
 #endif
 	/*
-		xi = i ; xi_a = 0
+		xi = i; xi_a = 0
 		y = (a + bi)xi = (-u) b + a i
 	*/
 	static void fp2u_mul_xi_0_iA(Unit *py, const Unit *px MCL_A_PARAM)
@@ -1199,9 +1199,9 @@ struct Fp6Dbl {
 
 struct Fp12;
 /*
-	z = prod_{i<yn} xVec[i]^yVec[i] (yVec : Fr) by the GLV method, return false if not supported.
+	z = prod_{i<yn} xVec[i]^yVec[i] (yVec: Fr) by the GLV method, return false if not supported.
 	registered by initPairing (powVecGLV in src/pairing_impl.hpp) and used by Fp12::pow / Fp12::powVec.
-	the function is held in the library (set / get) : a static data member of a class template can not be shared with a client of mcl.dll
+	the function is held in the library (set / get): a static data member of a class template can not be shared with a client of mcl.dll
 */
 typedef bool (*Fp12PowVecGLVFunc)(Fp12& z, const Fp12 *xVec, const void *yVec, size_t yn, const ec::ParallelFor& par);
 MCL_CXX_API void setFp12PowVecGLV(Fp12PowVecGLVFunc f);
@@ -1270,7 +1270,7 @@ struct Fp12 : public fp::Serializable<Fp12, fp::Operator<Fp12> > {
 	}
 	/*
 		z = x v + y
-		in Fp6 : (a + bv + cv^2)v = cv^3 + av + bv^2 = cxi + av + bv^2
+		in Fp6: (a + bv + cv^2)v = cv^3 + av + bv^2 = cxi + av + bv^2
 	*/
 	static void mulVadd(Fp6& z, const Fp6& x, const Fp6& y)
 	{
@@ -1293,7 +1293,7 @@ struct Fp12 : public fp::Serializable<Fp12, fp::Operator<Fp12> > {
 		z = xy = (a + bw)(c + dw) = (ac + bdv) + (ad + bc)w
 		ad+bc = (a + b)(c + d) - ac - bd
 
-		in Fp6 : (a + bv + cv^2)v = cv^3 + av + bv^2 = cxi + av + bv^2
+		in Fp6: (a + bv + cv^2)v = cv^3 + av + bv^2 = cxi + av + bv^2
 	*/
 	static void mul(Fp12& z, const Fp12& x, const Fp12& y)
 	{
@@ -1488,15 +1488,20 @@ struct Fp12 : public fp::Serializable<Fp12, fp::Operator<Fp12> > {
 	}
 	static void pow(Fp12& z, const Fp12& x, int64_t y) { BaseClass::pow(z, x, y); }
 	static void pow(Fp12& z, const Fp12& x, const mpz_class& y) { BaseClass::pow(z, x, y); }
-	// z = prod xVec[i]^yVec[i] (the registered parallel-for is used if any, as G1::mulVec)
+	// z = prod xVec[i]^yVec[i] (sequential)
 	static inline void powVec(Fp12& z, const Fp12 *xVec, const Fr *yVec, size_t n)
+	{
+		powVecMT(z, xVec, yVec, n, 1);
+	}
+	// multi thread version of powVec (the rule of cpuN is the same as G1::mulVecMT)
+	static inline void powVecMT(Fp12& z, const Fp12 *xVec, const Fr *yVec, size_t n, size_t cpuN = 0)
 	{
 		if (n == 0) {
 			z.clear();
 			return;
 		}
 		const Fp12PowVecGLVFunc f = getFp12PowVecGLV();
-		if (f && f(z, xVec, yVec, n, ec::getParallelForOrThread(1))) {
+		if (f && f(z, xVec, yVec, n, ec::getParallelForOrThread(cpuN))) {
 			return;
 		}
 		size_t done = powVecN(z, xVec, yVec, n);

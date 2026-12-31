@@ -137,7 +137,7 @@ CYBOZU_TEST_AUTO(additiveGT)
 	GT::pow(t, e2, a);
 	X *= t;
 	CYBOZU_TEST_EQUAL(R.v, X);
-	// recompute1 with plus = true : R = B0 z - c X
+	// recompute1 with plus = true: R = B0 z - c X
 	sigma::recompute1(R, B0, a, AGT::cast(X), c);
 	GT::pow(t, e1, a);
 	GT::pow(X, X, c);
@@ -148,8 +148,8 @@ CYBOZU_TEST_AUTO(additiveGT)
 
 /*
 	2-way OR proof for a bit with N equations
-	she ZkpBin : N = 2, B = (P, xP), X = (T, S), O = (0, P)
-	bbs bit : N = 1, B = (Y0), X = (E), O = (Y1)
+	she ZkpBin: N = 2, B = (P, xP), X = (T, S), O = (0, P)
+	bbs bit: N = 1, B = (Y0), X = (E), O = (Y1)
 */
 template<class G, size_t N, class Bases>
 void bitOrTest(const Bases& B, const G *const X[N], const G *const O[N], int bit, const Fr& t)

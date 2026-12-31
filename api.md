@@ -158,6 +158,33 @@ MCL_USE_GRUMPKIN|MCL_FP_BIT|MCL_FR_BIT|pairing curve|GG
 - The initialization of another curve or modulus fails (`*pb = false`, a nonzero return value or an exception) and does not change the current state: `initPairing(BN254)`, `initCurve<G1>(MCL_SECP256K1)`, `Fp::init(p)`, `mclBn_init(MCL_BN254, ...)`, ...
 - The default argument of `initPairing` is still `BN254`, so `initPairing()` fails. Use `initGrumpkin()`.
 - `GG` has only the group operations (add / mul / mulVec / foldVec / serialization).
+- C API: `mclBn_init` of the fixed curve (`mclBn_init(MCL_BN_SNARK1, MCLBN_COMPILED_TIME_VAR)` or `MCL_BN382`) also initializes `GG`. The type is `mclBnGG` (`mclBnFr x, y, z`) and the scalar is `mclBnFp`. They are declared in `mcl/bn.h` only if `MCL_USE_GRUMPKIN` is defined as 1 or 2 before including it.
+
+```
+int mclBnGG_getBasePoint(mclBnGG *x);
+mclSize mclBnGG_deserialize(mclBnGG *x, const void *buf, mclSize bufSize);
+mclSize mclBnGG_serialize(void *buf, mclSize maxBufSize, const mclBnGG *x);
+int mclBnGG_setStr(mclBnGG *x, const char *buf, mclSize bufSize, int ioMode);
+mclSize mclBnGG_getStr(char *buf, mclSize maxBufSize, const mclBnGG *x, int ioMode);
+void mclBnGG_clear(mclBnGG *x);
+int mclBnGG_isValid(const mclBnGG *x);
+int mclBnGG_isEqual(const mclBnGG *x, const mclBnGG *y);
+int mclBnGG_isZero(const mclBnGG *x);
+void mclBnGG_neg(mclBnGG *y, const mclBnGG *x);
+void mclBnGG_dbl(mclBnGG *y, const mclBnGG *x);
+void mclBnGG_normalize(mclBnGG *y, const mclBnGG *x);
+void mclBnGG_add(mclBnGG *z, const mclBnGG *x, const mclBnGG *y);
+void mclBnGG_sub(mclBnGG *z, const mclBnGG *x, const mclBnGG *y);
+void mclBnGG_mul(mclBnGG *z, const mclBnGG *x, const mclBnFp *y);
+void mclBnGG_mulCT(mclBnGG *z, const mclBnGG *x, const mclBnFp *y);
+void mclBnGG_mulVec(mclBnGG *z, const mclBnGG *x, const mclBnFp *y, mclSize n);
+void mclBnGG_mulVecMT(mclBnGG *z, const mclBnGG *x, const mclBnFp *y, mclSize n, mclSize cpuN);
+int mclBnGG_mulVecIntMT(mclBnGG *z, const mclBnGG *x, const void *y, mclSize n, mclSize cpuN, int mode);
+void mclBnGG_mulEach(mclBnGG *x, const mclBnFp *y, mclSize n);
+void mclBnGG_normalizeVec(mclBnGG *y, const mclBnGG *x, mclSize n);
+```
+
+- The functions are the same as those of `mclBnG1` except for the types. The cofactor of `GG` is 1, so there is no `mclBnGG_isValidOrder` (`mclBnGG_isValid` is enough). There is no hash-to-curve. The byte size of serialized `GG` is `mclBn_getFrByteSize()`.
 - The AVX-512 IFMA kernels of MSM (`mulVec`, `mulEach`) are available for `G1` and `GG` of both settings. BN382 without `MCL_USE_GRUMPKIN=2` (`MCL_FP_BIT=MCL_FR_BIT=384`) does not use the kernel.
 
 ## Thread safety
@@ -560,6 +587,40 @@ T::inv(T& y, const T& x);
 mcl::invVec(T y[], const T x[], size_t n);
 ```
 
+### inner product of `Fr`, `Fp`
+```c
+void mclBnFr_innerProduct(mclBnFr *z, const mclBnFr *x, const mclBnFr *y, mclSize n);
+void mclBnFp_innerProduct(mclBnFp *z, const mclBnFp *x, const mclBnFp *y, mclSize n);
+```
+C++
+```cpp
+T::innerProduct(T& z, const T *x, const T *y, size_t n);
+```
+
+- z = sum_{i=0}^{n-1} x[i] y[i]. z = 0 if n = 0. `z` may be an element of `x` or `y`.
+- It is faster than a loop of `mul` and `add` because the products are added without the reduction and the sum is reduced only once.
+
+### element-wise operation of the arrays of `Fr`, `Fp`
+```c
+#define MCL_VECOP_MUL_ADD 0 // z[i] += x[i] * y[0]
+#define MCL_VECOP_LERP 1 // z[i] += (x[i] - z[i]) * y[0]
+int mclBnFr_vecOp(mclBnFr *z, const mclBnFr *x, const mclBnFr *y, mclSize n, int mode);
+int mclBnFp_vecOp(mclBnFp *z, const mclBnFp *x, const mclBnFp *y, mclSize n, int mode);
+```
+C++
+```cpp
+T::mulAddVec(T *z, const T *x, const T& y, size_t n);
+T::lerpVec(T *z, const T *x, const T& y, size_t n);
+```
+
+- The C API selects the operation by `mode`, and the C++ API has a function for each operation.
+- Return 0 if success else -1 (`mode` is not supported; `z` is not changed).
+- `MCL_VECOP_MUL_ADD` (`mulAddVec`): z[i] += x[i] * y for i = 0, ..., n-1, where `y` is one element.
+- `MCL_VECOP_LERP` (`lerpVec`): z[i] = z[i] + (x[i] - z[i]) * y for i = 0, ..., n-1, where `y` is one element (the linear interpolation: z[i] if y = 0, x[i] if y = 1). It binds a variable of a multilinear polynomial in the sum-check protocol: `lerpVec(z, z + h, r, h)` for a table `z` of size 2h.
+- `y` may be an element of `z` or `x`. `z` and `x` may be the same array, but they must not overlap otherwise.
+- It uses the AVX-512 IFMA / AVX-IFMA kernel if the modulus fits the limbs of the build: `Fr` on the `MCL_FR_BIT=256` build, `Fp` of BLS12-381 on the `MCL_FP_BIT=384` build, and `Fp` of BN254 on the `MCL_FP_BIT=256` build. The kernel is not used for a modulus of 256 bits or less on a 384-bit build (e.g., `Fp` of BN254 with `MCL_FP_BIT=384`) because it is slower than the loop.
+- It is sequential. Split the range and add the results to run it in parallel.
+
 ### pow of `Fr`, `Fp`
 - `pow(z, x, y)` means `z = x^y`.
 - `powArray(z, x, y, ySize)` means z = x^y where y is a little endian `ySize`-byte sequence.
@@ -673,7 +734,7 @@ T::mulVec(T& z, const T* x, const Fr *y, size_t n);
 - z = prod_{i=0}^{n-1} pow(x[i], y[i]) for GT.
 - `x[]` is not modified. `T::mulVecConstRef` is an alias of `T::mulVec` (kept for compatibility).
 
-`mulVec` runs in parallel by a parallel-for: it splits the windows and the point chunks into tasks. The library owns no thread if a parallel-for is registered by `setParallelFor`: otherwise the MT functions use `parallelForThread`, which uses a thread pool (see below).
+`mulVecMT` runs in parallel by a parallel-for: it splits the windows and the point chunks into tasks. The library owns no thread if a parallel-for is registered by `setParallelFor`: otherwise the MT functions use `parallelForThread`, which uses a thread pool (see below).
 ```cpp
 namespace mcl { namespace ec { // mcl/op.hpp
 typedef void (*ParallelForTask)(size_t begin, size_t end, size_t tid, void *arg);
@@ -684,17 +745,37 @@ void parallelForThread(ParallelForTask task, void *arg, size_t n);
 void parallelForThreadN(ParallelForTask task, void *arg, size_t n, size_t nt);
 } }
 ```
-The rule: the functions use the parallel-for registered by `setParallelFor` if any, otherwise `parallelForThread` (the threads of the OS) with `cpuN` threads, where `cpuN` is the argument of the MT functions (`mulVecMT`, `millerLoopVecMT`) and 1 (sequential) for the others (`mulVec`, `millerLoopVec`, `powVec`). So `mulVec` is `mulVecMT` with `cpuN = 1`, the MT functions are parallel without any setting, and no function changes the registration.
+The rule: `mulVec`, `millerLoopVec` and `powVec` are always sequential (they are the MT functions with `cpuN = 1`). The MT functions (`mulVecMT`, `millerLoopVecMT`, `powVecMT`) are sequential if `cpuN = 1`; otherwise they use the parallel-for registered by `setParallelFor` if any (`cpuN` is ignored), otherwise `parallelForThread` (the threads of the OS) with `cpuN` threads (the number of the processors if `cpuN = 0`). So the MT functions are parallel without any setting, and no function changes the registration.
 - `f(task, arg, n)` calls `task(begin, end, tid, arg)` for a partition `[begin, end)` of `[0, n)` (`begin < end`) on at most `maxThreads` threads (`tid` < the number of the parts <= `maxThreads`) and returns after all the parts are done. The tasks do not call `f` (not reentrant). The tasks of `mulVec` are the windows and the point chunks (see `mulVecCore` in src/glv.hpp), those of `millerLoopVec` are chunks of at least 16 pairs.
 - `setParallelFor(f, maxThreads)` registers `f` (`f = 0` or `maxThreads <= 1`: sequential, `maxThreads = 0` is treated as 1). It is a global setting and not thread-safe: call it before `mulVec` etc. run on other threads (typically once after `initPairing`).
-- `f` is implemented by the caller (a thread pool, std::thread, ...) or is `parallelForThread`. `setParallelFor(0, 1)` removes the registration. Register one when you have your own thread pool (so that the library does not create threads of its own), or when you want `mulVec` / `powVec` / `millerLoopVec` to be parallel without changing the call sites.
+- `f` is implemented by the caller (a thread pool, std::thread, ...) or is `parallelForThread`. `setParallelFor(0, 1)` removes the registration. Register one when you have your own thread pool (so that the library does not create threads of its own). The registered one is used only by the MT functions with `cpuN != 1`.
 - `getParallelFor` returns the registered function (0 if none) and its `maxThreads`.
 - `parallelForThread` is the `ParallelForFunc` of the library by the threads of the OS (pthread or the Windows threads): `nt = min(maxThreads, n)` threads with the `maxThreads` of `setParallelFor`, `nt - 1` threads and the caller as the last one (the caller works in place of a thread which can not be created). The threads come from the thread pool below; they are created at each call and joined if `MCL_THREAD_POOL=0` is defined (`MCL_THREAD_POOL`: 0 no pool, 1 own worker threads (default), 2 the thread pool of the OS (Windows only, the same as 1 on the other OSes); include/mcl/config.hpp). The threads take the `n` tasks one by one (`task(i, i + 1, tid, arg)`) from a shared counter (cybozu::AtomicAdd) instead of equal shares decided in advance, so a slow thread (an efficiency core of a hybrid CPU) takes fewer tasks and the others do not wait for it. If `nt <= 1`, `task(0, n, 0, arg)` runs on the caller. `parallelForThreadN` is the same with `nt` given. They are sequential if `MCL_DONT_USE_THREAD` is defined (always for wasm and `MCL_STANDALONE`).
-- The thread pool of `parallelForThread` (Linux / macOS, pthread; `MCL_THREAD_POOL` is not 0): the worker threads are created at the first parallel call (more are added if a later call requires more, at most 1024), wait for the next call and are joined at `exit`. A call costs tens of microseconds instead of about 26 microseconds per created thread, so the parallel `mulVec` starts from 128 (split) scalars (`MCL_MSM_PAR_MIN_N` in src/glv.hpp). The pool runs one call at a time: a call during another one (from another thread) creates and joins its own threads as before.
+- The thread pool of `parallelForThread` (Linux / macOS, pthread; `MCL_THREAD_POOL` is not 0): the worker threads are created at the first parallel call (more are added if a later call requires more, at most 1024), wait for the next call and are joined at `exit`. A call costs tens of microseconds instead of about 26 microseconds per created thread, so the parallel `mulVec` starts from 128 (split) scalars (`MCL_MSM_PAR_MIN_N` in src/glv.hpp). The pool runs one call at a time: a call during another one (from another thread, or from a task of the running call) runs all its tasks on the caller (`task(0, n, 0, arg)`) and creates no thread, because the cores are already used by the running call. So `mulVecMT` called from many threads of the application at the same time does not oversubscribe the cores.
   - `fork`: the workers do not exist in the child process, so the pool is cleared in the child (`pthread_atfork`) and created again by its first parallel call. `fork` waits for the end of a call of `parallelForThread` running on another thread. If `fork` is called while `mulVec` is running on another thread, the set of the kept work buffers of that `mulVec` stays busy in the child (it is neither reused nor freed there: `mulVec` of the child uses the other sets).
-- The thread pool of `parallelForThread` on Windows: the pool has its own workers as on Linux / macOS (one condition variable per worker, one call at a time; a call during another one creates and joins its own threads) by default (`MCL_THREAD_POOL=1`). The workers are not joined (the OS terminates them at exit); the module (exe or DLL) which contains the pool is pinned at the first parallel call (`GetModuleHandleEx` with `GET_MODULE_HANDLE_EX_FLAG_PIN`), so a DLL remains loaded after `FreeLibrary` (which succeeds) until the process exits. The thresholds of the parallel `mulVec` are the same as those of Linux / macOS.
+- The thread pool of `parallelForThread` on Windows: the pool has its own workers as on Linux / macOS (one condition variable per worker, one call at a time; a call during another one runs on the caller only) by default (`MCL_THREAD_POOL=1`). The workers are not joined (the OS terminates them at exit); the module (exe or DLL) which contains the pool is pinned at the first parallel call (`GetModuleHandleEx` with `GET_MODULE_HANDLE_EX_FLAG_PIN`), so a DLL remains loaded after `FreeLibrary` (which succeeds) until the process exits. The thresholds of the parallel `mulVec` are the same as those of Linux / macOS.
   - If `MCL_THREAD_POOL=2` is defined, a call submits its tasks to the default thread pool of the process (`CreateThreadpoolWork`, Windows Vista or later) and waits for them. The library owns no thread, so nothing remains when the DLL is unloaded and nothing is done at exit, and the calls from several threads run at the same time. An empty call costs about 1 microsecond (tens of microseconds for the own workers), but the pool of the OS starts its callbacks one after another, so a call of many threads is slower than the own workers (`mulVec` of 2^6 to 2^11 points by about 5% and a caller with many small parallel calls by up to about 10% for 14-20 threads on i9-13900H).
 - `mcl::ec::ParallelFor` (the pair of `f` and `maxThreads`) and `getParallelForOrThread(cpuN)` are how the library passes the chosen parallel-for to the MSM backends: they are not needed by the caller.
+### multi-scalar multiplication of 64-bit integers
+```c
+#define MCL_MULVEC_U64 0 // y is const uint64_t*
+#define MCL_MULVEC_I64 1 // y is const int64_t*
+int mclBnG1_mulVecIntMT(mclBnG1 *z, const mclBnG1 *x, const void *y, mclSize n, mclSize cpuN, int mode);
+int mclBnG2_mulVecIntMT(mclBnG2 *z, const mclBnG2 *x, const void *y, mclSize n, mclSize cpuN, int mode);
+```
+C++
+```cpp
+T::mulVecInt(T& z, const T* x, const int64_t *y, size_t n);
+T::mulVecInt(T& z, const T* x, const uint64_t *y, size_t n);
+T::mulVecIntMT(T& z, const T* x, const int64_t *y, size_t n, size_t cpuN = 0);
+T::mulVecIntMT(T& z, const T* x, const uint64_t *y, size_t n, size_t cpuN = 0);
+```
+
+- z = sum_{i=0}^{n-1} mul(x[i], y[i]) for G1 / G2 / GG where y[i] is a 64-bit integer (`mclBnGG_mulVecIntMT` for GG).
+- The C API selects the type of `y` by `mode` (`MCL_MULVEC_U64` or `MCL_MULVEC_I64`) and returns 0 if success else -1 (`mode` is not supported; `z` is not changed).
+- Use it if the scalars are small integers.
+- A negative value of `int64_t` costs the same as its absolute value (the sign is put on the digits of the bucket method).
+- `mulVecInt` is sequential. The rule of `cpuN` is the same as `mulVecMT` (1: sequential).
 
 ### multi-threaded multi-scalar multiplication
 ```c
@@ -706,7 +787,7 @@ C++
 T::mulVecMT(T& z, const T* x, const Fr *y, size_t n, size_t cpuN = 0);
 ```
 
-- `mulVec` with `cpuN` threads of the library (the number of the processors if `cpuN = 0`). If a parallel-for is registered by `mcl::ec::setParallelFor`, it is used and `cpuN` is ignored. `mulVec` is `mulVecMT` with `cpuN = 1`. The registration is not changed.
+- `mulVec` with `cpuN` threads of the library (the number of the processors if `cpuN = 0`). If a parallel-for is registered by `mcl::ec::setParallelFor` and `cpuN != 1`, it is used and `cpuN` is ignored. `cpuN = 1` is always sequential: `mulVec` is `mulVecMT` with `cpuN = 1`. The registration is not changed.
 - sequential if `MCL_DONT_USE_THREAD` (wasm, `MCL_STANDALONE`) and none is registered.
 
 ### the work buffers of mulVec
@@ -734,7 +815,7 @@ G1::mulEach(G1 *xVec, const Fr *yVec, size_t n);
 - xVec[i] *= yVec[i]
 - `G1::mulVec` and `G1::mulEach` for BLS12-381 use AVX-512 IFMA if possible
 - `G2::mulVec` uses the AVX-512 IFMA kernel if `G1::mulVec` uses it, except for the curves whose G2 is not supported by the kernel (a != 0 or i^2 != -1 such as BLS12-377)
-- AVX-IFMA (256-bit, without AVX-512 IFMA) on the `MCL_FP_BIT=384` build: `G1::mulVec` and `G2::mulVec` of the curves whose p is 256 bits or less (BN254, ...) do not use the kernel, because it is slower than the generic one (`G1::mulEach` uses it)
+- AVX-IFMA (256-bit, without AVX-512 IFMA) on the `MCL_FP_BIT=384` build: `G1::mulVec`, `G2::mulVec`, `G1::mulEach`, `Fp::innerProduct`, `Fp::mulAddVec` and `Fp::lerpVec` of the curves whose p is 256 bits or less (BN254, ...) do not use the kernel, because it is slower than the generic one
 
 ## hash-to-curve function
 ### Set hash of `buf[0..bufSize-1]` to `x`
@@ -843,7 +924,7 @@ void millerLoopVec(GT& z, const G1 *x, const G2 *y, size_t n);
 ```c
 void mclBn_millerLoopVecMT(mclBnGT *z, const mclBnG1 *x, const mclBnG2 *y, mclSize n, mclSize cpuN);
 ```
-- multi-threaded version of `mclBn_millerLoopVec` with `cpuN` threads: the points are split into chunks of at least 16 pairs and the chunks are the tasks of the parallel-for. The rule of `cpuN` is the same as `mulVecMT` (ignored if a parallel-for is registered by `mcl::ec::setParallelFor`, otherwise the threads of the library). `millerLoopVec` is `millerLoopVecMT` with `cpuN = 1` (parallel only if a parallel-for is registered).
+- multi-threaded version of `mclBn_millerLoopVec` with `cpuN` threads: the points are split into chunks of at least 16 pairs and the chunks are the tasks of the parallel-for. The rule of `cpuN` is the same as `mulVecMT` (sequential if `cpuN = 1`, otherwise ignored if a parallel-for is registered by `mcl::ec::setParallelFor`, otherwise the threads of the library). `millerLoopVec` is `millerLoopVecMT` with `cpuN = 1` (always sequential).
 
 ### pairing for a fixed point of G2
 ```c

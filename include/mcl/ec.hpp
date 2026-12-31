@@ -146,8 +146,8 @@ void _normalize(E& Q, const E& P, typename E::Fp& inv)
 
 /*
 	Q[i] = normalize(P[i]) for i = 0, ..., n-1
-	AsArray : Pz[i] to access like as F[i] in invVecT
-	N : alloc size
+	AsArray: Pz[i] to access like as F[i] in invVecT
+	N: alloc size
 */
 template<class F, class Eout, class Ein, class AsArrayOfFp>
 void normalizeVecT(Eout& Q, Ein& P, size_t n, size_t N = 256)
@@ -210,8 +210,8 @@ void normalizeJacobi(E& P)
 
 /*
 	Q[i] = normalize(P[i]) for i = 0, ..., n-1
-	AsArray : Pz[i] to access like as F[i] in invVecT
-	N : alloc size
+	AsArray: Pz[i] to access like as F[i] in invVecT
+	N: alloc size
 */
 template<class E>
 void normalizeVec(E *Q, const E *P, size_t n)
@@ -379,9 +379,9 @@ void dblJacobi(E& R, const E& P)
 }
 
 /*
-	J + J : 12mul + 4sqr + 7add
-	J + A : 8mul + 3sqr + 7add
-	A + A : 4mul + 2sqr + 7add
+	J + J: 12mul + 4sqr + 7add
+	J + A: 8mul + 3sqr + 7add
+	A + A: 4mul + 2sqr + 7add
 */
 template<class E>
 void addJacobi(E& R, const E& P, const E& Q)
@@ -690,7 +690,7 @@ void dblProj(E& R, const E& P)
 	F::mul(t, R.z, P.x);
 	t *= P.y; // xys
 	t += t;
-	t += t; // 4(xys) ; 4B
+	t += t; // 4(xys); 4B
 	F::sqr(h, w);
 	h -= t;
 	h -= t; // w^2 - 8B
@@ -1006,12 +1006,12 @@ namespace local {
 const uint32_t msmSign = uint32_t(1) << 31; // the sign bit of a digit or an index
 const uint32_t msmIdxMask = msmSign - 1;
 const uint32_t msmNone = uint32_t(-1); // d = 0 (no bucket) or no point
-// the bits of neg[i] of MsmKernel::cvtBaseGLV other than the signs (1 : a < 0, 2 : b < 0)
-const uint32_t msmZeroA = 4; // a = 0 : dst[i] is not read
-const uint32_t msmZeroB = 8; // b = 0 : dst[n + i] is not read
+// the bits of neg[i] of MsmKernel::cvtBaseGLV other than the signs (1: a < 0, 2: b < 0)
+const uint32_t msmZeroA = 4; // a = 0: dst[i] is not read
+const uint32_t msmZeroB = 8; // b = 0: dst[n + i] is not read
 } // local
 struct MsmKernel {
-	size_t pointSize; // the byte size of a point in the layout of the kernel (the all-zero bytes must be the zero point : the bucket table is cleared by memset)
+	size_t pointSize; // the byte size of a point in the layout of the kernel (the all-zero bytes must be the zero point: the bucket table is cleared by memset)
 	size_t workSize; // the byte size of the work area of addPairs
 	// dst[i] = xVec[i] (EcT, affine or zero) for i in [0, n)
 	// a SIMD kernel may represent the zero point by y = 0, then a point of order 2 (y = 0) outside the prime-order group is not supported
@@ -1021,17 +1021,19 @@ struct MsmKernel {
 	// tbl (+)= P(i), see msmAddToBucket in src/glv.hpp (tbl is EcT, base is in the layout of the kernel)
 	void (*addToBucket)(void *tbl, const void *base, uint32_t i);
 	// the window size for n (split) scalars of maxBitSize bits with the bucket table of pointSize bytes per point
-	// (0 : glvGetBucketSizeByCost in src/glv.hpp)
+	// (0: glvGetBucketSizeByCost in src/glv.hpp)
 	size_t (*getBucketSize)(size_t n, size_t maxBitSize, size_t pointSize);
-	// use the batch affine addition if the number of the (split) scalars >= batchMinN (0 : MCL_MSM_BATCH_MIN_N in src/glv.hpp)
+	// use the batch affine addition if the number of the (split) scalars >= batchMinN (0: MCL_MSM_BATCH_MIN_N in src/glv.hpp)
 	size_t batchMinN;
 	/*
-		the conversion of the GLV split (0 : not supported, then mulVecGLVlarge in src/glv.hpp copies xVec and uses cvtBase)
+		the conversion of the GLV split (0: not supported, then mulVecGLVlarge in src/glv.hpp copies xVec and uses cvtBase)
 		dst[i] = s(neg[i] & 1) xVec[i], dst[n + i] = s(neg[i] & 2) lambda(xVec[i]) for i in [0, n) where s(c) = c ? -1 : 1 and
 		lambda(x, y) = (rw x, y) is the GLV endomorphism (see GLV1T::mulLambda in src/glv.hpp). xVec (EcT) must be affine or zero
 		dst[i] (resp. dst[n + i]) is not read if neg[i] has msmZeroA (resp. msmZeroB), so the kernel may leave it as it is
 	*/
 	void (*cvtBaseGLV)(void *dst, const void *xVec, size_t n, const uint8_t *neg);
+	// the generic kernel is used instead if the max bit size of the scalars < minBitSize (0: no limit)
+	size_t minBitSize;
 };
 
 struct StaticMember {
@@ -1049,13 +1051,14 @@ struct StaticMember {
 	void *msmKernel;
 	void *isValidOrderFast;
 	void *foldVecOpti;
+	void *mulVecIntOpti;
 };
 enum StaticIdType {
 	StaticIdG1 = 0,
 	StaticIdG2 = 1,
 	StaticIdGG = 2
 };
-// return the pointers to the static data members of G1 (id = StaticIdG1), G2 (id = StaticIdG2) or GG (id = StaticIdGG, only if MCL_USE_GRUMPKIN != 0 ; otherwise 0)
+// return the pointers to the static data members of G1 (id = StaticIdG1), G2 (id = StaticIdG2) or GG (id = StaticIdGG, only if MCL_USE_GRUMPKIN != 0; otherwise 0)
 MCL_CXX_API const StaticMember* getStaticMember(int id);
 // StaticId<Fp>::id is defined in g1_def.hpp (Fp), g2_def.hpp (Fp2) and gg_def.hpp (Fr)
 template<class Fp> struct StaticId;
@@ -1074,12 +1077,13 @@ class EcT : public fp::Serializable<EcT<_Fp, _Fr> > {
 public:
 	typedef _Fp Fp; // definition field
 	typedef _Fp BaseFp;
-	typedef _Fr Fr; // the scalar field (the order of the group) : mcl::Fr for G1 / G2, mcl::Fp for GG (Grumpkin)
+	typedef _Fr Fr; // the scalar field (the order of the group): mcl::Fr for G1 / G2, mcl::Fp for GG (Grumpkin)
 	Fp x, y, z;
 	typedef bool (*MulVecGLVFunc)(EcT& z, const EcT *xVec, const void *yVec, size_t n, bool constTime, size_t b, const ec::ParallelFor& par);
 	typedef void (*MulEachOptiFunc)(EcT *xVec, const Fr *yVec, size_t n);
 	typedef bool (*FoldVecOptiFunc)(EcT *z, const EcT *xVec, const void *yVec, size_t yn, size_t zn, size_t stride);
 	typedef bool (*IsValidOrderFastFunc)(const EcT& x);
+	typedef bool (*MulVecIntFunc)(EcT& z, const EcT *xVec, const uint64_t *yVec, size_t n, bool isSigned, const ec::ParallelFor& par);
 	typedef const ec::MsmKernel* MsmKernelPtr;
 	MCL_DLL_STATIC(int) mode_;
 	MCL_DLL_STATIC(Fp) a_;
@@ -1099,6 +1103,7 @@ public:
 	MCL_DLL_STATIC(MsmKernelPtr) msmKernel; // the SIMD kernel of the batch affine addition of mulVec (0 if none)
 	MCL_DLL_STATIC(IsValidOrderFastFunc) isValidOrderFast;
 	MCL_DLL_STATIC(FoldVecOptiFunc) foldVecOpti; // the batch affine version of foldVec (0 if none)
+	MCL_DLL_STATIC(MulVecIntFunc) mulVecIntOpti; // the bucket method of mulVecInt (0 if none)
 	// set the pointers to the static data members (used by getStaticMember in the library)
 	static void setStaticMember(ec::StaticMember& sm)
 	{
@@ -1116,6 +1121,7 @@ public:
 		sm.msmKernel = &msmKernel;
 		sm.isValidOrderFast = &isValidOrderFast;
 		sm.foldVecOpti = &foldVecOpti;
+		sm.mulVecIntOpti = &mulVecIntOpti;
 	}
 	/* default constructor is undefined value */
 	EcT() {}
@@ -1189,6 +1195,7 @@ public:
 		msmKernel = 0;
 		isValidOrderFast = 0;
 		foldVecOpti = 0;
+		mulVecIntOpti = 0;
 		mode_ = mode;
 	}
 	static inline int getMode() { return mode_; }
@@ -1222,7 +1229,11 @@ public:
 	{
 		foldVecOpti = f;
 	}
-	// kn must be alive while it is used (0 : use the generic batch affine addition)
+	static void setMulVecIntOpti(MulVecIntFunc f)
+	{
+		mulVecIntOpti = f;
+	}
+	// kn must be alive while it is used (0: use the generic batch affine addition)
 	static void setMsmKernel(const ec::MsmKernel *kn)
 	{
 		msmKernel = kn;
@@ -1875,10 +1886,10 @@ public:
 	/*
 		estimation for n multVec
 		GLV method x n-times
-		L : bitsize (=256 for Fr)
-		w : withdow size (=5 for L=256)
-		S : splitSize (=2 for G1, =4 for G2)
-		b : bucket size
+		L: bitsize (=256 for Fr)
+		w: withdow size (=5 for L=256)
+		S: splitSize (=2 for G1, =4 for G2)
+		b: bucket size
 		#DBL = L/S, #ADD = ((2^(w-2) + (L/(Sw)S)) * n
 		mulVecLong
 		c = 5 (for n <= 256), c = 6 for n = 512
@@ -1886,14 +1897,15 @@ public:
 
 		#ADD
 		n = 128, 256, 512
-		GLV : 7680, 15360, 30720
+		GLV: 7680, 15360, 30720
 		Long: 9779, 16322, 24533
 	*/
+	// sequential (the registered parallel-for is not used)
 	static inline void mulVec(EcT& z, const EcT *xVec, const Fr *yVec, size_t n, size_t b = 0)
 	{
 		mulVecMT(z, xVec, yVec, n, 1, b);
 	}
-	// multi thread version of mulVec with cpuN threads (the number of the processors if cpuN = 0) : see api.md
+	// multi thread version of mulVec (sequential if cpuN = 1): see api.md
 	static inline void mulVecMT(EcT& z, const EcT *xVec, const Fr *yVec, size_t n, size_t cpuN = 0, size_t b = 0)
 	{
 		mulVecPar(z, xVec, yVec, n, b, ec::getParallelForOrThread(cpuN));
@@ -1906,6 +1918,57 @@ public:
 	static inline void mulVecConstRefPar(EcT& z, const EcT *xVec, const Fr *yVec, size_t n, size_t b, const ec::ParallelFor& par)
 	{
 		mulVecPar(z, xVec, yVec, n, b, par);
+	}
+	/*
+		z = sum_{i=0}^{n-1} xVec[i] * yVec[i] for the 64-bit integers yVec[i]: see api.md
+		mulVecInt is sequential
+		cpuN of mulVecIntMT: the same as mulVecMT
+	*/
+	static inline void mulVecInt(EcT& z, const EcT *xVec, const int64_t *yVec, size_t n)
+	{
+		mulVecIntMT(z, xVec, yVec, n, 1);
+	}
+	static inline void mulVecInt(EcT& z, const EcT *xVec, const uint64_t *yVec, size_t n)
+	{
+		mulVecIntMT(z, xVec, yVec, n, 1);
+	}
+	static inline void mulVecIntMT(EcT& z, const EcT *xVec, const int64_t *yVec, size_t n, size_t cpuN = 0)
+	{
+		mulVecIntPar(z, xVec, (const uint64_t*)yVec, n, true, ec::getParallelForOrThread(cpuN));
+	}
+	static inline void mulVecIntMT(EcT& z, const EcT *xVec, const uint64_t *yVec, size_t n, size_t cpuN = 0)
+	{
+		mulVecIntPar(z, xVec, yVec, n, false, ec::getParallelForOrThread(cpuN));
+	}
+	// mulVecInt with the parallel-for par (yVec is an array of int64_t if isSigned)
+	static inline void mulVecIntPar(EcT& z, const EcT *xVec, const uint64_t *yVec, size_t n, bool isSigned, const ec::ParallelFor& par)
+	{
+		if (mulVecIntOpti && mulVecIntOpti(z, xVec, yVec, n, isSigned, par)) return;
+		// the generic one: blocks of N scalars converted to Fr
+		const size_t N = 64;
+		Fr t[N];
+		z.clear();
+		while (n > 0) {
+			const size_t c = n < N ? n : N;
+			for (size_t i = 0; i < c; i++) {
+				uint64_t v = yVec[i];
+				const bool isNeg = isSigned && (v >> 63) != 0;
+				if (isNeg) v = uint64_t(0) - v;
+				const size_t un = sizeof(uint64_t) / sizeof(Unit);
+				Unit u[2];
+				for (size_t k = 0; k < un; k++) u[k] = Unit(v >> (k * sizeof(Unit) * 8));
+				bool b;
+				t[i].setArrayMod(&b, u, un);
+				assert(b); (void)b;
+				if (isNeg) Fr::neg(t[i], t[i]);
+			}
+			EcT s;
+			mulVecPar(s, xVec, t, c, 0, par);
+			z += s;
+			xVec += c;
+			yVec += c;
+			n -= c;
+		}
 	}
 	// mulVec with the parallel-for par
 	static inline void mulVecPar(EcT& z, const EcT *xVec, const Fr *yVec, size_t n, size_t b, const ec::ParallelFor& par)
@@ -1934,8 +1997,8 @@ public:
 		(the linear combination of the yn vectors of zn points xVec + t * stride (t < yn) with the common scalars yVec)
 		z[i] is affine or zero. z must not overlap xVec.
 		The scalars are common to all i, so the batch affine addition is used over i if foldVecOpti is set
-		and xVec is normalized (see foldVecGLV1T in src/glv.hpp : yn <= 16 and zn >= 32). Otherwise zn calls of mulVec.
-		single thread (the caller may split [0, zn) : foldVec(z + begin, xVec + begin, yVec, yn, end - begin, stride))
+		and xVec is normalized (see foldVecGLV1T in src/glv.hpp: yn <= 16 and zn >= 32). Otherwise zn calls of mulVec.
+		single thread (the caller may split [0, zn): foldVec(z + begin, xVec + begin, yVec, yn, end - begin, stride))
 	*/
 	static void foldVec(EcT *z, const EcT *xVec, const Fr *yVec, size_t yn, size_t zn, size_t stride)
 	{
@@ -2031,7 +2094,7 @@ public:
 
 #ifdef MCL_DLL_IMPORT_STATIC
 // the static data members refer to the instances in mcl.dll
-// MCL_COMMA : a comma in the type argument of MCL_EC_STATIC_REF (EcT<Fp, Fr>)
+// MCL_COMMA: a comma in the type argument of MCL_EC_STATIC_REF (EcT<Fp, Fr>)
 #define MCL_COMMA ,
 #define MCL_EC_STATIC_REF(type, name, member) \
 	template<class Fp, class Fr> type& EcT<Fp, Fr>::name = *static_cast<type*>(ec::getStaticMember(ec::StaticId<Fp>::id)->member);
@@ -2049,6 +2112,7 @@ MCL_EC_STATIC_REF(int, mode_, mode)
 MCL_EC_STATIC_REF(typename EcT<Fp MCL_COMMA Fr>::MulEachOptiFunc, mulEachOpti, mulEachOpti)
 MCL_EC_STATIC_REF(typename EcT<Fp MCL_COMMA Fr>::MsmKernelPtr, msmKernel, msmKernel)
 MCL_EC_STATIC_REF(typename EcT<Fp MCL_COMMA Fr>::FoldVecOptiFunc, foldVecOpti, foldVecOpti)
+MCL_EC_STATIC_REF(typename EcT<Fp MCL_COMMA Fr>::MulVecIntFunc, mulVecIntOpti, mulVecIntOpti)
 #undef MCL_EC_STATIC_REF
 #undef MCL_COMMA
 #elif defined(_MSC_VER) && !defined(MCL_DLL_EXPORT)
@@ -2068,13 +2132,14 @@ template<class Fp, class Fr> int EcT<Fp, Fr>::mode_;
 template<class Fp, class Fr> typename EcT<Fp, Fr>::MulEachOptiFunc EcT<Fp, Fr>::mulEachOpti;
 template<class Fp, class Fr> typename EcT<Fp, Fr>::MsmKernelPtr EcT<Fp, Fr>::msmKernel;
 template<class Fp, class Fr> typename EcT<Fp, Fr>::FoldVecOptiFunc EcT<Fp, Fr>::foldVecOpti;
+template<class Fp, class Fr> typename EcT<Fp, Fr>::MulVecIntFunc EcT<Fp, Fr>::mulVecIntOpti;
 #endif
 
-// set the GLV method (and the AVX-512 MSM if available) of G1 for the curve of src/glv_param.hpp (secp256k1, Grumpkin) ; implemented in fp.cpp
+// set the GLV method (and the AVX-512 MSM if available) of G1 for the curve of src/glv_param.hpp (secp256k1, Grumpkin); implemented in fp.cpp
 MCL_CXX_API void initG1onlyGLV(int curveType);
 /*
-	Ec : elliptic curve
-	Zn : cyclic group of the order |Ec|
+	Ec: elliptic curve
+	Zn: cyclic group of the order |Ec|
 	set P the generator of Ec if P != 0
 */
 template<class Ec>
@@ -2103,6 +2168,7 @@ void initCurve(bool *pb, int curveType, Ec *P = 0, mcl::ec::Mode ecMode = ec::Ja
 	}
 	Ec::setMulVecGLV(0);
 	Ec::setFoldVecOpti(0);
+	Ec::setMulVecIntOpti(0);
 	if (curveType == MCL_SECP256K1 || curveType == MCL_GRUMPKIN || curveType == MCL_GRUMPKIN382) {
 		initG1onlyGLV(curveType);
 	}

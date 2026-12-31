@@ -72,7 +72,7 @@ inline void downHeapKeyCount(KeyCount *v, size_t i, size_t n)
 	v[i] = x;
 }
 
-// heap sort by (key, count) ; counts are positive and distinct at init time,
+// heap sort by (key, count); counts are positive and distinct at init time,
 // so the result is the same as stable_sort by key
 inline void sortKeyCount(KeyCount *v, size_t n)
 {
@@ -1118,7 +1118,7 @@ private:
 	}
 	/*
 		the statement of the 2-way OR proof for (S, T) = Enc(m; r) with m = 0 or 1
-		  branch i : T = t P and S - i P = t xP (i = 0, 1)
+		  branch i: T = t P and S - i P = t xP (i = 0, 1)
 		i.e. X = (T, S), O = (0, P) and B = (P, xP) in the notation of sigma::BitOr
 		Pmul is the WindowMethod<I> of HashTable (I is derived from G), so it is wrapped by CastMul
 	*/
@@ -1138,9 +1138,9 @@ private:
 			O[0] = 0;
 			O[1] = &P;
 		}
-		// R[j] = B_j s - d (X_j - i O_j) : the simulated branch i
+		// R[j] = B_j s - d (X_j - i O_j): the simulated branch i
 		void simulate(G R[2], int i, const Fr& d, const Fr& s) const { Or::simulate(R, B, X, O, i, d, s); }
-		// R[j] = B_j k : the real branch
+		// R[j] = B_j k: the real branch
 		void commit(G R[2], const Fr& k) const { Or::commit(R, B, k); }
 		// dReal = c - dSim, sReal = k + dReal t
 		static void finish(Fr& dReal, Fr& sReal, const Fr& c, const Fr& dSim, const Fr& k, const Fr& t) { Or::finish(dReal, sReal, c, dSim, k, t); }
@@ -1155,13 +1155,13 @@ private:
 
 		encRand is a random value used for ElGamalEnc()
 		2-way OR proof (sigma::BitOr) for the statements
-		  branch i : T = t P and S - i P = t xP (i = 0, 1)
+		  branch i: T = t P and S - i P = t xP (i = 0, 1)
 		R[i][j] is the commitment of the branch i for the j-th equation
-		d[1-m] ; rand
-		s[1-m] ; rand
+		d[1-m]; rand
+		s[1-m]; rand
 		R[1-m][0] = s[1-m] P - d[1-m] T
 		R[1-m][1] = s[1-m] xP - d[1-m] (S - (1-m) P)
-		r ; rand
+		r; rand
 		R[m][0] = r P
 		R[m][1] = r xP
 		c = H(S, T, R[0][0], R[1][0], R[0][1], R[1][1])
@@ -1189,7 +1189,7 @@ private:
 		return true;
 	}
 	/*
-		R[i][0] = s[i] P - d[i] T ; i = 0,1
+		R[i][0] = s[i] P - d[i] T; i = 0,1
 		R[0][1] = s[0] xP - d[0] S
 		R[1][1] = s[1] xP - d[1](S - P)
 		c = H(S, T, R[0][0], R[1][0], R[0][1], R[1][1])
@@ -1318,7 +1318,7 @@ private:
 		local::RandFr rp, rs, rm;
 		G1 R1, R2;
 		G2 R3, R4;
-		// commitments : ElGamalEnc(m; r) = (m P + r xP, r P) is the commitment to (m, r)
+		// commitments: ElGamalEnc(m; r) = (m P + r xP, r P) is the commitment to (m, r)
 		ElGamalEnc(R1, R2, rm, Pmul, xPmul, &rp);
 		ElGamalEnc(R3, R4, rm, Qmul, yQmul, &rs);
 		Fr& c = zkp.d_[0];
@@ -1372,13 +1372,13 @@ private:
 		ElGamalEnc(S2, T2, m, Qmul, yQmul, &s);
 		d[1-m].setRand();
 		spm[1-m].setRand();
-		// OR part : (S1, T1) = (m P + p xP, p P) with m = 0 or 1
+		// OR part: (S1, T1) = (m P + p xP, p P) with m = 0 or 1
 		const BinStatement<G1, I1, MulG1> st(S1, T1, P_, Pmul, xPmul);
 		G1 R[2][2]; // R[branch][eq]
 		st.simulate(R[1-m], 1-m, d[1-m], spm[1-m]);
 		local::RandFr rpm, rp, rs, rm;
 		st.commit(R[m], rpm);
-		// AND part : dec(S1, T1) = dec(S2, T2)
+		// AND part: dec(S1, T1) = dec(S2, T2)
 		G1 R3, R4;
 		G2 R5, R6;
 		ElGamalEnc(R4, R3, rm, Pmul, xPmul, &rp);

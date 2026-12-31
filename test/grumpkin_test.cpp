@@ -1,13 +1,14 @@
 /*
-	the class GG : the 2-cycle partner of the BN curve fixed by MCL_USE_GRUMPKIN
-	1 : Grumpkin : y^2 = x^3 - 17 over the Fr of BN_SNARK1, the order is the p of BN_SNARK1
-	2 : Grumpkin382 : y^2 = x^3 + 2 over the Fr of BN382, the order is the p of BN382
+	the class GG: the 2-cycle partner of the BN curve fixed by MCL_USE_GRUMPKIN
+	1: Grumpkin: y^2 = x^3 - 17 over the Fr of BN_SNARK1, the order is the p of BN_SNARK1
+	2: Grumpkin382: y^2 = x^3 + 2 over the Fr of BN382, the order is the p of BN382
 	G1 / G2 / GT of the BN curve and GG are used at the same time
 */
 #include <cybozu/test.hpp>
 #include <cybozu/xorshift.hpp>
 #include <cybozu/benchmark.hpp>
 #include <mcl/bn.hpp>
+#include <mcl/bn.h>
 #include <vector>
 
 #if MCL_USE_GRUMPKIN == 0
@@ -224,6 +225,46 @@ CYBOZU_TEST_AUTO(mulVec)
 		GG::mulVecMT(Q2, xVec.data(), yVec.data(), n);
 		CYBOZU_TEST_EQUAL(Q1, Q2);
 	}
+	// mulVecInt (the points contain non-normalized ones)
+	{
+		std::vector<int64_t> sVec(N);
+		std::vector<uint64_t> uVec(N);
+		std::vector<Fp> fs(N), fu(N);
+		for (size_t i = 0; i < N; i++) {
+			uint64_t v = g_rg.get64();
+			if (i % 3 == 0) v &= 0xffff;
+			if (i % 3 == 1) v = uint64_t(0) - (v & 0xff);
+			if (i == 11) v = uint64_t(1) << 63;
+			uVec[i] = v;
+			sVec[i] = int64_t(v);
+			fu[i].setArray(&v, 1);
+			const bool isNeg = (v >> 63) != 0;
+			if (isNeg) v = uint64_t(0) - v;
+			fs[i].setArray(&v, 1);
+			if (isNeg) Fp::neg(fs[i], fs[i]);
+		}
+		for (size_t i = 0; i < CYBOZU_NUM_OF_ARRAY(nTbl); i++) {
+			const size_t n = nTbl[i];
+			GG Q1, Q2;
+			naiveMulVec(Q1, xVec.data(), fs.data(), n);
+			GG::mulVecInt(Q2, xVec.data(), sVec.data(), n);
+			CYBOZU_TEST_EQUAL(Q1, Q2);
+			GG::mulVecIntMT(Q2, xVec.data(), sVec.data(), n, 4);
+			CYBOZU_TEST_EQUAL(Q1, Q2);
+			naiveMulVec(Q1, xVec.data(), fu.data(), n);
+			GG::mulVecInt(Q2, xVec.data(), uVec.data(), n);
+			CYBOZU_TEST_EQUAL(Q1, Q2);
+			// C API
+			mclBnGG *cR = reinterpret_cast<mclBnGG*>(&Q2);
+			const mclBnGG *cx = reinterpret_cast<const mclBnGG*>(xVec.data());
+			CYBOZU_TEST_EQUAL(mclBnGG_mulVecIntMT(cR, cx, sVec.data(), n, 1, MCL_MULVEC_I64), 0);
+			naiveMulVec(Q1, xVec.data(), fs.data(), n);
+			CYBOZU_TEST_EQUAL(Q2, Q1);
+			CYBOZU_TEST_EQUAL(mclBnGG_mulVecIntMT(cR, cx, uVec.data(), n, 0, MCL_MULVEC_U64), 0);
+			naiveMulVec(Q1, xVec.data(), fu.data(), n);
+			CYBOZU_TEST_EQUAL(Q2, Q1);
+		}
+	}
 	// mulEach
 	xVec2 = xVec;
 	GG::mulEach(xVec2.data(), yVec.data(), 100);
@@ -247,7 +288,7 @@ template<class G>
 void foldVecTest()
 {
 	typedef typename G::Fr F;
-	const size_t maxN = 18; // > mcl::fp::maxMulVecNGLV : the generic one
+	const size_t maxN = 18; // > mcl::fp::maxMulVecNGLV: the generic one
 	const size_t stride = 300;
 	std::vector<G> base(maxN * stride), xVec, z(stride), ok(stride);
 	for (size_t i = 0; i < base.size(); i++) setRandom(base[i]);
@@ -273,7 +314,7 @@ void foldVecTest()
 		}
 		xVec = base;
 		if (mode == 3) {
-			// a non-normalized point : the generic one
+			// a non-normalized point: the generic one
 			G::dbl(xVec[40], xVec[40]);
 			G::dbl(xVec[stride + 290], xVec[stride + 290]);
 		}
@@ -491,7 +532,7 @@ CYBOZU_TEST_AUTO(otherCurve)
 		R += getGGbasePoint();
 		CYBOZU_TEST_ASSERT(R.isZero());
 	}
-	// G1 as the partner curve by initCurve<G1> exchanges Fp and Fr ; initGrumpkin restores them by initPairing
+	// G1 as the partner curve by initCurve<G1> exchanges Fp and Fr; initGrumpkin restores them by initPairing
 	{
 		G1 P0;
 		mcl::initCurve<G1>(&b, g_ggType, &P0);
@@ -521,4 +562,147 @@ CYBOZU_TEST_AUTO(otherCurve)
 		R += getGGbasePoint();
 		CYBOZU_TEST_ASSERT(R.isZero());
 	}
+}
+
+// C API of GG (mclBnGG): compare with the functions of the class GG
+CYBOZU_TEST_AUTO(c_api)
+{
+	// the other curves are rejected and the state is not broken
+	CYBOZU_TEST_ASSERT(mclBn_init(MCL_BN254, MCLBN_COMPILED_TIME_VAR) != 0);
+	CYBOZU_TEST_ASSERT(mclBn_init(g_bnType, MCLBN_COMPILED_TIME_VAR + 1) != 0);
+	CYBOZU_TEST_EQUAL(getCurveType(), g_bnType);
+	// mclBn_init of the fixed curve initializes GG
+	CYBOZU_TEST_EQUAL(mclBn_init(g_bnType, MCLBN_COMPILED_TIME_VAR), 0);
+	CYBOZU_TEST_EQUAL(mclBn_getCurveType(), g_bnType);
+	CYBOZU_TEST_EQUAL(sizeof(mclBnGG), sizeof(GG));
+	// the byte size of serialized GG is that of Fr
+	CYBOZU_TEST_EQUAL((int)GG::getSerializedByteSize(), mclBn_getFrByteSize());
+
+	const GG& P0 = getGGbasePoint();
+	CYBOZU_TEST_ASSERT(!P0.isZero());
+	mclBnGG cP, cQ, cR;
+	GG *P = reinterpret_cast<GG*>(&cP);
+	GG *Q = reinterpret_cast<GG*>(&cQ);
+	GG *R = reinterpret_cast<GG*>(&cR);
+	CYBOZU_TEST_EQUAL(mclBnGG_getBasePoint(&cP), 0);
+	CYBOZU_TEST_EQUAL(*P, P0);
+	CYBOZU_TEST_ASSERT(mclBnGG_isValid(&cP));
+	CYBOZU_TEST_ASSERT(!mclBnGG_isZero(&cP));
+	mclBnGG_clear(&cQ);
+	CYBOZU_TEST_ASSERT(mclBnGG_isZero(&cQ));
+	CYBOZU_TEST_ASSERT(mclBnGG_isValid(&cQ));
+	CYBOZU_TEST_ASSERT(!mclBnGG_isEqual(&cP, &cQ));
+	{
+		// a point which is not on the curve
+		mclBnGG cX = cP;
+		Fr *x = reinterpret_cast<Fr*>(&cX.x);
+		*x += 1;
+		CYBOZU_TEST_ASSERT(!mclBnGG_isValid(&cX));
+	}
+
+	GG T;
+	mclBnGG_dbl(&cQ, &cP);
+	GG::dbl(T, P0);
+	CYBOZU_TEST_EQUAL(*Q, T);
+	mclBnGG_add(&cR, &cP, &cQ);
+	CYBOZU_TEST_EQUAL(*R, P0 + T);
+	mclBnGG_sub(&cR, &cR, &cQ);
+	CYBOZU_TEST_ASSERT(mclBnGG_isEqual(&cR, &cP));
+	mclBnGG_neg(&cR, &cP);
+	CYBOZU_TEST_EQUAL(*R, -P0);
+	mclBnGG_add(&cR, &cR, &cP);
+	CYBOZU_TEST_ASSERT(mclBnGG_isZero(&cR));
+
+	// the scalar is Fp
+	for (int i = 0; i < 100; i++) {
+		mclBnFp cs;
+		Fp *s = reinterpret_cast<Fp*>(&cs);
+		switch (i) {
+		case 0: *s = 0; break;
+		case 1: *s = 1; break;
+		case 2: *s = -1; break;
+		default: s->setByCSPRNG(g_rg); break;
+		}
+		GG::mul(T, P0, *s);
+		mclBnGG_mul(&cQ, &cP, &cs);
+		CYBOZU_TEST_EQUAL(*Q, T);
+		mclBnGG_mulCT(&cR, &cP, &cs);
+		CYBOZU_TEST_EQUAL(*R, T);
+		// normalize
+		mclBnGG_normalize(&cR, &cQ);
+		CYBOZU_TEST_ASSERT(mclBnGG_isEqual(&cR, &cQ));
+		CYBOZU_TEST_ASSERT(R->isNormalized());
+		// serialize / deserialize
+		uint8_t buf[128];
+		const mclSize n = mclBnGG_serialize(buf, sizeof(buf), &cQ);
+		CYBOZU_TEST_EQUAL(n, (mclSize)mclBn_getFrByteSize());
+		uint8_t buf2[128];
+		CYBOZU_TEST_EQUAL(T.serialize(buf2, sizeof(buf2)), (size_t)n);
+		CYBOZU_TEST_EQUAL_ARRAY(buf, buf2, n);
+		CYBOZU_TEST_EQUAL(mclBnGG_serialize(buf2, n - 1, &cQ), (mclSize)0);
+		mclBnGG_clear(&cR);
+		CYBOZU_TEST_EQUAL(mclBnGG_deserialize(&cR, buf, n), n);
+		CYBOZU_TEST_ASSERT(mclBnGG_isEqual(&cR, &cQ));
+		CYBOZU_TEST_EQUAL(mclBnGG_deserialize(&cR, buf, n - 1), (mclSize)0);
+		// getStr / setStr
+		const int ioTbl[] = { 10, 16, MCLBN_IO_EC_PROJ, MCLBN_IO_SERIALIZE_HEX_STR };
+		for (size_t j = 0; j < CYBOZU_NUM_OF_ARRAY(ioTbl); j++) {
+			char str[1024];
+			const mclSize len = mclBnGG_getStr(str, sizeof(str), &cQ, ioTbl[j]);
+			CYBOZU_TEST_ASSERT(len > 0);
+			CYBOZU_TEST_EQUAL(len, strlen(str));
+			CYBOZU_TEST_EQUAL(T.getStr(ioTbl[j]), str);
+			CYBOZU_TEST_EQUAL(mclBnGG_getStr(str, len, &cQ, ioTbl[j]), (mclSize)0);
+			mclBnGG_clear(&cR);
+			CYBOZU_TEST_EQUAL(mclBnGG_setStr(&cR, str, len, ioTbl[j]), 0);
+			CYBOZU_TEST_ASSERT(mclBnGG_isEqual(&cR, &cQ));
+		}
+		CYBOZU_TEST_ASSERT(mclBnGG_setStr(&cR, "1 2 3", 5, 10) != 0);
+	}
+
+	// mulVec / mulVecMT / mulEach / normalizeVec
+	const size_t nTbl[] = { 0, 1, 2, 15, 16, 17, 128, 1000, 5000 };
+	for (size_t i = 0; i < CYBOZU_NUM_OF_ARRAY(nTbl); i++) {
+		const size_t n = nTbl[i];
+		std::vector<GG> xVec(n + 1), wVec(n + 1), nVec(n + 1);
+		std::vector<Fp> yVec(n + 1);
+		for (size_t j = 0; j < n; j++) {
+			if (j == 3) {
+				xVec[j].clear();
+			} else {
+				setRandom(xVec[j]);
+			}
+			if (j == 5) {
+				yVec[j] = 0;
+			} else {
+				yVec[j].setByCSPRNG(g_rg);
+			}
+		}
+		const mclBnGG *cx = reinterpret_cast<const mclBnGG*>(xVec.data());
+		const mclBnFp *cy = reinterpret_cast<const mclBnFp*>(yVec.data());
+		GG ok;
+		ok.clear();
+		for (size_t j = 0; j < n; j++) {
+			GG::mul(wVec[j], xVec[j], yVec[j]);
+			ok += wVec[j];
+		}
+		mclBnGG_mulVec(&cR, cx, cy, n);
+		CYBOZU_TEST_EQUAL(*R, ok);
+		const size_t cpuTbl[] = { 0, 1, 4 };
+		for (size_t j = 0; j < CYBOZU_NUM_OF_ARRAY(cpuTbl); j++) {
+			mclBnGG_clear(&cR);
+			mclBnGG_mulVecMT(&cR, cx, cy, n, cpuTbl[j]);
+			CYBOZU_TEST_EQUAL(*R, ok);
+		}
+		mclBnGG_normalizeVec(reinterpret_cast<mclBnGG*>(nVec.data()), cx, n);
+		for (size_t j = 0; j < n; j++) {
+			CYBOZU_TEST_EQUAL(nVec[j], xVec[j]);
+			CYBOZU_TEST_ASSERT(nVec[j].isNormalized());
+		}
+		mclBnGG_mulEach(reinterpret_cast<mclBnGG*>(xVec.data()), cy, n);
+		for (size_t j = 0; j < n; j++) {
+			CYBOZU_TEST_EQUAL(xVec[j], wVec[j]);
+		}
+	}
+	mclBn_freeMulVecBuffer();
 }

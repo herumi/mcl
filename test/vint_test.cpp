@@ -940,8 +940,8 @@ CYBOZU_TEST_AUTO(Vint)
 		int a;
 		int b;
 		/*
-			q, r ; like C
-			q2, r2 ; like Python
+			q, r; like C
+			q2, r2; like Python
 		*/
 		int add, sub, mul, q, r, q2, r2;
 	} tbl[] = {
@@ -1558,7 +1558,7 @@ CYBOZU_TEST_AUTO(largeUnit)
 	cybozu::XorShift rg;
 	Vint x, y, z, q, r;
 	for (size_t i = 0; i < 20; i++) {
-		// mulu1 : (N - 1) units * Unit
+		// mulu1: (N - 1) units * Unit
 		setRandUnit(x, N - 1, rg);
 		Unit u = Unit(rg.get64());
 		if (u == 0) u = 1;
@@ -1567,7 +1567,7 @@ CYBOZU_TEST_AUTO(largeUnit)
 		Vint::divMod(&q, r, z, Vint(u));
 		CYBOZU_TEST_EQUAL(q, x);
 		CYBOZU_TEST_ASSERT(r.isZero());
-		// mulNM : (N - 3) units * 3 units, z has N units
+		// mulNM: (N - 3) units * 3 units, z has N units
 		setRandUnit(x, N - 3, rg);
 		setRandUnit(y, 3, rg);
 		z = x * y;
@@ -1586,7 +1586,7 @@ CYBOZU_TEST_AUTO(largeUnit)
 		CYBOZU_TEST_ASSERT(x < z);
 		CYBOZU_TEST_ASSERT(y < z);
 		CYBOZU_TEST_EQUAL(z + 1 - 1, z);
-		// divMod of N units by (N - 2) units ; q * y has (N + 1) units as xn + yn but fits in N units
+		// divMod of N units by (N - 2) units; q * y has (N + 1) units as xn + yn but fits in N units
 		setRandUnit(x, N, rg);
 		setRandUnit(y, N - 2, rg);
 		Vint::divMod(&q, r, x, y);

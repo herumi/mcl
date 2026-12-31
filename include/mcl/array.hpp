@@ -38,7 +38,7 @@ struct ArrayWipe<true> {
 } // mcl::local
 
 /*
-	secure = true : the memory is cleared with zero before it is released
+	secure = true: the memory is cleared with zero before it is released
 */
 template<class T, bool secure = false>
 class Array {

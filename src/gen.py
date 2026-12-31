@@ -1,6 +1,6 @@
 # Generate src/base{32,64}.ll (and base64m.ll for wasm) in LLVM-IR.
-# Author : MITSUNARI Shigeo(@herumi)
-# License : modified new BSD license http://opensource.org/licenses/BSD-3-Clause
+# Author: MITSUNARI Shigeo(@herumi)
+# License: modified new BSD license http://opensource.org/licenses/BSD-3-Clause
 import argparse
 from s_xbyak_llvm import *
 import common
@@ -167,7 +167,7 @@ def gen_mcl_fp_mulNIST_P192():
 
 
 # secp256k1: p = 2^256 - a, a = 2^32 + 977 = 0x1000003d1, so 2^256 = a (mod p).
-# emit_mod_SECP256K1(x) : x (i512, x < p^2) -> x mod p (i256)
+# emit_mod_SECP256K1(x): x (i512, x < p^2) -> x mod p (i256)
 #   t = L + H a           (< 2^290; x = H 2^256 + L)
 #   u = t0 + t1 a         (t = t1 2^256 + t0, t1 < 2^34, so u < 2^256 + 2^67)
 #   v = u0 + u1 a         (u = u1 2^256 + u0, u1 in {0, 1}; if u1 = 1 then u0 < 2^67, so v < 2^256)
@@ -469,7 +469,7 @@ def gen_generic(fpBit):
       common.gen_generic_fp2(unit, N, fpBit // unit, params, g_fpMont[(b, False)], g_fpMontRed[(b, False)], g_mulPos, g_extractHigh)
 
 
-# fpBit : MCL_FP_BIT (sizeof(Fp) of the Fp2 functions of gen_generic)
+# fpBit: MCL_FP_BIT (sizeof(Fp) of the Fp2 functions of gen_generic)
 def gen(maxBitSize, fpBit):
   gen_once()
   bitTbl = [192, 224, 256, 384, 512]

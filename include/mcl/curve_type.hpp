@@ -22,8 +22,8 @@ struct CurveParam {
 	int b; // y^2 = x^3 + b
 	int xi_a; // xi = xi_a + i
 	/*
-		BN254, BN381, BLS12_377 : Dtype
-		BLS12-381, BN_P256 : Mtype
+		BN254, BN381, BLS12_377: Dtype
+		BLS12-381, BN_P256: Mtype
 	*/
 	bool isMtype;
 	int curveType; // same in curve_type.h

@@ -23,7 +23,7 @@ primeList = [
   Prime('BLS12_381_R', 0x73eda753299d7d483339d80809a1d80553bda402fffe5bfeffffffff00000001),
   Prime('BLS12_377_P', 0x1ae3a4617c510eac63b05c06ca1493b1a22d9f300f5138f1ef3622fba094800170b5d44300000008508c00000000001),
   Prime('BLS12_377_R', 0x12ab655e9a2ca55660b44d1e5c37b00159aa76fed00000010a11800000000001),
-  # p, r : 382 bits (MCL_BN382 = MCL_BN381_1), z = -(2^94 + 2^76 + 2^72 + 1)
+  # p, r: 382 bits (MCL_BN382 = MCL_BN381_1), z = -(2^94 + 2^76 + 2^72 + 1)
   Prime('BN382_P', 0x240026400f3d82b2e42de125b00158405b710818ac00000840046200950400000000001380052e000000000000000013),
   Prime('BN382_R', 0x240026400f3d82b2e42de125b00158405b710818ac000007e0042f008e3e00000000001080046200000000000000000d),
   Prime('SECP256K1_P', 0xfffffffffffffffffffffffffffffffffffffffffffffffffffffffefffffc2f, 'PM_SECP256K1'),
@@ -64,17 +64,17 @@ curveTbl = {cv.name: cv for cv in [
   makeCurve('BLS12-381', 5, 'BLS12_381_P', 'BLS12_381_R', u=1, xi_a=1, b=4),
   makeCurve('BLS12-377', 8, 'BLS12_377_P', 'BLS12_377_R', u=5, xi_a=0, b=1),
   makeCurve('secp256k1', 102, 'SECP256K1_P', 'SECP256K1_R', b=7),
-  # the 2-cycle with BN-SNARK : p = the r of BN-SNARK, r = the p of BN-SNARK (y^2 = x^3 - 17, class GG of mcl)
+  # the 2-cycle with BN-SNARK: p = the r of BN-SNARK, r = the p of BN-SNARK (y^2 = x^3 - 17, class GG of mcl)
   makeCurve('Grumpkin', 110, 'BN_SNARK1_R', 'BN_SNARK1_P', b=-17),
   makeCurve('BN382', 1, 'BN382_P', 'BN382_R', u=1, xi_a=1, b=2),
-  # the 2-cycle with BN382 : p = the r of BN382, r = the p of BN382 (y^2 = x^3 + 2, class GG of mcl if MCL_USE_GRUMPKIN=2)
+  # the 2-cycle with BN382: p = the r of BN382, r = the p of BN382 (y^2 = x^3 + 2, class GG of mcl if MCL_USE_GRUMPKIN=2)
   makeCurve('Grumpkin382', 111, 'BN382_R', 'BN382_P', b=2),
   # y^2 = x^3 - 3x + b
   makeCurve('NIST-P256', 107, 'NIST_P256_P', 'NIST_P256_R'),
   makeCurve('NIST-P384', 103, 'NIST_P384_P', 'NIST_P384_R'),
 ]}
 
-# the primes only for the benchmark of mcl-ff : name -> (value, tag)
+# the primes only for the benchmark of mcl-ff: name -> (value, tag)
 benchPrimeTbl = {
   'p511': (0x65b48e8f740f89bffc8ab0d15e3e4c4ab42d083aedc88c425afbfcc69322c9cda7aac6c567f35507516730cc1f0b4f25c2721bf457aca8351b81b90533c6c87b, 'c511p'),
 }

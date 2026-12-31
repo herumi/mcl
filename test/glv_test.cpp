@@ -101,7 +101,7 @@ void testGLV(const G& P, const char *name)
 		G::mul(P2, P, ss);
 		CYBOZU_TEST_EQUAL(P1, P2);
 	}
-	// the edge values of the GLV split : 2^k, r - 2^k, (r - 1) >> k
+	// the edge values of the GLV split: 2^k, r - 2^k, (r - 1) >> k
 	{
 		const mpz_class& r = Fr::getOp().mp;
 		const size_t bitSize = Fr::getBitSize();
@@ -172,7 +172,7 @@ void testMulVec(const G& P, const char *name)
 		CYBOZU_BENCH_C("mulVec", C, mulVecCopy, Q1, xVec.data(), yVec.data(), n, x0Vec.data());
 #endif
 	}
-	// a small n with a large b of the argument : the bucket table 2^b * sizeof(G) does not fit in the stack (malloc is used)
+	// a small n with a large b of the argument: the bucket table 2^b * sizeof(G) does not fit in the stack (malloc is used)
 	{
 		const size_t n = 100;
 		const size_t bTbl[] = { 9, 12, 16 };
@@ -230,7 +230,7 @@ void testMulVecSpecial(const G& P, const char *name)
 		G::mulVec(Q2, xVec.data(), yVec.data(), N);
 		CYBOZU_TEST_EQUAL(Q1, Q2);
 	}
-	// P + P (doubling) and P + (-P) (zero) in a bucket : the same point with y and -y
+	// P + P (doubling) and P + (-P) (zero) in a bucket: the same point with y and -y
 	{
 		for (size_t i = 0; i < N; i++) {
 			G::mul(xVec[i], P, i / 3 + 3);
@@ -364,7 +364,7 @@ CYBOZU_TEST_AUTO(glv)
 
 /*
 	the cost model of the window size b (glvGetBucketSizeByCost) vs the measured one
-	measured on Xeon w9-3495X by sweeping b (misc/msm_sweep.cpp, 2026-11-04, the batch rows on 2026-11-05 with the batched reduction) :
+	measured on Xeon w9-3495X by sweeping b (misc/msm_sweep.cpp, 2026-11-04, the batch rows on 2026-11-05 with the batched reduction):
 	n (split) scalars of 128 bits of G1, [lo, hi] is the range of b whose time is within 6% of the best (the valley is shallow)
 	n >= 2^19 is bounded by MCL_MSM_MAX_TBL_BYTE, so it is not tested here
 */
@@ -383,7 +383,7 @@ CYBOZU_TEST_AUTO(bucketSizeModel)
 		{ "batch BLS12-381", &mcl::ec::msmCostParamBatch(), { 5, 5, 6, 7, 8, 9, 10, 10, 11, 12, 12, 15 }, { 6, 6, 8, 9, 10, 11, 11, 13, 13, 14, 15, 16 } },
 		{ "batch BN254", &mcl::ec::msmCostParamBatch(), { 5, 6, 6, 7, 7, 9, 9, 10, 12, 12, 13, 14 }, { 6, 7, 8, 9, 10, 11, 12, 13, 14, 14, 15, 16 } },
 	};
-	// sizeof(G1) of the measurement (the MCL_FP_BIT = 384 build) : the model depends on it only through the bound MCL_MSM_MAX_TBL_BYTE
+	// sizeof(G1) of the measurement (the MCL_FP_BIT = 384 build): the model depends on it only through the bound MCL_MSM_MAX_TBL_BYTE
 	const size_t pointSize = 144;
 	for (size_t i = 0; i < CYBOZU_NUM_OF_ARRAY(tbl); i++) {
 		for (size_t j = 0; j < N; j++) {
@@ -394,13 +394,13 @@ CYBOZU_TEST_AUTO(bucketSizeModel)
 			if (!ok) printf("%s n=%zd model b=%zd measured [%zd, %zd]\n", tbl[i].name, n, b, tbl[i].lo[j], tbl[i].hi[j]);
 		}
 	}
-	// the window size is bounded by MCL_MSM_MAX_TBL_BYTE : 2^(b-1) * sizeof(G1) <= MCL_MSM_MAX_TBL_BYTE
+	// the window size is bounded by MCL_MSM_MAX_TBL_BYTE: 2^(b-1) * sizeof(G1) <= MCL_MSM_MAX_TBL_BYTE
 	for (size_t n = 1 << 19; n <= (size_t(1) << 24); n *= 4) {
 		const size_t b = mcl::ec::glvGetBucketSizeByCost(n, 128, sizeof(G1), mcl::ec::msmCostParamBatch());
 		CYBOZU_TEST_ASSERT((size_t(1) << (b - 1)) * sizeof(G1) <= MCL_MSM_MAX_TBL_BYTE);
 	}
-	// the generic path : b = 16 (8 windows of 128-bit scalars) is 5-20% faster than b = 13 for n >= 2^19 and 7-8% slower at n = 2^18 (Xeon w9-3495X, i9-13900H, Apple M4 Pro)
-	// the batch affine addition with the batched reduction : b = 16 from n = 2^18 (BLS12-381 : the best, BN254 : 1.1% slower than b = 14 on Xeon w9-3495X)
+	// the generic path: b = 16 (8 windows of 128-bit scalars) is 5-20% faster than b = 13 for n >= 2^19 and 7-8% slower at n = 2^18 (Xeon w9-3495X, i9-13900H, Apple M4 Pro)
+	// the batch affine addition with the batched reduction: b = 16 from n = 2^18 (BLS12-381: the best, BN254: 1.1% slower than b = 14 on Xeon w9-3495X)
 	for (size_t i = 0; i < CYBOZU_NUM_OF_ARRAY(tbl); i++) {
 		const bool batch = tbl[i].prm == &mcl::ec::msmCostParamBatch();
 		CYBOZU_TEST_EQUAL(mcl::ec::glvGetBucketSizeByCost(1 << 18, 128, pointSize, *tbl[i].prm), batch ? 16u : 13u);

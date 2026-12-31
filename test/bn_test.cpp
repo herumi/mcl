@@ -442,7 +442,7 @@ CYBOZU_TEST_AUTO(naive)
 		const TestSet& ts = g_testSetTbl[i];
 		printf("i=%d curve=%s\n", int(i), ts.name);
 #if MCL_USE_GRUMPKIN != 0
-		// MCL_USE_GRUMPKIN=2 (BN382) : all the curves of g_testSetTbl fail
+		// MCL_USE_GRUMPKIN=2 (BN382): all the curves of g_testSetTbl fail
 		if (MCL_USE_GRUMPKIN != 1 || ts.cp != mcl::BN_SNARK1) {
 			bool b;
 			initPairing(&b, ts.cp);
@@ -455,10 +455,21 @@ CYBOZU_TEST_AUTO(naive)
 		if (ts.cp == mcl::BN254 || ts.cp == mcl::BN_SNARK1) {
 			// the kernel of IFMA
 			const bool enabled = (mcl::bint::getCpuType() & (mcl::bint::tAVX512_IFMA | mcl::bint::tAVX_IFMA)) != 0;
-			// the kernel of mulVec is not used by AVX-IFMA on the MCL_FP_BIT=384 build
+			// the kernels are not used by AVX-IFMA on the MCL_FP_BIT=384 build
 			const bool avx512 = (mcl::bint::getCpuType() & mcl::bint::tAVX512_IFMA) != 0;
-			CYBOZU_TEST_EQUAL(G1::msmKernel != 0, enabled && (avx512 || MCL_FP_BIT == 256));
-			CYBOZU_TEST_EQUAL(G1::mulEachOpti != 0, enabled);
+			const bool used = enabled && (avx512 || MCL_FP_BIT == 256);
+			CYBOZU_TEST_EQUAL(G1::msmKernel != 0, used);
+			CYBOZU_TEST_EQUAL(G1::mulEachOpti != 0, used);
+			CYBOZU_TEST_EQUAL(Fp::getOp().fp_innerProductPre != 0, used);
+			// the kernel of mulAddVec with 8 limbs is not used for p of 256 bits or less
+			CYBOZU_TEST_EQUAL(Fp::getOp().fp_mulAddVec != 0, enabled && MCL_FP_BIT == 256);
+			CYBOZU_TEST_EQUAL(Fp::getOp().fp_lerpVec != 0, enabled && MCL_FP_BIT == 256);
+#if MCL_USE_GRUMPKIN == 0
+			// the kernel of Fr has the limbs for MCL_FR_BIT
+			CYBOZU_TEST_EQUAL(Fr::getOp().fp_innerProductPre != 0, enabled && (avx512 || MCL_FR_BIT == 256));
+			CYBOZU_TEST_EQUAL(Fr::getOp().fp_mulAddVec != 0, enabled && MCL_FR_BIT == 256);
+			CYBOZU_TEST_EQUAL(Fr::getOp().fp_lerpVec != 0, enabled && MCL_FR_BIT == 256);
+#endif
 		}
 #endif
 		const G1 P(ts.g1.a, ts.g1.b);

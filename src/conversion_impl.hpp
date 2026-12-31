@@ -289,7 +289,7 @@ size_t decToArray(Unit *x, size_t maxN, const char *buf, size_t bufSize)
 
 /*
 	return retavl is written size if success else 0
-	REMARK : the top of string is buf + bufSize - retval
+	REMARK: the top of string is buf + bufSize - retval
 */
 size_t arrayToStr(char *buf, size_t bufSize, const Unit *x, size_t n, int base, bool withPrefix)
 {

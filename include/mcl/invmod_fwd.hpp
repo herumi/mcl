@@ -27,7 +27,7 @@ typedef Sint Limb;
 
 template<int N>
 struct InvModT {
-	// the number of limbs : ceil((UnitBitSize N + 2) / modL) so that -2M < d, e < M fits
+	// the number of limbs: ceil((UnitBitSize N + 2) / modL) so that -2M < d, e < M fits
 	static const int L = (MCL_UNIT_BIT_SIZE * N + modL + 1) / modL;
 	Limb M[L]; // M in signed limbs
 	Unit Mi; // M^-1 mod 2^modL

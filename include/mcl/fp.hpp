@@ -633,6 +633,83 @@ public:
 	}
 	// alias of mulUnit
 	static inline void mulSmall(FpT& z, const FpT& x, const uint32_t y) { mulUnit(z, x, y); }
+	/*
+		z = sum_{i<n} xVec[i] yVec[i]
+		z = 0 if n = 0. z may be an element of xVec or yVec.
+		The products of 2N units are added without the reduction and the sum is reduced only once.
+		The sum is computed by the SIMD kernel if op_.fp_innerProductPre is set (AVX-512 IFMA / AVX-IFMA, see src/msm_avx_impl.hpp).
+		A simple loop is used for small n, and if Fp is not in the Montgomery form or Modp does not support p (e.g., secp256k1).
+	*/
+	static inline void innerProduct(FpT& z, const FpT *xVec, const FpT *yVec, size_t n)
+	{
+		if (n < 4 || !isMont() || op_.modp.N == 0) {
+			FpT sum, v;
+			sum.clear();
+			for (size_t i = 0; i < n; i++) {
+				mul(v, xVec[i], yVec[i]);
+				add(sum, sum, v);
+			}
+			z = sum;
+			return;
+		}
+		const size_t N = op_.N;
+		const size_t N2 = N * 2;
+		const bint::void_ppp mul = bint::get_mul(N);
+		const bint::u_ppp add = bint::get_add(N2);
+		Unit s[maxSize * 2 + 1];
+		Unit t[maxSize * 2];
+		size_t i = 0;
+		if (op_.fp_innerProductPre) {
+			// the SIMD kernel processes the first i elements (i may be 0)
+			i = op_.fp_innerProductPre(s, xVec[0].v_, yVec[0].v_, n);
+		} else {
+			bint::clearN(s, N2 + 1);
+		}
+		Unit c = s[N2];
+		for (; i < n; i++) {
+			mul(t, xVec[i].v_, yVec[i].v_);
+			c += add(s, s, t);
+		}
+		s[N2] = c;
+		/*
+			s = H R + L where R = 2^(N * UnitBitSize), L = s[0, N) and H = s[N, 2N]
+			h = H mod p, then h R + L < p R is the input of the Montgomery reduction
+		*/
+		op_.modp.modp(t, s + N, N + 1);
+		bint::copyN(s + N, t, N);
+		op_.fpDbl_mod(z.v_, s, op_.p);
+	}
+	// zVec[i] += xVec[i] * y: see api.md
+	static inline void mulAddVec(FpT *zVec, const FpT *xVec, const FpT& y, size_t n)
+	{
+		if (n == 0) return;
+		const FpT yy = y; // y may be changed by the update of zVec
+		size_t i = 0;
+		if (op_.fp_mulAddVec) {
+			i = op_.fp_mulAddVec(zVec[0].v_, xVec[0].v_, yy.v_, n);
+		}
+		FpT t;
+		for (; i < n; i++) {
+			mul(t, xVec[i], yy);
+			add(zVec[i], zVec[i], t);
+		}
+	}
+	// zVec[i] += (xVec[i] - zVec[i]) * y: see api.md
+	static inline void lerpVec(FpT *zVec, const FpT *xVec, const FpT& y, size_t n)
+	{
+		if (n == 0) return;
+		const FpT yy = y; // y may be changed by the update of zVec
+		size_t i = 0;
+		if (op_.fp_lerpVec) {
+			i = op_.fp_lerpVec(zVec[0].v_, xVec[0].v_, yy.v_, n);
+		}
+		FpT t;
+		for (; i < n; i++) {
+			sub(t, xVec[i], zVec[i]);
+			mul(t, t, yy);
+			add(zVec[i], zVec[i], t);
+		}
+	}
 	static inline void inv(FpT& y, const FpT& x)
 	{
 		assert(!x.isZero());
@@ -648,7 +725,7 @@ public:
 	}
 	static inline void divBy4(FpT& y, const FpT& x)
 	{
-		divBy2(y, x); // QQQ : optimize later
+		divBy2(y, x); // QQQ: optimize later
 		divBy2(y, y);
 	}
 	bool isZero() const { return op_.fp_isZero(v_); }

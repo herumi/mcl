@@ -227,7 +227,7 @@ inline void vpscatterqq(void *base, const Vec& idx, const Vec& v)
 #endif
 }
 
-// return [H:L][idx] ; idx & 3 is the position and idx & 4 selects H
+// return [H:L][idx]; idx & 3 is the position and idx & 4 selects H
 inline Vec vperm2tq(const Vec& L, const Vec& idx, const Vec& H)
 {
 	// AVX2 has no variable permutation of 64-bit lanes, so use that of 32-bit lanes (2i, 2i+1)

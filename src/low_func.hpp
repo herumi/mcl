@@ -10,7 +10,7 @@
 #include <mcl/util.hpp>
 #include <cybozu/bit_operation.hpp>
 //#ifdef MCL_WASM32
-// compiler option : -msimd128
+// compiler option: -msimd128
 //	#include <wasm_simd128.h>
 //#endif
 
@@ -84,14 +84,14 @@ static void mulUnitPreT(Unit *z, const Unit *x, Unit y)
 	z[N] = bint::mulUnitT<N>(z, x, y);
 }
 
-// z[N] <- (x[N] * y) % p[N] ; requires Modp::init() succeeded
+// z[N] <- (x[N] * y) % p[N]; requires Modp::init() succeeded
 template<size_t N>
 static void mulUnitModT(Unit *z, const Unit *x, Unit y, const Op& op)
 {
 	op.modp.mulUnitModT<N>(z, x, y);
 }
 
-// z[N] <- (x[N] * y) % p[N] by bint::div ; used if Modp::init() failed (e.g. the top unit of p is 1)
+// z[N] <- (x[N] * y) % p[N] by bint::div; used if Modp::init() failed (e.g. the top unit of p is 1)
 template<size_t N>
 static void mulUnitModDivT(Unit *z, const Unit *x, Unit y, const Op& op)
 {
@@ -152,7 +152,7 @@ Unit mulUnitAddFullWithCF(T z[N + 1], const Unit x[N], Unit y, Unit CF)
 
 /*
 	z[N] <- montRed(xy[N * 2], p[N])
-	REMARK : assume p[-1] = rp
+	REMARK: assume p[-1] = rp
 */
 template<size_t N>
 static void modRedT(Unit *z, const Unit *xy, const Unit *p)
@@ -219,7 +219,7 @@ static Unit mulUnitAddFull(Unit *z, const Unit *x, Unit y)
 }
 /*
 	z[N] <- Montgomery(x[N], y[N], p[N])
-	REMARK : assume p[-1] = rp
+	REMARK: assume p[-1] = rp
 */
 template<size_t N>
 static void mulMontT(Unit *z, const Unit *x, const Unit *y, const Unit *p)
@@ -398,7 +398,7 @@ static void mulMontNFT(Unit *z, const Unit *x, const Unit *y, const Unit *p)
 	const Unit rp = p[-1];
 	/*
 		R = 1 << 64
-		L % 64 = 63 ; not full bit
+		L % 64 = 63; not full bit
 		F = 1 << (L + 1)
 		max p = (1 << L) - 1
 		x, y <= p - 1

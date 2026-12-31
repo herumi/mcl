@@ -20,7 +20,7 @@ static const int version = 0x4500; /* 0xABCD = A.BC.D */
 /*
 	specifies available string format mode for X::setIoMode()
 	// for Fp, Fp2, Fp6, Fp12
-	default(0) : IoDec
+	default(0): IoDec
 	printable string(zero terminated, variable size)
 	IoBin(2) | IoDec(10) | IoHex(16) | IoBinPrefix | IoHexPrefix
 
@@ -30,7 +30,7 @@ static const int version = 0x4500; /* 0xABCD = A.BC.D */
 
 	// for Ec
 	affine(0) | IoEcCompY | IoComp
-	default : affine
+	default: affine
 
 	affine and IoEcCompY are available with ioMode for Fp
 	IoSerialize ignores ioMode for Fp
@@ -54,29 +54,29 @@ static const int version = 0x4500; /* 0xABCD = A.BC.D */
 
 	// for Ec::setIoMode()
 	IoEcAffine(default)
-	"0" ; infinity
-	"1 <x> <y>" ; affine coordinate
+	"0": infinity
+	"1 <x> <y>": affine coordinate
 
 	IoEcProj
-	"4" <x> <y> <z> ; projective or jacobi coordinate
+	"4" <x> <y> <z>: projective or jacobi coordinate
 
 	IoEcCompY
 		1-bit y prepresentation of elliptic curve
-		"2 <x>" ; compressed for even y
-		"3 <x>" ; compressed for odd y
+		"2 <x>": compressed for even y
+		"3 <x>": compressed for odd y
 
 	IoSerialize
 		if isMSBserialize(): // p is not full bit
 			size = Fp::getByteSize()
 			use MSB of array of x for 1-bit y for prime p where (p % 8 != 0)
-			[0] ; infinity
-			<x> ; for even y
-			<x>|1 ; for odd y ; |1 means set MSB of x
+			[0]: infinity
+			<x>: for even y
+			<x>|1: for odd y (|1 means set MSB of x)
 		else:
 			size = Fp::getByteSize() + 1
-			[0] ; infinity
-			2 <x> ; for even y
-			3 <x> ; for odd y
+			[0]: infinity
+			2 <x>: for even y
+			3 <x>: for odd y
 */
 enum IoMode {
 	IoAuto = 0, // dec or hex according to ios_base::fmtflags
@@ -125,15 +125,16 @@ typedef void (*void4u)(Unit*, const Unit*, const Unit*, const Unit*);
 
 typedef Unit (*u1uII)(Unit*, Unit, Unit);
 typedef Unit (*u3u)(Unit*, const Unit*, const Unit*);
+typedef size_t (*size3u)(Unit*, const Unit*, const Unit*, size_t);
 typedef Unit (*u2uI)(Unit*, const Unit *, Unit);
 
 /*
 	the types of the A_ slots (fp_addA_, fp2_mulA_, ...): the functions called
 	directly by Fp / FpDbl / Fp2 / Fp2Dbl with MCL_DIRECT_CALL (config.hpp)
-	MCL_X64_ASM : the ABI of the Xbyak / static code functions (no p argument)
-	otherwise   : the p-generic LLVM functions of base{32,64}.ll, which take
-	              p (= op.p, rp at p[-1]) as the last argument (the C++
-	              fallbacks take and ignore it)
+	MCL_X64_ASM: the ABI of the Xbyak / static code functions (no p argument)
+	otherwise: the p-generic LLVM functions of base{32,64}.ll, which take
+	p (= op.p, rp at p[-1]) as the last argument (the C++
+	fallbacks take and ignore it)
 	MCL_A_PARAM is appended to the parameter list of such a function and
 	MCL_A_ARG(op) to the argument list of its call.
 */
@@ -245,7 +246,7 @@ struct Op {
 	void2uLoop fp_sqrLoop; // fp_sqrLoop(z, x, n, p): z = x^(2^n) for n >= 1. 0 if not available
 	void3u fp_mul2;
 	void2uOp fp_invOp;
-	void2uIOp fp_mulUnit; // z = x * y (Unit) ; Modp::mulUnitModT<N> or bint::div
+	void2uIOp fp_mulUnit; // z = x * y (Unit); Modp::mulUnitModT<N> or bint::div
 
 	void3u fpDbl_mulPre;
 	void2u fpDbl_sqrPre;
@@ -259,6 +260,10 @@ struct Op {
 	u3u fp_subPre; // without modulo p
 	u3u fpDbl_addPre;
 	u3u fpDbl_subPre;
+	//	the optional SIMD kernel (0 if none, set by initMsm of src/msm_avx_impl.hpp)
+	size3u fp_innerProductPre;
+	size3u fp_mulAddVec;
+	size3u fp_lerpVec;
 	/*
 		for Fp2 = F[X] / (X^2 + u)
 		x = a + bu
@@ -347,6 +352,9 @@ struct Op {
 		fp_subPre = 0;
 		fpDbl_addPre = 0;
 		fpDbl_subPre = 0;
+		fp_innerProductPre = 0;
+		fp_mulAddVec = 0;
+		fp_lerpVec = 0;
 
 		u = 0;
 		xi_a = 0;
@@ -408,7 +416,7 @@ inline int detectIoMode(int ioMode, const std::ios_base& ios)
 
 namespace mcl { namespace ec {
 
-// the parallel-for of mulVec / powVec / millerLoopVec : see "multi-scalar multiplication" in api.md
+// the parallel-for of mulVec / powVec / millerLoopVec: see "multi-scalar multiplication" in api.md
 typedef void (*ParallelForTask)(size_t begin, size_t end, size_t tid, void *arg);
 typedef void (*ParallelForFunc)(ParallelForTask task, void *arg, size_t n);
 MCL_CXX_API void setParallelFor(ParallelForFunc f, size_t maxThreads);
@@ -417,13 +425,13 @@ MCL_CXX_API ParallelForFunc getParallelFor(size_t *pMaxThreads = 0);
 MCL_CXX_API void parallelForThread(ParallelForTask task, void *arg, size_t n);
 MCL_CXX_API void parallelForThreadN(ParallelForTask task, void *arg, size_t n, size_t nt);
 /*
-	free the work buffers which mulVec keeps for the next call (the split scalars, the converted points and the bucket tables of the threads :
+	free the work buffers which mulVec keeps for the next call (the split scalars, the converted points and the bucket tables of the threads:
 	about the peak work size of the largest mulVec so far, see src/msm_slot.hpp). they are allocated again by the next mulVec.
 	the buffers of a mulVec running on another thread are not freed (they are kept by that call).
 */
 MCL_CXX_API void freeMulVecBuffer();
 
-// the parallel-for to use (f = 0 or maxThreads <= 1 : sequential), passed to the library by mulVecMT etc.
+// the parallel-for to use (f = 0 or maxThreads <= 1: sequential), passed to the library by mulVecMT etc.
 struct ParallelFor {
 	ParallelForFunc f;
 	size_t maxThreads;
@@ -446,7 +454,7 @@ struct ParallelFor {
 		}
 	}
 };
-// the registered parallel-for if any, otherwise parallelForThread with cpuN threads (the number of the processors if cpuN = 0)
+// sequential if cpuN = 1, otherwise the registered parallel-for if any, otherwise parallelForThread with cpuN threads (the number of the processors if cpuN = 0)
 MCL_CXX_API ParallelFor getParallelForOrThread(size_t cpuN);
 
 } } // mcl::ec

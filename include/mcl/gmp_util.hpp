@@ -364,7 +364,7 @@ inline mpz_class gcd(const mpz_class& x, const mpz_class& y)
 	return z;
 }
 /*
-	assume p : odd prime
+	assume p: odd prime
 	return  1 if x^2 = a mod p for some x
 	return -1 if x^2 != a mod p for any x
 */
@@ -1071,7 +1071,7 @@ struct Modp {
 #endif
 		return true;
 	}
-	// y[N] = x[xN] % p ; return false if init() failed
+	// y[N] = x[xN] % p; return false if init() failed
 	// the generated function accepts xN * sizeof(Unit) <= 64
 	bool modp(Unit *y, const Unit *x, size_t xN) const
 	{
@@ -1110,7 +1110,7 @@ struct Modp {
 #endif
 			return true;
 		}
-		// xx[N+1] = r 2^BIT + w ; r is kept in xx[1..N] ; two buffers because modp1 does not accept overlap
+		// xx[N+1] = r 2^BIT + w; r is kept in xx[1..N]; two buffers because modp1 does not accept overlap
 		Unit buf[2][maxUnitSize + 1];
 		Unit *xx = buf[0];
 		Unit *r = buf[1];
@@ -1147,7 +1147,7 @@ struct Modp {
 		y[N] = xx[N+1] - q p, then y -= p once if y >= p
 		requires 0 <= xx - q p < 2p (i.e. q is floor(xx / p) or floor(xx / p) - 1)
 		y must not overlap xx
-		remark : write y directly by the asm functions (no copy of a buffer written by asm,
+		remark: write y directly by the asm functions (no copy of a buffer written by asm,
 		which causes a store-forwarding stall when the copy is vectorized)
 	*/
 	template<size_t NT>
@@ -1188,7 +1188,7 @@ struct Modp {
 		const Unit q = t >> (2 * smallD + L - 1 - a); // the shift is in [smallD + 2, 2 smallD - 1]
 		if (q == 0) {
 			/*
-				q == 0 implies a == L : if a > L then x0 >= 2^(smallD-1), p0 >= 2^(smallD-1) and
+				q == 0 implies a == L: if a > L then x0 >= 2^(smallD-1), p0 >= 2^(smallD-1) and
 				the shift 31 + L - a <= 30 give q >= 1. So xx < 2^L (xx[n] == 0) and xx < 2p.
 			*/
 			if (bint::cmpGeN(xx, p, n)) { // fast because the branch is usually determined at xx[n-1] (xx and p have L bits)
@@ -1203,10 +1203,10 @@ struct Modp {
 	}
 	bool modpSmall(Unit *y, const Unit *xx) const { return modpSmallT<0>(y, xx); }
 	/*
-		z[N] = (x[N] * y) % p ; requires x < p (then x y < p 2^BIT and one step suffices) and init() succeeded
+		z[N] = (x[N] * y) % p; requires x < p (then x y < p 2^BIT and one step suffices) and init() succeeded
 		modpSmall for a small y, otherwise modp1
-		remark : the generated modp_asm is not used here because it is not faster than modp1T<N> for one step
-		(Fr : 3 clk faster, Fp : 6 clk slower on x64)
+		remark: the generated modp_asm is not used here because it is not faster than modp1T<N> for one step
+		(Fr: 3 clk faster, Fp: 6 clk slower on x64)
 	*/
 	template<size_t NT>
 	void mulUnitModT(Unit *z, const Unit *x, Unit y) const

@@ -5,25 +5,29 @@
 	@license modified new BSD license
 	http://opensource.org/licenses/BSD-3-Clause
 
-	This file is included twice by msm_avx.cpp : for G1 (the base field Fp, the scalar field Fr) and
-	for GG (Grumpkin : the base field Fr, the scalar field Fp, only if MCL_FP_BIT=256).
+	This file is included twice by msm_avx.cpp: for G1 (the base field Fp, the scalar field Fr) and
+	for GG (Grumpkin / Grumpkin382: the base field Fr, the scalar field Fp, only if MCL_USE_GRUMPKIN != 0).
 	The runtime constants of the curve (g_rt) are the static globals of each namespace, so the two kernels
-	can be registered at the same time (G1 of BN_SNARK1 and GG for the 2-cycle).
-	MCL_MSM_FP : the base field (mcl::Fp / mcl::Fr), MCL_MSM_FR : the scalar field (mcl::Fr / mcl::Fp),
-	MCL_MSM_G1 : the group (mcl::G1 / mcl::GG), MCL_MSM_NS : the namespace in mcl (msm / msm_gg),
-	MCL_MSM_FP_BIT / MCL_MSM_FR_BIT : the max bit size of the base / scalar field (MCL_FP_BIT / MCL_FR_BIT or the swap)
+	can be registered at the same time (G1 of BN_SNARK1 / BN382 and GG for the 2-cycle).
+	MCL_MSM_FP: the base field (mcl::Fp / mcl::Fr), MCL_MSM_FR: the scalar field (mcl::Fr / mcl::Fp),
+	MCL_MSM_G1: the group (mcl::G1 / mcl::GG), MCL_MSM_NS: the namespace in mcl (msm / msm_gg),
+	MCL_MSM_FP_BIT / MCL_MSM_FR_BIT: the max bit size of the base / scalar field (MCL_FP_BIT / MCL_FR_BIT or the swap)
 	The MsmCurvePara table (msm_avx_para.h) is shared.
 
-	The SIMD functions (Vec, Vmask, vmulL, ...) are those of avx512.hpp (M = 8 lanes) or avx_ifma.hpp (M = 4 lanes, AVX2 + AVX-IFMA) :
+	MCL_MSM_FIELD_ONLY: only the field arithmetic and the kernels of Fp::innerProduct / Fp::mulAddVec are defined (initMsmField).
+	msm_avx.cpp uses it for Fr (mcl::msm_fr) if MCL_USE_GRUMPKIN == 0, where there is no curve over Fr.
+	MCL_MSM_G1 is not used, and the constants are computed from the modulus instead of the table.
+
+	The SIMD functions (Vec, Vmask, vmulL, ...) are those of avx512.hpp (M = 8 lanes) or avx_ifma.hpp (M = 4 lanes, AVX2 + AVX-IFMA):
 	msm_avx.cpp selects one of them by MCL_MSM_IFMA. The code is written by M and must not assume M = 8.
 	A set of lanes is passed as a bit pattern (the bit i for the lane i) by maskToBits / bitsToMask.
 */
-#if !defined(MCL_MSM_FP) || !defined(MCL_MSM_FR) || !defined(MCL_MSM_G1) || !defined(MCL_MSM_NS) || !defined(MCL_MSM_FP_BIT) || !defined(MCL_MSM_FR_BIT)
+#if !defined(MCL_MSM_FP) || !defined(MCL_MSM_FR) || (!defined(MCL_MSM_G1) && !defined(MCL_MSM_FIELD_ONLY)) || !defined(MCL_MSM_NS) || !defined(MCL_MSM_FP_BIT) || !defined(MCL_MSM_FR_BIT)
 	#error "msm_avx_impl.hpp must be included by msm_avx.cpp with the MCL_MSM_* macros"
 #endif
 
 /*
-	MCL_MSM_LAZY=1 : addPairsAffM uses the subtraction without the reduction (vsubLazy : x - y + 2p, one carry chain)
+	MCL_MSM_LAZY=1: addPairsAffM uses the subtraction without the reduction (vsubLazy: x - y + 2p, one carry chain)
 	for the values which are only the inputs of mul, and p - y (one chain) for the negation.
 	the default is 1 (G1::mulVec is 2 to 4% faster on the AVX-512 version and 3 to 8% on the AVX-IFMA version)
 */
@@ -37,17 +41,23 @@ namespace {
 
 typedef MCL_MSM_FP Fp; // the base field
 typedef MCL_MSM_FR Fr; // the scalar field
+#ifndef MCL_MSM_FIELD_ONLY
 typedef MCL_MSM_G1 G1; // the group
 
 // the fixed-width GLV split of G1 (set by initMsm, see GLV1T::splitRaw in src/glv.hpp)
 typedef uint32_t (*SplitRawFunc)(Unit *a, Unit *b, const Unit *x);
 static SplitRawFunc g_splitRaw;
+#endif
 static const size_t glvRawN = MCL_GLV_RAW_BIT / 64; // the number of 64-bit limbs of a, b of g_splitRaw
 
 static const size_t S = sizeof(Unit)*8-1; // 63
 static const size_t W = 52;
-static const size_t M = sizeof(Vec) / sizeof(Unit); // the number of lanes (8 : AVX-512, 4 : AVX-IFMA)
+static const size_t M = sizeof(Vec) / sizeof(Unit); // the number of lanes (8: AVX-512, 4: AVX-IFMA)
+#ifdef MCL_MSM_FIELD_ONLY
+static const size_t N = (MCL_MSM_FP_BIT + W - 1) / W; // the number of 52-bit limbs of FpM (5 or 8)
+#else
 static const size_t N = MSM_N; // the number of 52-bit limbs of FpM (= ceil(MCL_FP_BIT / 52), 5 or 8)
+#endif
 static const size_t unitN = MCL_MSM_FP_BIT / 64; // the number of 64-bit limbs of Fp (the max size, Fp::getOp().N <= unitN)
 static const uint64_t g_mask = (uint64_t(1) << W) - 1;
 static const CYBOZU_ALIGN(64) uint64_t g_offset_[] = { 0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15 };
@@ -81,7 +91,7 @@ struct RtPara {
 	uint64_t m52to64[N*M];
 	uint64_t rw[N*M];
 	uint64_t b3[N*M];
-	uint64_t p2lazy[N*M]; // 2p for vsubLazy : each limb has an extra 2^W lent from the upper limb
+	uint64_t p2lazy[N*M]; // 2p for vsubLazy: each limb has an extra 2^W lent from the upper limb
 	uint64_t zero2[2*N*M]; // 0 of Fp2M
 	uint64_t one2[2*N*M]; // 1 of Fp2M (R, 0)
 	uint64_t zeroJacobi[3*N*M]; // (0, 0, 0)
@@ -264,7 +274,7 @@ inline void transMxM(Vec *d, Vec *s)
 }
 
 template<class V, class U>
-inline void vaddPre(V *z, const V *x, const U *y)
+inline CYBOZU_FORCE_INLINE void vaddPre(V *z, const V *x, const U *y)
 {
 	V t = vpaddq(x[0], y[0]);
 	V c = vpsrlq(t, W);
@@ -283,7 +293,7 @@ inline void vaddPre(V *z, const V *x, const U *y)
 }
 
 template<class VM=Vmask, class V, class U>
-inline VM vsubPre(V *z, const V *x, const U *y)
+inline CYBOZU_FORCE_INLINE VM vsubPre(V *z, const V *x, const U *y)
 {
 	V t = vpsubq(x[0], y[0]);
 	V c = vpsrlq(t, S);
@@ -299,12 +309,12 @@ inline VM vsubPre(V *z, const V *x, const U *y)
 
 /*
 	z = x - y + 2p without the reduction (z = x - y mod p)
-	x, y, z : the limbs are less than 2^W (the top limb of z is not masked), y <= 2p, x + 2p < 2^(W N), then 0 <= z < x + 2p
+	x, y, z: the limbs are less than 2^W (the top limb of z is not masked), y <= 2p, x + 2p < 2^(W N), then 0 <= z < x + 2p
 	g_rt.p2lazy = 2p whose limbs k'[i] are k[0] + 2^W, k[i] + 2^W - 1 (0 < i < N-1), k[N-1] - 1,
 	so x[i] + k'[i] - y[i] >= 0 for i < N-1 and only one chain of the carry (0, 1 or 2) is necessary. no selection.
 	a mul / sqr of this file accepts z as the input if z < 4p (the result is x y / R + p < 2p before the last subtraction for p < 2^(W N - 4))
 */
-inline void vsubLazy(Vec *z, const Vec *x, const Vec *y)
+inline CYBOZU_FORCE_INLINE void vsubLazy(Vec *z, const Vec *x, const Vec *y)
 {
 	const Vec *k = (const Vec*)g_rt.p2lazy;
 	Vec t = vpsubq(vpaddq(x[0], k[0]), y[0]);
@@ -322,7 +332,7 @@ inline void vsubLazy(Vec *z, const Vec *x, const Vec *y)
 }
 
 template<class VM=Vmask, class V>
-inline void uvselect(V *z, const VM& c, const V *a, const V *b)
+inline CYBOZU_FORCE_INLINE void uvselect(V *z, const VM& c, const V *a, const V *b)
 {
 	for (size_t i = 0; i < N; i++) {
 		z[i] = vselect(c, a[i], b[i]);
@@ -330,7 +340,7 @@ inline void uvselect(V *z, const VM& c, const V *a, const V *b)
 }
 
 template<class VM=Vmask, class V>
-inline void vadd(V *z, const V *x, const V *y)
+inline CYBOZU_FORCE_INLINE void vadd(V *z, const V *x, const V *y)
 {
 	V sN[N], tN[N];
 	vaddPre(sN, x, y);
@@ -339,7 +349,7 @@ inline void vadd(V *z, const V *x, const V *y)
 }
 
 template<class VM=Vmask, class V>
-inline void vsub(V *z, const V *x, const V *y)
+inline CYBOZU_FORCE_INLINE void vsub(V *z, const V *x, const V *y)
 {
 	V sN[N], tN[N];
 	VM c = vsubPre<VM>(sN, x, y);
@@ -349,7 +359,7 @@ inline void vsub(V *z, const V *x, const V *y)
 }
 
 template<class V>
-inline void vmulUnit(V *z, const V *x, const V& y)
+inline CYBOZU_FORCE_INLINE void vmulUnit(V *z, const V *x, const V& y)
 {
 	V H;
 	z[0] = vmulL(x[0], y);
@@ -362,7 +372,7 @@ inline void vmulUnit(V *z, const V *x, const V& y)
 }
 
 template<class V, class U>
-inline V vmulUnitAdd(V *z, const U *x, const V& y)
+inline CYBOZU_FORCE_INLINE V vmulUnitAdd(V *z, const U *x, const V& y)
 {
 	V H;
 #if 1
@@ -390,7 +400,7 @@ inline V vmulUnitAdd(V *z, const U *x, const V& y)
 }
 
 template<class V>
-inline void vmulPre(V z[N*2], const V x[N], const V y[N])
+inline CYBOZU_FORCE_INLINE void vmulPre(V z[N*2], const V x[N], const V y[N])
 {
 	vmulUnit(z, x, y[0]);
 	for (size_t i = 1; i < N; i++) {
@@ -400,7 +410,7 @@ inline void vmulPre(V z[N*2], const V x[N], const V y[N])
 
 // t[N] = c ? a[N] : zero
 template<class VM, class V>
-inline void vset(V *t, const VM& c, const V a[N])
+inline CYBOZU_FORCE_INLINE void vset(V *t, const VM& c, const V a[N])
 {
 	for (size_t i = 0; i < N; i++) {
 		t[i] = vselect(c, a[i], vzero());
@@ -408,7 +418,7 @@ inline void vset(V *t, const VM& c, const V a[N])
 }
 
 template<class VM=Vmask, class V>
-inline void vmont(V z[N], V xy[N*2])
+inline CYBOZU_FORCE_INLINE void vmont(V z[N], V xy[N*2])
 {
 	for (size_t i = 0; i < N; i++) {
 		V q = vmulL(xy[i], G::rp());
@@ -519,7 +529,7 @@ inline void vsqr(V *z, const V *x)
 }
 
 template<class V>
-inline V getUnitAt(const V *x, size_t xN, size_t bitPos)
+inline CYBOZU_FORCE_INLINE V getUnitAt(const V *x, size_t xN, size_t bitPos)
 {
 	const size_t bitSize = 64;
 	const size_t q = bitPos / bitSize;
@@ -531,14 +541,14 @@ inline V getUnitAt(const V *x, size_t xN, size_t bitPos)
 
 /*
 	y[N] (52-bit limbs) = x[unitN] (64-bit limbs)
-	e.g. unitN = 6, N = 8 :
+	e.g. unitN = 6, N = 8:
 	 |64   |64   |64   |64   |64    |64   |
 	x|52:12|40:24|28:36|16:48|4:52:8|44:20|
 	y|52|52   |52   |52   |52  |52|52  |20|
 	the loops are unrolled with constant shifts (N and unitN are constants)
 */
 template<class V>
-inline void split52bit(V y[N], const V x[unitN])
+inline CYBOZU_FORCE_INLINE void split52bit(V y[N], const V x[unitN])
 {
 	assert(&y != &x);
 	const Vec m = vpbroadcastq(g_mask);
@@ -560,13 +570,13 @@ inline void split52bit(V y[N], const V x[unitN])
 
 /*
 	y[unitN] (64-bit limbs) = x[N] (52-bit limbs)
-	e.g. unitN = 6, N = 8 :
+	e.g. unitN = 6, N = 8:
 	 |52|52   |52   |52   |52  |52|52  |20|
 	x|52|12:40|24:28|36:16|48:4|52|8:44|20|
 	y|64   |64   |64   |64   |64    |64
 */
 template<class V>
-inline void concat52bit(V y[unitN], const V x[N])
+inline CYBOZU_FORCE_INLINE void concat52bit(V y[unitN], const V x[N])
 {
 	assert(&y != &x);
 	for (size_t w = 0; w < unitN; w++) {
@@ -600,7 +610,7 @@ inline void concat52bitScalar(Unit y[unitN], const Unit x[N])
 
 /*
 	G1 (= unitN U x 3 (x, y, z)) x M => N U x M x 3
-	the index table of vpgatherqq : the i-th lane picks up the i-th G1 (or Fp)
+	the index table of vpgatherqq: the i-th lane picks up the i-th G1 (or Fp)
 */
 template<size_t stride>
 struct PickUp {
@@ -872,17 +882,33 @@ struct FpM : FpMT<FpM, Vmask, Vec> {
 #endif
 };
 
+// true if the kernels are slower than the generic ones (AVX-IFMA on the MCL_FP_BIT=384 build and p is 256 bits or less)
+inline bool isSlowMsmKernel(size_t pN)
+{
+	return M == 4 && N == 8 && pN <= 4;
+}
+
+/*
+	true if mulAddVecKernel is slower than the loop of Fp::mul and Fp::add: p is 256 bits or less and FpM has 8 limbs.
+	(AVX-512 IFMA, n = 4096: 106 Kclk vs 85 Kclk. innerProductPre is still faster: 31 Kclk vs 42 Kclk)
+*/
+inline bool isSlowMulAddVecKernel(size_t pN)
+{
+	return N == 8 && pN <= 4;
+}
+
+#ifndef MCL_MSM_FIELD_ONLY
 /*
 	the SIMD kernel of the batch affine addition of G1::mulVec (ec::MsmKernel, see mulVecUpdateTableBatch in src/glv.hpp)
-	AffM : a point in the layout of the kernel. x and y are N limbs of W bits in the Montgomery form of FpM (R = 2^(W N)).
+	AffM: a point in the layout of the kernel. x and y are N limbs of W bits in the Montgomery form of FpM (R = 2^(W N)).
 	The zero point is represented by y = 0 (the group has a prime order, so no point has y = 0).
-	A point of order 2 (y = 0) outside G1 such as (-1, 0) of BLS12-377 (the cofactor of E(Fp) is even ; it can be passed only if verifyOrderG1(false))
+	A point of order 2 (y = 0) outside G1 such as (-1, 0) of BLS12-377 (the cofactor of E(Fp) is even; it can be passed only if verifyOrderG1(false))
 	is treated as the zero point by this kernel (the generic path of src/glv.hpp handles it correctly).
-	addPairs processes M pairs at once : the points of the M lanes are loaded as M Vec (one point per Vec, M limbs each),
+	addPairs processes M pairs at once: the points of the M lanes are loaded as M Vec (one point per Vec, M limbs each),
 	transposed to FpM (one limb per Vec) by transMxM, the formula is computed by FpM with the masks of the lanes
 	(zero, doubling, A = -B) and the result is transposed back. The denominators of lambda of all the pairs
 	are inverted at once by the Montgomery trick over FpM (one FpM::inv per MCL_MSM_KERNEL_SUB groups).
-	cost : 5M + 2S + 1 inv/(M MCL_MSM_KERNEL_SUB) per M pairs (+ the transposes)
+	cost: 5M + 2S + 1 inv/(M MCL_MSM_KERNEL_SUB) per M pairs (+ the transposes)
 */
 struct AffM {
 	Unit x[N];
@@ -915,12 +941,12 @@ inline const AffM* getAffM(const AffM *base, uint32_t i)
 }
 
 #ifndef MCL_MSM_PREFETCH_DIST
-	// the distance (in pairs) of the software prefetch of addPairsAffM (0 : no prefetch ; the same name as in src/glv.hpp for the generic kernel, which is not visible here)
+	// the distance (in pairs) of the software prefetch of addPairsAffM (0: no prefetch; the same name as in src/glv.hpp for the generic kernel, which is not visible here)
 	#define MCL_MSM_PREFETCH_DIST 32
 #endif
 // the distance in groups of M pairs
 #define MSM_PREFETCH_GROUPS ((MCL_MSM_PREFETCH_DIST + M - 1) / M)
-// prefetch the point (sizeof(AffM) = 2 N * 8 bytes : one or two cache lines)
+// prefetch the point (sizeof(AffM) = 2 N * 8 bytes: one or two cache lines)
 inline void prefetchAffM(const AffM *p)
 {
 	prefetchT0(p);
@@ -1078,7 +1104,7 @@ void addPairsAffM(void *_R, const void *_base, const uint32_t *ia, const uint32_
 	for (size_t j0 = 0; j0 < m; j0 += SUB * M) {
 		const size_t mm = (m - j0 < SUB * M) ? m - j0 : SUB * M; // the number of pairs of this sub-block
 		const size_t gn = (mm + M - 1) / M; // the number of groups
-		// pass 1 : classify the lanes and compute d and num
+		// pass 1: classify the lanes and compute d and num
 		for (size_t g = 0; g < gn; g++) {
 			const size_t j = j0 + g * M;
 			const uint32_t *pa = ia + j;
@@ -1147,7 +1173,7 @@ void addPairsAffM(void *_R, const void *_base, const uint32_t *ia, const uint32_
 			FpM::sub(num, By, Ay);
 #endif
 			if (cvtToInt(dbl)) {
-				// doubling : lambda = 3 x^2 / (2 y) (a = 0), rare for random inputs so skip it if no lane needs it
+				// doubling: lambda = 3 x^2 / (2 y) (a = 0), rare for random inputs so skip it if no lane needs it
 				FpM t3;
 				FpM::mul2(t, Ay);
 				d = FpM::select(dbl, t, d);
@@ -1157,7 +1183,7 @@ void addPairsAffM(void *_R, const void *_base, const uint32_t *ia, const uint32_
 				num = FpM::select(dbl, t3, num);
 			}
 			d = FpM::select(skip, one, d);
-			// the output of the skipped lanes : B if A = 0, A otherwise (y = 0 if A + B = 0)
+			// the output of the skipped lanes: B if A = 0, A otherwise (y = 0 if A + B = 0)
 			wk.ax[g] = FpM::select(zA, Bx, Ax);
 			t = FpM::select(zA, By, Ay);
 			wk.ay[g] = FpM::select(out0, zero, t);
@@ -1168,7 +1194,7 @@ void addPairsAffM(void *_R, const void *_base, const uint32_t *ia, const uint32_
 		}
 		// d[g] = 1/d[g] (d[g] != 0)
 		mcl::local::invVecWork<false>(wk.d, wk.d, gn, wk.prod);
-		// pass 2 : R = A + B
+		// pass 2: R = A + B
 		for (size_t g = 0; g < gn; g++) {
 			const size_t j = j0 + g * M;
 			const FpM& Ax = wk.ax[g];
@@ -1207,7 +1233,7 @@ inline void cvtAffMtoFp(Fp& y, const Unit x[N])
 
 /*
 	the window size for n (split) scalars of mulVec with the kernel (see glvGetBucketSizeByCost in src/glv.hpp)
-	the weights of the cost model fitted on Xeon w9-3495X with BLS12-381 G1 (N = 8) and BN254 G1 (N = 5) :
+	the weights of the cost model fitted on Xeon w9-3495X with BLS12-381 G1 (N = 8) and BN254 G1 (N = 5):
 	the pair addition is much cheaper than the generic one, so the bucket reduction (r) and the fixed cost of a window
 	(cvtBase, the sort and the inversions, c0) are relatively expensive and b is smaller than the generic one.
 	the batched reduction (B >= MCL_MSM_REDUCE_MIN_B, r2 and m2 refitted on 2026-11-05 with r fixed) makes b larger by 1 or 2 for n >= 2^11.
@@ -1217,9 +1243,8 @@ size_t getBucketSizeAffM(size_t n, size_t maxBitSize, size_t pointSize)
 {
 	static const mcl::ec::MsmCostParam prm8 = { 498, 8410, 141, 1342 }; // r = 7.78, c0 = 131, r2 = 2.2, m2 = 21
 	static const mcl::ec::MsmCostParam prm5 = { 291, 4601, 143, 694 }; // r = 4.55, c0 = 72, r2 = 2.2, m2 = 10.8
-	// the bucket table is bounded by 2 MiB (L2 of x64) : the addition of the kernel is fast, so the cache misses of tbl[k] beyond L2 are
-	// relatively expensive (b = 16 is 6-19% slower than b = 13 at 2^19 split scalars on Xeon w9-3495X, while the generic path prefers b = 16 there)
-	const size_t maxTblBytes = size_t(2) << 20;
+	// the bucket table is bounded by 2 MiB (L2 of x64) for n < 2^19 split scalars, where b = 16 selected by the model alone is slower
+	const size_t maxTblBytes = (n >= (size_t(1) << 19)) ? size_t(MCL_MSM_MAX_TBL_BYTE) : (size_t(2) << 20);
 	return mcl::ec::glvGetBucketSizeByCost(n, maxBitSize, pointSize, (N == 5) ? prm5 : prm8, maxTblBytes);
 }
 
@@ -2050,8 +2075,8 @@ inline size_t glvGetBucketSizeAVX512(size_t n)
 	if (log2n < tblMin) return 2;
 	// n >= 2^tblMin
 	static const size_t tbl[] = {
-	// elem num 2^a i          : a= 16  17  18  19  20  21
-	// simd elem num 2^b=2^a/4 : b= 14  15  16  17  18  19
+	// elem num 2^a i:          a= 16  17  18  19  20  21
+	// simd elem num 2^b=2^a/4: b= 14  15  16  17  18  19
 		3, 4, 5, 5, 6, 7, 8, 8, 10, 10, 10, 10, 10, 13, 15, 15, 16, 16, 16, 16, 16
 		                                      //13 (almost same)
 	};
@@ -2277,7 +2302,7 @@ void mulVecAVX512T(G1& _P, G1 *_x, const Fr *_y, size_t n, size_t bucket = 0)
 
 /*
 	the threshold of the batch affine addition (the number of the split scalars) of this kernel.
-	measured on Xeon w9-3495X (the batch affine addition by the kernel vs the Jacobi mixed addition by Fp, the best window size for each) :
+	measured on Xeon w9-3495X (the batch affine addition by the kernel vs the Jacobi mixed addition by Fp, the best window size for each):
 	the batch wins from about 90 (BLS12-381, N = 8), 80 (BN254, N = 5) and 170 (BN254 with the N = 8 kernel of the MCL_FP_BIT = 384 build,
 	where the Jacobi mixed addition of the 4-limb Fp is cheap but an addition of the kernel costs the same as for BLS12-381) split scalars.
 */
@@ -2286,15 +2311,9 @@ size_t getBatchMinNAffM()
 	return (N == 8 && g_rt.pN <= 4) ? 192 : 96;
 }
 
-// true if the kernel of mulVec is slower than the generic one (AVX-IFMA on the MCL_FP_BIT=384 build and p is 256 bits or less)
-inline bool isSlowMsmKernel(size_t pN)
-{
-	return M == 4 && N == 8 && pN <= 4;
-}
-
 const ec::MsmKernel* getMsmKernelAVX512()
 {
-	static ec::MsmKernel kn = { sizeof(AffM), sizeof(AffMWork), cvtBaseAffM, addPairsAffM, addToBucketAffM, getBucketSizeAffM, 0, cvtBaseGLVAffM };
+	static ec::MsmKernel kn = { sizeof(AffM), sizeof(AffMWork), cvtBaseAffM, addPairsAffM, addToBucketAffM, getBucketSizeAffM, 0, cvtBaseGLVAffM, 0 };
 	kn.batchMinN = getBatchMinNAffM(); // depends on the current curve (g_rt.pN)
 	return &kn;
 }
@@ -2306,7 +2325,12 @@ const ec::MsmKernel* getMsmKernelAVX512()
 */
 const ec::MsmKernel* getMsmKernelG2()
 {
-	static const ec::MsmKernel kn = { sizeof(AffM2), sizeof(AffM2Work), cvtBaseAffM2, addPairsAffM2, addToBucketAffM2, 0, 0, 0 };
+	/*
+		AVX-IFMA (M = 4) with 8 limbs is slower than the generic kernel for the scalars of less than 16 bits
+		(Core Ultra 7 255H, BLS12-381, mulVecInt of 8 bits: 0.87 to 0.98 times for n = 64 to 4096)
+	*/
+	const size_t minBitSize = (M == 4 && N == 8) ? 16 : 0;
+	static const ec::MsmKernel kn = { sizeof(AffM2), sizeof(AffM2Work), cvtBaseAffM2, addPairsAffM2, addToBucketAffM2, 0, 0, 0, minBitSize };
 	return &kn;
 }
 
@@ -2374,6 +2398,225 @@ void mulEachAVX512(G1 *_x, const Fr *_y, size_t n)
 	the kernel of the batch affine addition (G1::setMsmKernel) and mulEachAVX512 (Jacobian, a = 0)
 	return false if the curve is not supported (AVX-512 IFMA is required)
 */
+#else
+} // namespace
+#endif // MCL_MSM_FIELD_ONLY
+
+/*
+	the kernel of Fp::innerProduct (Op::fp_innerProductPre)
+	s[2 pN + 1] = sum_{i<m} x[i] y[i] as integers (no reduction) and return m,
+	where m = n - (n % M) (m = 0 if n is small), pN = Fp::getOp().N and x, y are the arrays of n Fp.
+	The M elements are split into N 52-bit limbs and the N^2 products are added to 2N + 1 columns of 64 bits.
+	A product adds at most 2N values less than 2^W to a column, so the columns are normalized
+	every innerProductBlockN products (innerProductBlockN 2N 2^W + 2^W < 2^64).
+	The value does not depend on the modulus and the Montgomery form: the caller reduces the sum.
+*/
+static const size_t innerProductBlockN = 128;
+static const size_t innerProductMinN = 2 * M;
+
+inline size_t innerProductPre(Unit *s, const Unit *x, const Unit *y, size_t n)
+{
+	const size_t CN = N * 2 + 1; // the number of the columns
+	const size_t pN = g_rt.pN;
+	const size_t outN = pN * 2 + 1;
+	mcl::bint::clearN(s, outN);
+	if (n < innerProductMinN) return 0;
+	const size_t m = n - (n % M);
+	const Vec& idx = pickUpFp();
+	const Vec mask = vpbroadcastq(g_mask);
+	Vec acc[CN];
+	for (size_t i = 0; i < CN; i++) acc[i] = vzero();
+	size_t i = 0;
+	while (i < m) {
+		const size_t end = (std::min)(m, i + innerProductBlockN * M);
+		for (; i < end; i += M) {
+			Vec t[unitN], a[N], b[N];
+			gatherFpx8(t, x + i * unitN, idx);
+			split52bit(a, t);
+			gatherFpx8(t, y + i * unitN, idx);
+			split52bit(b, t);
+			for (size_t j = 0; j < N; j++) {
+				for (size_t k = 0; k < N; k++) {
+					acc[j + k] = vmulL(a[j], b[k], acc[j + k]);
+					acc[j + k + 1] = vmulH(a[j], b[k], acc[j + k + 1]);
+				}
+			}
+		}
+		// normalize the columns except the top one
+		for (size_t j = 0; j < CN - 1; j++) {
+			acc[j + 1] = vpaddq(acc[j + 1], vpsrlq(acc[j], W));
+			acc[j] = vpandq(acc[j], mask);
+		}
+	}
+	// add the lanes: each column is less than M 2^W except the top one
+	uint64_t v[CN];
+	for (size_t j = 0; j < CN; j++) {
+		CYBOZU_ALIGN(64) uint64_t buf[M];
+		vmovdqu64(buf, acc[j]);
+		uint64_t sum = 0;
+		for (size_t k = 0; k < M; k++) sum += buf[k];
+		v[j] = sum;
+	}
+	for (size_t j = 0; j < CN - 1; j++) {
+		v[j + 1] += v[j] >> W;
+		v[j] &= g_mask;
+	}
+	// 52-bit limbs to 64-bit units (the value is less than m p^2, so it fits in outN units)
+	for (size_t j = 0; j < CN; j++) {
+		const size_t bit = W * j;
+		const size_t w = bit / 64;
+		const size_t sh = bit % 64;
+		if (w < outN) s[w] |= v[j] << sh;
+		if (sh > 0 && w + 1 < outN) s[w + 1] |= v[j] >> (64 - sh);
+	}
+	return m;
+}
+
+/*
+	d[i] (lane j) = x[j * unitN + i] for i in [0, unitN), j in [0, M), where x is an array of M Fp
+	The M elements are loaded as M Vec and transposed (it is faster than gatherFpx8).
+	The limbs beyond Fp::getOp().N may be garbage, so they are not loaded and are set to zero.
+*/
+inline void loadTransFp(Vec d[unitN], const Unit *x)
+{
+	const size_t pN = g_rt.pN;
+	for (size_t i0 = 0; i0 < unitN; i0 += M) {
+		const size_t n = (pN <= i0) ? 0 : (pN - i0 < M) ? pN - i0 : M;
+		Vec s[M], t[M];
+		if (n == M) {
+			for (size_t j = 0; j < M; j++) s[j] = vmovdqu64(x + j * unitN + i0);
+		} else {
+			const Vmask k = bitsToMask((1u << n) - 1);
+			for (size_t j = 0; j < M; j++) s[j] = vmovdqu64(k, x + j * unitN + i0);
+		}
+		transMxM(t, s);
+		for (size_t k = 0; k < M && i0 + k < unitN; k++) d[i0 + k] = t[k];
+	}
+}
+
+// x[j * unitN + i] = d[i] (lane j) for i in [0, unitN), j in [0, M)
+inline void storeTransFp(Unit *x, const Vec d[unitN])
+{
+	for (size_t i0 = 0; i0 < unitN; i0 += M) {
+		const size_t n = (unitN - i0 < M) ? unitN - i0 : M;
+		Vec s[M], t[M];
+		for (size_t k = 0; k < M; k++) s[k] = (k < n) ? d[i0 + k] : vzero();
+		transMxM(t, s);
+		if (n == M) {
+			for (size_t j = 0; j < M; j++) vmovdqu64(x + j * unitN + i0, t[j]);
+		} else {
+			const Vmask k = bitsToMask((1u << n) - 1);
+			for (size_t j = 0; j < M; j++) vmovdqu64(x + j * unitN + i0, k, t[j]);
+		}
+	}
+}
+
+/*
+	the kernels of Fp::mulAddVec (Op::fp_mulAddVec, lerp = false) and Fp::lerpVec (Op::fp_lerpVec, lerp = true)
+	z[i] += (lerp ? x[i] - z[i] : x[i]) y for i < m and return m, where m = n - (n % M) and z, x are the arrays of n Fp.
+	x[i] and z[i] are used as they are (the Montgomery form of Fp, x R64) and only y is converted to FpM (y R52),
+	so the Montgomery multiplication of FpM returns (x R64)(y R52) / R52 = x y R64, which is the form of Fp.
+	return 0 if n < mulAddVecMinN: the conversion of y costs about 30 ns, so AVX-IFMA (M = 4) is slower than the loop for a small n
+	(Core Ultra 7 255H: the break-even point is n = 12 for 5 limbs and n = 24 for 8 limbs).
+*/
+static const size_t mulAddVecMinN = M == 4 ? (N <= 5 ? 12 : 24) : M;
+template<bool lerp>
+inline size_t mulAddVecKernelT(Unit *z, const Unit *x, const Unit *y, size_t n)
+{
+	if (n < mulAddVecMinN) return 0;
+	const size_t m = n - (n % M);
+	CYBOZU_ALIGN(64) FpA ya[M];
+	for (size_t i = 0; i < M; i++) {
+		for (size_t j = 0; j < unitN; j++) {
+			ya[i].v[j] = j < g_rt.pN ? y[j] : 0;
+		}
+	}
+	FpM ym;
+	ym.setFpA(ya);
+	for (size_t i = 0; i < m; i += M) {
+		FpM xm, zm;
+		Vec t[unitN];
+		loadTransFp(t, x + i * unitN);
+		split52bit(xm.v, t);
+		loadTransFp(t, z + i * unitN);
+		split52bit(zm.v, t);
+		if (lerp) FpM::sub(xm, xm, zm);
+		FpM::mul(xm, xm, ym);
+		FpM::add(zm, zm, xm);
+		concat52bit(t, zm.v);
+		storeTransFp(z + i * unitN, t);
+	}
+	return m;
+}
+inline size_t mulAddVecKernel(Unit *z, const Unit *x, const Unit *y, size_t n)
+{
+	return mulAddVecKernelT<false>(z, x, y, n);
+}
+inline size_t lerpVecKernel(Unit *z, const Unit *x, const Unit *y, size_t n)
+{
+	return mulAddVecKernelT<true>(z, x, y, n);
+}
+
+#ifdef MCL_MSM_FIELD_ONLY
+/*
+	register the kernels of Fp::innerProduct and Fp::mulAddVec for the current modulus of Fp (no curve).
+	The constants (p, rp and m64to52) are computed from Fp::getOp(), so every modulus in the Montgomery form
+	with bits(p) <= W N - 2 (one conditional subtraction in vmul) is supported. The other constants of g_rt are not used.
+	return false if the modulus is not supported.
+*/
+bool initMsmField()
+{
+	const mcl::fp::Op& op = Fp::getOp();
+	if (!op.isMont || op.N > unitN || op.bitSize > W * N - 2) return false;
+	if (isSlowMsmKernel(op.N)) return false;
+	struct Local {
+		// the i-th W-bit limb of x[xn]
+		static uint64_t getLimb(const Unit *x, size_t xn, size_t i)
+		{
+			const size_t bit = W * i;
+			const size_t q = bit / 64;
+			const size_t r = bit % 64;
+			uint64_t v = (q < xn) ? x[q] >> r : 0;
+			if (r + W > 64 && q + 1 < xn) v |= x[q + 1] << (64 - r);
+			return v & g_mask;
+		}
+	};
+	uint64_t ap[N];
+	for (size_t i = 0; i < N; i++) {
+		ap[i] = Local::getLimb(op.p, op.N, i);
+	}
+	const uint64_t rp = mcl::bint::getMontgomeryCoeff(ap[0], W);
+	/*
+		m64to52 = 2^s R52 mod p in W-bit limbs where R52 = 2^(W N) and s = W N - 64 pN (R52 = R64 2^s),
+		then FpM::mul(x R64, m64to52) = x R52 (FpM::setFpA). see m64to52 of src/gen_msm_para.py
+	*/
+	Fp t = 1;
+	for (size_t i = 0; i < W * N * 2 - 64 * op.N; i++) {
+		Fp::add(t, t, t);
+	}
+	mcl::fp::Block b;
+	t.getBlock(b);
+	for (size_t i = 0; i < N; i++) {
+		g_rt.m64to52u[i] = Local::getLimb(b.p, b.n, i);
+		for (size_t j = 0; j < M; j++) {
+			g_rt.ap[i * M + j] = ap[i];
+			g_rt.zero[i * M + j] = 0;
+		}
+	}
+	for (size_t j = 0; j < M; j++) {
+		g_rt.mask[j] = g_mask;
+		g_rt.rp[j] = rp;
+	}
+	g_rt.pN = op.N;
+	g_rt.curveType = -1;
+	Fp::getOpNonConst().fp_innerProductPre = innerProductPre;
+	if (!isSlowMulAddVecKernel(op.N)) {
+		Fp::getOpNonConst().fp_mulAddVec = mulAddVecKernel;
+		Fp::getOpNonConst().fp_lerpVec = lerpVecKernel;
+	}
+	return true;
+}
+#else
 bool initMsm(int curveType, uint32_t (*splitRaw)(Unit *a, Unit *b, const Unit *x))
 {
 	(void)EcM::a_; // disable unused warning
@@ -2390,7 +2633,7 @@ bool initMsm(int curveType, uint32_t (*splitRaw)(Unit *a, Unit *b, const Unit *x
 	const MsmCurvePara *para = 0;
 	for (size_t i = 0; i < CYBOZU_NUM_OF_ARRAY(g_msmCurveTbl); i++) {
 		const MsmCurvePara& t = g_msmCurveTbl[i];
-		// curveType : b3 depends on the curve, pId : the modulus of Fp is that of the curve
+		// curveType: b3 depends on the curve, pId: the modulus of Fp is that of the curve
 		if (t.curveType == curveType && t.pId == op.pId) {
 			para = &t;
 			break;
@@ -2484,13 +2727,21 @@ bool initMsm(int curveType, uint32_t (*splitRaw)(Unit *a, Unit *b, const Unit *x
 	default: g_rt.specialB = mcl::ec::local::GenericB; break;
 	}
 	g_splitRaw = splitRaw;
-	if (!isSlowMsmKernel(op.N)) G1::setMsmKernel(getMsmKernelAVX512());
+	if (isSlowMsmKernel(op.N)) return true;
+	G1::setMsmKernel(getMsmKernelAVX512());
+	if (op.isMont) {
+		Fp::getOpNonConst().fp_innerProductPre = innerProductPre;
+		if (!isSlowMulAddVecKernel(op.N)) {
+			Fp::getOpNonConst().fp_mulAddVec = mulAddVecKernel;
+			Fp::getOpNonConst().fp_lerpVec = lerpVecKernel;
+		}
+	}
 	// mulEachAVX512 returns Jacobian coordinates and assumes a = 0.
 	if (G1::a_.isZero() && G1::getMode() == ec::Jacobi) {
 		G1::setMulEachOpti(mulEachAVX512);
 	}
 	return true;
 }
-
+#endif // MCL_MSM_FIELD_ONLY
 
 } } // mcl::MCL_MSM_NS

@@ -7,9 +7,9 @@ FLAG='mclb_fast_flag'
 
 param=None
 
-# p : pack of registers
-# r : a register
-# m : memory
+# p: pack of registers
+# r: a register
+# m: memory
 
 # op x[], y[]
 def vec_pp(op, x, y):
@@ -493,7 +493,7 @@ def modp_step_x64(pk, pw, para, tmp):
     adox(pk[i], T1)
     if i < N - 1:
       adcx(pk[i + 1], T0)
-  # r -= p if r >= p : r + np carries out
+  # r -= p if r >= p: r + np carries out
   keep = [T0, T1, T2, T3, rcx, rdx][0:N]
   mov_pp(keep, pk)
   add_pm(pk, pnp)

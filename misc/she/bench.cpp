@@ -183,8 +183,8 @@ void affineSerializeTest(const SecretKey& sec, const PrecomputedPublicKey& ppub)
 {
 	const int N = 4096;
 	size_t FpSize = 256 / 8;
-	// * 2 : affine coordinate x, y
-	// * 2 : group elements of ElGamal ciphertext
+	// * 2: affine coordinate x, y
+	// * 2: group elements of ElGamal ciphertext
 	std::vector<uint8_t> buf(FpSize * 2 * 2 * N);
 	{
 		CipherTextG1Vec cv;

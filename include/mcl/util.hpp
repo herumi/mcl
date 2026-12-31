@@ -140,7 +140,7 @@ public:
 
 /*
 	shortcut of multiplication by Unit
-	remark : support b times where y^2=x^3+a x + b.
+	remark: support b times where y^2=x^3+a x + b.
 */
 template<class T, class U>
 bool mulSmallUnit(T& z, const T& x, U y)

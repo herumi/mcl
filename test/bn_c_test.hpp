@@ -489,6 +489,106 @@ void Fr_invVecTest()
 	CYBOZU_TEST_EQUAL(doneN, n-c);
 }
 
+void innerProductTest()
+{
+	const size_t maxN = 300;
+	mclBnFr x[maxN], y[maxN], z, sum, t;
+	mclBnFp px[maxN], py[maxN], pz, psum, pt;
+	for (size_t i = 0; i < maxN; i++) {
+		mclBnFr_setByCSPRNG(&x[i]);
+		mclBnFr_setByCSPRNG(&y[i]);
+		mclBnFp_setByCSPRNG(&px[i]);
+		mclBnFp_setByCSPRNG(&py[i]);
+	}
+	mclBnFr_clear(&sum);
+	mclBnFp_clear(&psum);
+	for (size_t n = 0; n <= maxN; n++) {
+		mclBnFr_innerProduct(&z, x, y, n);
+		CYBOZU_TEST_ASSERT(mclBnFr_isEqual(&z, &sum));
+		mclBnFp_innerProduct(&pz, px, py, n);
+		CYBOZU_TEST_ASSERT(mclBnFp_isEqual(&pz, &psum));
+		if (n == maxN) break;
+		mclBnFr_mul(&t, &x[n], &y[n]);
+		mclBnFr_add(&sum, &sum, &t);
+		mclBnFp_mul(&pt, &px[n], &py[n]);
+		mclBnFp_add(&psum, &psum, &pt);
+	}
+	// the output is an element of the input
+	mclBnFr_innerProduct(&x[3], x, y, maxN);
+	CYBOZU_TEST_ASSERT(mclBnFr_isEqual(&x[3], &sum));
+	mclBnFp_innerProduct(&py[5], px, py, maxN);
+	CYBOZU_TEST_ASSERT(mclBnFp_isEqual(&py[5], &psum));
+}
+
+void vecOpTest()
+{
+	const size_t maxN = 300;
+	mclBnFr x[maxN], z[maxN], w[maxN], y, t;
+	mclBnFp px[maxN], pz[maxN], pw[maxN], py, pt;
+	for (size_t i = 0; i < maxN; i++) {
+		mclBnFr_setByCSPRNG(&x[i]);
+		mclBnFr_setByCSPRNG(&z[i]);
+		mclBnFp_setByCSPRNG(&px[i]);
+		mclBnFp_setByCSPRNG(&pz[i]);
+	}
+	mclBnFr_setByCSPRNG(&y);
+	mclBnFp_setByCSPRNG(&py);
+	const size_t nTbl[] = { 0, 1, 2, 7, 8, 9, 15, 16, 17, 100, maxN };
+	for (size_t j = 0; j < CYBOZU_NUM_OF_ARRAY(nTbl) * 2; j++) {
+		const size_t n = nTbl[j / 2];
+		const bool lerp = (j & 1) != 0;
+		const int mode = lerp ? MCL_VECOP_LERP : MCL_VECOP_MUL_ADD;
+		for (size_t i = 0; i < maxN; i++) {
+			w[i] = z[i];
+			pw[i] = pz[i];
+		}
+		CYBOZU_TEST_EQUAL(mclBnFr_vecOp(w, x, &y, n, mode), 0);
+		CYBOZU_TEST_EQUAL(mclBnFp_vecOp(pw, px, &py, n, mode), 0);
+		for (size_t i = 0; i < maxN; i++) {
+			t = z[i];
+			pt = pz[i];
+			if (i < n) {
+				t = x[i];
+				pt = px[i];
+				if (lerp) {
+					mclBnFr_sub(&t, &t, &z[i]);
+					mclBnFp_sub(&pt, &pt, &pz[i]);
+				}
+				mclBnFr_mul(&t, &t, &y);
+				mclBnFr_add(&t, &t, &z[i]);
+				mclBnFp_mul(&pt, &pt, &py);
+				mclBnFp_add(&pt, &pt, &pz[i]);
+			}
+			CYBOZU_TEST_ASSERT(mclBnFr_isEqual(&w[i], &t));
+			CYBOZU_TEST_ASSERT(mclBnFp_isEqual(&pw[i], &pt));
+		}
+	}
+	// y is an element of z
+	for (size_t i = 0; i < maxN; i++) {
+		w[i] = z[i];
+	}
+	CYBOZU_TEST_EQUAL(mclBnFr_vecOp(w, x, &w[3], maxN, MCL_VECOP_MUL_ADD), 0);
+	for (size_t i = 0; i < maxN; i++) {
+		mclBnFr_mul(&t, &x[i], &z[3]);
+		mclBnFr_add(&t, &t, &z[i]);
+		CYBOZU_TEST_ASSERT(mclBnFr_isEqual(&w[i], &t));
+	}
+	// an unsupported mode changes nothing
+	const int badTbl[] = { -1, 2, 0x100 };
+	for (size_t j = 0; j < CYBOZU_NUM_OF_ARRAY(badTbl); j++) {
+		for (size_t i = 0; i < maxN; i++) {
+			w[i] = z[i];
+			pw[i] = pz[i];
+		}
+		CYBOZU_TEST_EQUAL(mclBnFr_vecOp(w, x, &y, maxN, badTbl[j]), -1);
+		CYBOZU_TEST_EQUAL(mclBnFp_vecOp(pw, px, &py, maxN, badTbl[j]), -1);
+		for (size_t i = 0; i < maxN; i++) {
+			CYBOZU_TEST_ASSERT(mclBnFr_isEqual(&w[i], &z[i]));
+			CYBOZU_TEST_ASSERT(mclBnFp_isEqual(&pw[i], &pz[i]));
+		}
+	}
+}
+
 void Fr_isNegativeTest()
 {
 	mclBnFr a, half, one;
@@ -1424,6 +1524,48 @@ void mulVecTest()
 		CYBOZU_TEST_ASSERT(mclBnG1_isEqual(&t1, &z1));
 		CYBOZU_TEST_ASSERT(mclBnG2_isEqual(&t2, &z2));
 	}
+	{
+		// the 64-bit integers
+		int64_t sVec[N];
+		uint64_t uVec[N];
+		mclBnG1 s1, u1, t1;
+		mclBnG2 s2, u2, t2;
+		mclBnG1_clear(&s1);
+		mclBnG1_clear(&u1);
+		mclBnG2_clear(&s2);
+		mclBnG2_clear(&u2);
+		for (size_t i = 0; i < N; i++) {
+			sVec[i] = (int64_t(i) - 30) * 12345;
+			uVec[i] = uint64_t(i) * 0x123456789abcdefull + (i == 5 ? uint64_t(1) << 63 : 0);
+			mclBnFr f;
+			mclBnFr_setInt(&f, sVec[i]);
+			mclBnG1_mul(&t1, &x1Vec[i], &f);
+			mclBnG1_add(&s1, &s1, &t1);
+			mclBnG2_mul(&t2, &x2Vec[i], &f);
+			mclBnG2_add(&s2, &s2, &t2);
+			CYBOZU_TEST_EQUAL(mclBnFr_setLittleEndian(&f, &uVec[i], sizeof(uVec[i])), 0);
+			mclBnG1_mul(&t1, &x1Vec[i], &f);
+			mclBnG1_add(&u1, &u1, &t1);
+			mclBnG2_mul(&t2, &x2Vec[i], &f);
+			mclBnG2_add(&u2, &u2, &t2);
+		}
+		const mclSize cpuTbl[] = { 1, 0, 3 };
+		for (size_t j = 0; j < CYBOZU_NUM_OF_ARRAY(cpuTbl); j++) {
+			CYBOZU_TEST_EQUAL(mclBnG1_mulVecIntMT(&t1, x1Vec, sVec, N, cpuTbl[j], MCL_MULVEC_I64), 0);
+			CYBOZU_TEST_ASSERT(mclBnG1_isEqual(&t1, &s1));
+			CYBOZU_TEST_EQUAL(mclBnG1_mulVecIntMT(&t1, x1Vec, uVec, N, cpuTbl[j], MCL_MULVEC_U64), 0);
+			CYBOZU_TEST_ASSERT(mclBnG1_isEqual(&t1, &u1));
+			CYBOZU_TEST_EQUAL(mclBnG2_mulVecIntMT(&t2, x2Vec, sVec, N, cpuTbl[j], MCL_MULVEC_I64), 0);
+			CYBOZU_TEST_ASSERT(mclBnG2_isEqual(&t2, &s2));
+			CYBOZU_TEST_EQUAL(mclBnG2_mulVecIntMT(&t2, x2Vec, uVec, N, cpuTbl[j], MCL_MULVEC_U64), 0);
+			CYBOZU_TEST_ASSERT(mclBnG2_isEqual(&t2, &u2));
+		}
+		// an unsupported mode changes nothing
+		CYBOZU_TEST_EQUAL(mclBnG1_mulVecIntMT(&t1, x1Vec, uVec, N, 1, 2), -1);
+		CYBOZU_TEST_ASSERT(mclBnG1_isEqual(&t1, &u1));
+		CYBOZU_TEST_EQUAL(mclBnG2_mulVecIntMT(&t2, x2Vec, uVec, N, 1, -1), -1);
+		CYBOZU_TEST_ASSERT(mclBnG2_isEqual(&t2, &u2));
+	}
 	mclBnGT_powVec(&zt, xtVec, yVec, N);
 	mclBnG1_mulEach(x1Vec2, yVec, N);
 
@@ -1476,6 +1618,8 @@ void testAll(int curveType)
 	GT_invTest();
 	Fp_invVecTest();
 	Fr_invVecTest();
+	innerProductTest();
+	vecOpTest();
 	Fr_isNegativeTest();
 	Fp_isNegativeTest();
 	Fr_isOddTest();

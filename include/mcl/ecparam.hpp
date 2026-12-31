@@ -81,7 +81,7 @@ const struct mcl::EcParam secp256k1 = {
 	MCL_SECP256K1
 };
 /*
-	Grumpkin : y^2 = x^3 - 17 over Fp where p = the r of BN_SNARK1, #E(Fp) = the p of BN_SNARK1 (prime, cofactor 1)
+	Grumpkin: y^2 = x^3 - 17 over Fp where p = the r of BN_SNARK1, #E(Fp) = the p of BN_SNARK1 (prime, cofactor 1)
 	the 2-cycle with BN_SNARK1 (alt_bn128) used by Nova / HyperNova. b = p - 17, the generator is (1, sqrt(-16))
 */
 const struct mcl::EcParam grumpkin = {
@@ -96,7 +96,7 @@ const struct mcl::EcParam grumpkin = {
 	MCL_GRUMPKIN
 };
 /*
-	Grumpkin382 : y^2 = x^3 + 2 over Fp where p = the r of BN382, #E(Fp) = the p of BN382 (prime, cofactor 1)
+	Grumpkin382: y^2 = x^3 + 2 over Fp where p = the r of BN382, #E(Fp) = the p of BN382 (prime, cofactor 1)
 	the 2-cycle with BN382. the generator is (-1, 1)
 */
 const struct mcl::EcParam grumpkin382 = {

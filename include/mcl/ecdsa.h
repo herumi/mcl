@@ -72,8 +72,8 @@ ECDSA_DLL_API int ecdsaInit(void);
 
 /*
 	change serializeMode
-	0 : old
-	1 : compatible with BitCoin (default)
+	0: old
+	1: compatible with BitCoin (default)
 	return 0 if success
 */
 ECDSA_DLL_API int ecdsaSetSerializeMode(int mode);

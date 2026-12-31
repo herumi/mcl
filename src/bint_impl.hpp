@@ -196,7 +196,7 @@ void sqrT(Unit *py, const Unit *px)
 		c >>= 32;
 	}
 #else
-	// QQQ : optimize this later
+	// QQQ: optimize this later
 	mulT<N>(py, px, px);
 #endif
 }
@@ -551,7 +551,7 @@ MCL_CXX_API void mod_SECP256K1(Unit *z, const Unit *x, const Unit *p)
 #else
 	/*
 		a = 2^32 + c (c = 0x3d1), x = H 2^256 + L = H a + L (mod p)
-		t = L + H a : the i-th limb gets L[i] + H[i] c + H[i-1] (one pass with a 64-bit accumulator)
+		t = L + H a: the i-th limb gets L[i] + H[i] c + H[i-1] (one pass with a 64-bit accumulator)
 	*/
 	const uint64_t c = 0x3d1;
 	const Unit *H = x + N;
@@ -563,7 +563,7 @@ MCL_CXX_API void mod_SECP256K1(Unit *z, const Unit *x, const Unit *p)
 		buf[i] = uint32_t(v);
 	}
 	v = (v >> 32) + H[N - 1]; // t = v 2^256 + buf, v < 2^34
-	// u = buf + v a : v a = v c + (v << 32), v c < 2^44
+	// u = buf + v a: v a = v c + (v << 32), v c < 2^44
 	const uint64_t vc = v * c;
 	uint64_t w = uint64_t(buf[0]) + uint32_t(vc);
 	buf[0] = uint32_t(w);
@@ -576,7 +576,7 @@ MCL_CXX_API void mod_SECP256K1(Unit *z, const Unit *x, const Unit *p)
 		buf[i] = uint32_t(w);
 	}
 	if (w >> 32) {
-		// u = 2^256 + buf, buf < 2^67 : buf += a (no carry out)
+		// u = 2^256 + buf, buf < 2^67: buf += a (no carry out)
 		w = uint64_t(buf[0]) + c;
 		buf[0] = uint32_t(w);
 		w = (w >> 32) + buf[1] + 1;

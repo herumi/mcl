@@ -18,7 +18,7 @@
 	The scalar of a commitment may be an integer type if the base accepts it (e.g. the message of ElGamalEnc in she).
 	Requirements for the group G:
 	- G::mul(G& z, const G& x, const INT& k)
-	- G::mulVec(G& z, const G *xVec, const Fr *yVec, size_t n) : z = sum of xVec[i] yVec[i]
+	- G::mulVec(G& z, const G *xVec, const Fr *yVec, size_t n): z = sum of xVec[i] yVec[i]
 	- G::sub(G& z, const G& x, const G& y)
 	- G& operator+=(const G&)
 	A multiplicative group (e.g. GT) is wrapped by Additive<G>.
@@ -184,8 +184,8 @@ struct Terms {
 
 /*
 	a tuple of N bases for BitOr
-	mul : out[j] = B_j * k
-	add : add the term B_j * k to t
+	mul: out[j] = B_j * k
+	add: add the term B_j * k to t
 */
 template<class G, class M0>
 struct Bases1 {
@@ -319,9 +319,9 @@ void recompute3(G& R, const M0& m0, const F0& z0, const M1& m1, const F1& z1, co
 	The prover knows t for the branch b and simulates the branch 1 - b.
 
 	prover:
-		d[1-b], s[1-b] : random
+		d[1-b], s[1-b]: random
 		simulate(R[1-b], B, X, O, 1-b, d[1-b], s[1-b])
-		k : random
+		k: random
 		commit(R[b], B, k)
 		c = Hash(..., R, ...)
 		finish(d[b], s[b], c, d[1-b], k, t)

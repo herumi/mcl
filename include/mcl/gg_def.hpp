@@ -16,9 +16,9 @@
 namespace mcl {
 
 /*
-	MCL_USE_GRUMPKIN=1 : Grumpkin : y^2 = x^3 - 17 over Fr (the r of BN_SNARK1), the order is the p of BN_SNARK1
-	MCL_USE_GRUMPKIN=2 : Grumpkin382 : y^2 = x^3 + 2 over Fr (the r of BN382), the order is the p of BN382
-	the 2-cycle with BN_SNARK1 (alt_bn128) / BN382 : (initGrumpkin in bn.hpp)
+	MCL_USE_GRUMPKIN=1: Grumpkin: y^2 = x^3 - 17 over Fr (the r of BN_SNARK1), the order is the p of BN_SNARK1
+	MCL_USE_GRUMPKIN=2: Grumpkin382: y^2 = x^3 + 2 over Fr (the r of BN382), the order is the p of BN382
+	the 2-cycle with BN_SNARK1 (alt_bn128) / BN382: (initGrumpkin in bn.hpp)
 */
 typedef EcT<Fr, Fp> GG;
 

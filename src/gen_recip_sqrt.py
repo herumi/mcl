@@ -1,18 +1,18 @@
-# Generate include/mcl/recip_sqrt.hpp : the fixed addition chains of x^((p-3)/4)
+# Generate include/mcl/recip_sqrt.hpp: the fixed addition chains of x^((p-3)/4)
 # (used by SquareRoot::powRecipSqrt in include/mcl/gmp_util.hpp).
 #   python3 src/gen_recip_sqrt.py > include/mcl/recip_sqrt.hpp
 # The chains are src/addchain/<the name of the prime in primetbl.py>.txt in one of the two formats.
 # 1. a table and windows (the output of misc/addchain_search.cpp)
 #   tbl y a b  : y = a + b (a table of small exponents)
 #   first d    : t = d
-#   sqrmul n d : t = (t << n) + d
+#   sqrmul n d: t = (t << n) + d
 #   sqr n      : t <<= n
 # 2. a general chain (the output of misc/addchain_zpoly.py)
-#   step i n [j] : v_k = (v_i << n) + v_j for k = 1, 2, ... (v_0 = 1, the last v_k is the result)
+#   step i n [j]: v_k = (v_i << n) + v_j for k = 1, 2, ... (v_0 = 1, the last v_k is the result)
 # The operations to be written are evaluated here and the result must be (p-3)/4,
 # so the C++ code has no check.
-# Author : MITSUNARI Shigeo(@herumi)
-# License : modified new BSD license http://opensource.org/licenses/BSD-3-Clause
+# Author: MITSUNARI Shigeo(@herumi)
+# License: modified new BSD license http://opensource.org/licenses/BSD-3-Clause
 import os
 import sys
 from primetbl import primeTbl
@@ -34,8 +34,8 @@ def getChainName(primeName):
 def load(fname):
   tbl = []  # (y, a, b)
   first = None
-  seq = []  # (n, d) : d = None means no multiplication
-  steps = []  # (i, n, j) : j = None means no multiplication
+  seq = []  # (n, d): d = None means no multiplication
+  steps = []  # (i, n, j): j = None means no multiplication
   for line in open(fname):
     a = line.split()
     if not a:
@@ -192,7 +192,7 @@ def makeOps(tbl, first, seq):
     if d is not None:
       useSeq.add(d)
   ops = []
-  pending = {}  # y -> (base, n) : y = base << n is not computed yet
+  pending = {}  # y -> (base, n): y = base << n is not computed yet
   for (y, a, b) in tbl:
     if a == b:
       base, n = pending.pop(a, (a, 0))
