@@ -1239,6 +1239,14 @@ void mulVecUpdateTableBatch(G& win, size_t tblN, size_t b, const void *base, con
 
 namespace local {
 
+#ifndef MCL_MSM_SMALL_SUM_PERCENT
+	/*
+		the SIMD kernel is not used if the additions of the windows of a few scalars (mulVecUpdateTableSmall) are this percentage or more of all the additions.
+		measured on Xeon w9-3495X (BLS12-381, AVX-512, the generic kernel / the SIMD kernel in time):
+		G2: 0.90 to 0.93 at 49 to 50 %, 1.01 at 46 %, 1.03 to 1.05 at 25 to 30 %. G1: 1.01 to 1.04 at 48 %, 0.98 at 46 %, 1.03 to 1.13 at 19 to 33 %
+	*/
+	#define MCL_MSM_SMALL_SUM_PERCENT 40
+#endif
 #ifndef MCL_MSM_SMALL_MAX_B
 	// the max window size of the Jacobi addition for a window of a few scalars (mulVecUpdateTableSmall: 2^b G on the stack)
 	#define MCL_MSM_SMALL_MAX_B 6
@@ -1330,6 +1338,20 @@ struct MsmSchedule {
 	void setAll(size_t n)
 	{
 		for (size_t w = 0; w < winN; w++) m[w] = uint32_t(n);
+	}
+	/*
+		total = the sum of m[w] (the number of the additions to the buckets) of all the windows,
+		small = that of the windows processed by mulVecUpdateTableSmall of the batch path (m[w] < batchMinN and the table is small)
+	*/
+	void getSmallSum(uint64_t& small, uint64_t& total, size_t batchMinN) const
+	{
+		small = 0;
+		total = 0;
+		for (size_t w = 0; w < winN; w++) {
+			total += m[w];
+			const size_t tblBit = (w == winN - 1) ? b[w] : b[w] - 1;
+			if (m[w] < batchMinN && tblBit <= MCL_MSM_SMALL_MAX_B) small += m[w];
+		}
 	}
 	bool isDense(size_t n) const
 	{
@@ -1879,18 +1901,24 @@ size_t mulVecCore(G& z, G *xVec, const Unit *yVec, size_t yUnitSize, size_t next
 		z.clear();
 		return n;
 	}
-	/*
-		the windows process only the non-zero scalars, so the batch affine addition is not used if they are less than batchMinN.
-		then the points in the layout of the SIMD kernel are converted back for each addition to a bucket (addToBucket),
-		so the generic kernel is used (hist[0] = 0 if perm = 0: the zero scalars are not counted)
-	*/
-	if (baseArg == 0 && tryBatch && n - hist[0] < batchMinN) {
-		kernel = local::MsmBatch<G>::getGenericKernel(n);
-		batchMinN = local::msmBatchMinN(kernel);
-		tryBatch = n >= batchMinN;
-	}
 	local::MsmSchedule sched;
 	sched.template init<G>(hist, maxBitSize, 1, bArg, 0, tryBatch, kernel, batchMinN);
+	/*
+		a window scans only the scalars which have a digit in it, and the batch affine addition is not used if they are less than batchMinN
+		(e.g. many zero scalars, or the upper windows of the scalars of various bit sizes).
+		then the points in the layout of the SIMD kernel are converted back for each addition to a bucket (addToBucket),
+		so the generic kernel is used if such additions are MCL_MSM_SMALL_SUM_PERCENT % or more of all (all the scalars are counted if perm = 0)
+	*/
+	if (baseArg == 0 && tryBatch && kernel != local::MsmBatch<G>::getGenericKernel(n)) {
+		uint64_t small, total;
+		sched.getSmallSum(small, total, batchMinN);
+		if (small * 100 >= total * MCL_MSM_SMALL_SUM_PERCENT) {
+			kernel = local::MsmBatch<G>::getGenericKernel(n);
+			batchMinN = local::msmBatchMinN(kernel);
+			tryBatch = n >= batchMinN;
+			sched.template init<G>(hist, maxBitSize, 1, bArg, 0, tryBatch, kernel, batchMinN);
+		}
+	}
 	if (perm) {
 		if (sched.isDense(n)) {
 			perm = 0;
