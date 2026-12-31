@@ -1243,9 +1243,8 @@ size_t getBucketSizeAffM(size_t n, size_t maxBitSize, size_t pointSize)
 {
 	static const mcl::ec::MsmCostParam prm8 = { 498, 8410, 141, 1342 }; // r = 7.78, c0 = 131, r2 = 2.2, m2 = 21
 	static const mcl::ec::MsmCostParam prm5 = { 291, 4601, 143, 694 }; // r = 4.55, c0 = 72, r2 = 2.2, m2 = 10.8
-	// the bucket table is bounded by 2 MiB (L2 of x64): the addition of the kernel is fast, so the cache misses of tbl[k] beyond L2 are
-	// relatively expensive (b = 16 is 6-19% slower than b = 13 at 2^19 split scalars on Xeon w9-3495X, while the generic path prefers b = 16 there)
-	const size_t maxTblBytes = size_t(2) << 20;
+	// the bucket table is bounded by 2 MiB (L2 of x64) for n < 2^19 split scalars, where b = 16 selected by the model alone is slower
+	const size_t maxTblBytes = (n >= (size_t(1) << 19)) ? size_t(MCL_MSM_MAX_TBL_BYTE) : (size_t(2) << 20);
 	return mcl::ec::glvGetBucketSizeByCost(n, maxBitSize, pointSize, (N == 5) ? prm5 : prm8, maxTblBytes);
 }
 
