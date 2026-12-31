@@ -13,6 +13,14 @@ It also supports the group operations of the Grumpkin curves (the 2-cycle partne
 [mzkp](https://github.com/herumi/mzkp) is a library of zero-knowledge proofs (Nova IVC, Spartan, Groth16) built on mcl.
 
 # News
+- 2027/01/01 v4.51
+  - add C APIs for Grumpkin (mclBnGG_add etc.; define MCL_USE_GRUMPKIN before including mcl/bn.h)
+  - add mulVecInt / mulVecIntMT for u64/i64 scalars, Fr/Fp::innerProduct, mulAddVec, lerpVec
+  - improve the performance of mulVec a little
+  - break backward compatibility
+    - mulVec and mulVecMT(cpuN=1) are always sequential
+    - thread pool: a parallel call during another one runs on the caller instead of creating threads
+    - prefer clang-cl on Windows build (mk.bat, mklib.bat, cmake)
 - 2026/12/23 v4.50 mulVec / mulVecMT take const pointers to the input points (C API: mclBnG1_mulVec etc.)
 - 2026/12/22 v4.49
   - make setByCSPRNG uniform by reducing bitSize + 128 random bits mod p
