@@ -846,7 +846,7 @@ struct MsmBatchWork {
 	uint32_t *ia; // [max(chunk, 2 chainN)] the pairs of the current level (or of a step of the reduction)
 	uint32_t *ib; // [max(chunk, 2 chainN)]
 	MsmPart *part[2]; // [chunk + 1] the parts (a bucket in the chunk) of the current and next level
-	void *S; // [chunk * kn.pointSize] the work array of the points (64-byte aligned)
+	void *S; // [(chunk + chunk / 3) * kn.pointSize] points followed by saved odd tails (64-byte aligned)
 	void *work; // [kn.workSize] the work area of kn.addPairs (64-byte aligned)
 	void *base; // [n * kn.pointSize] xVec converted by kn.cvtBase (0 if kn.cvtBase == 0)
 	/*
@@ -884,7 +884,7 @@ struct MsmBatchWork {
 		allocBase_ = kn.cvtBase && !hasBase;
 		const size_t pairN = (chunk > 2 * chainN) ? chunk : 2 * chainN; // the size of ia and ib
 		const size_t align = 64;
-		const size_t sSize = (kn.pointSize * chunk + align - 1) / align * align;
+		const size_t sSize = (kn.pointSize * (chunk + chunk / 3) + align - 1) / align * align;
 		const size_t wSize = (kn.workSize + align - 1) / align * align;
 		const size_t bSize = allocBase_ ? (kn.pointSize * n + align - 1) / align * align : 0;
 		const size_t tSize = (kn.pointSize * (tblN + 4 * chainN) + align - 1) / align * align;
@@ -899,7 +899,7 @@ struct MsmBatchWork {
 		const size_t n = n_;
 		const size_t pairN = (chunk > 2 * chainN) ? chunk : 2 * chainN;
 		const size_t align = 64;
-		const size_t sSize = (kn.pointSize * chunk + align - 1) / align * align;
+		const size_t sSize = (kn.pointSize * (chunk + chunk / 3) + align - 1) / align * align;
 		const size_t wSize = (kn.workSize + align - 1) / align * align;
 		const bool allocBase = allocBase_;
 		const size_t bSize = allocBase ? (kn.pointSize * n + align - 1) / align * align : 0;
@@ -1198,6 +1198,7 @@ void mulVecUpdateTableBatch(G& win, size_t tblN, size_t b, const void *base, con
 		MsmPart *nxt = wk.part[1];
 		while (partN > 0) {
 			size_t nxtN = 0;
+			size_t carryN = 0;
 			m = 0;
 			outPos = 0;
 			for (size_t p = 0; p < partN; p++) {
@@ -1213,17 +1214,32 @@ void mulVecUpdateTableBatch(G& win, size_t tblN, size_t b, const void *base, con
 					m++;
 				}
 				if (cnt & 1) {
-					wk.ia[m] = uint32_t(start + cnt - 1);
-					wk.ib[m] = msmNone;
-					m++;
+					// Save odd tails before the in-place additions.
+					carryN++;
+					assert(carryN <= CHUNK / 3);
+					memcpy((char*)wk.S + ps * (CHUNK + CHUNK / 3 - carryN), (const char*)wk.S + ps * (start + cnt - 1), ps);
 				}
 				nxt[nxtN].k = cur[p].k;
 				nxt[nxtN].start = uint32_t(outPos);
-				nxt[nxtN].cnt = uint32_t((cnt + 1) / 2);
+				nxt[nxtN].cnt = uint32_t((cnt + 1) / 2) | ((cnt & 1) ? msmSign : 0);
 				nxtN++;
 				outPos += (cnt + 1) / 2;
 			}
 			if (m > 0) kn.addPairs(wk.S, wk.S, wk.ia, wk.ib, m, wk.work);
+			// Expand backwards so the compacted sums are not overwritten.
+			for (size_t p = nxtN; p > 0; p--) {
+				MsmPart& part = nxt[p - 1];
+				const bool odd = (part.cnt & msmSign) != 0;
+				part.cnt &= msmIdxMask;
+				const size_t cnt = part.cnt - odd;
+				m -= cnt;
+				char *dst = (char*)wk.S + ps * part.start;
+				if (part.start != m) memmove(dst, (const char*)wk.S + ps * m, ps * cnt);
+				if (odd) {
+					memcpy(dst + ps * cnt, (const char*)wk.S + ps * (CHUNK + CHUNK / 3 - carryN), ps);
+					carryN--;
+				}
+			}
 			MsmPart *t = cur; cur = nxt; nxt = t;
 			partN = nxtN;
 		}

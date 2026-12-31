@@ -178,6 +178,62 @@ void testPar(const char *name, const G& P, const size_t *nTbl, size_t nTblN)
 	}
 }
 
+template<class G>
+void testOddBucketTails(const G& P)
+{
+	const size_t counts[] = { 1, 5, 6, 9, 10, 17, 18 };
+	const size_t sizes[] = { 1537, 8191, 8192, 8193 };
+	const mcl::ec::MsmKernel *kernel = G::msmKernel;
+	for (size_t si = 0; si < CYBOZU_NUM_OF_ARRAY(sizes); si++) {
+		const size_t n = sizes[si];
+		std::vector<G> x(n);
+		std::vector<Fr> y(n);
+		G Q = P;
+		Fr sum = 0;
+		size_t bucket = 1, left = 0;
+		for (size_t i = 0; i < n; i++) {
+			if (left == 0) {
+				// Five inputs produce three points after level 0, including an odd tail.
+				left = si == 0 ? 5 : counts[bucket % CYBOZU_NUM_OF_ARRAY(counts)];
+				bucket++;
+			}
+			left--;
+			x[i] = Q;
+			y[i] = bucket;
+			Fr weight = int(i + 1);
+			if (i % 37 == 0) {
+				x[i].clear();
+			} else {
+				if (i % 11 == 0) {
+					G::neg(x[i], x[i]);
+					Fr::neg(weight, weight);
+				}
+				sum += weight * y[i];
+			}
+			Q += P;
+		}
+		G::normalizeVec(x.data(), x.data(), n);
+		G expect, actual;
+		G::mul(expect, P, sum);
+		for (int mode = 0; mode < 2; mode++) {
+			G::setMsmKernel(mode == 0 ? kernel : 0);
+			G::mulVecMT(actual, x.data(), y.data(), n, 1, 12);
+			CYBOZU_TEST_EQUAL(actual, expect);
+		}
+	}
+	G::setMsmKernel(kernel);
+}
+
+CYBOZU_TEST_AUTO(oddBucketTails)
+{
+	G1 P;
+	hashAndMapToG1(P, "odd", 3);
+	testOddBucketTails(P);
+	G2 Q;
+	hashAndMapToG2(Q, "odd", 3);
+	testOddBucketTails(Q);
+}
+
 CYBOZU_TEST_AUTO(G1)
 {
 	G1 P;
