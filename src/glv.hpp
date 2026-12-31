@@ -714,6 +714,7 @@ struct MsmGenericKernel {
 		kn.getBucketSize = 0;
 		kn.batchMinN = 0;
 		kn.cvtBaseGLV = 0;
+		kn.minBitSize = 0;
 	}
 };
 
@@ -809,8 +810,8 @@ struct MsmXYKernel {
 	static const ec::MsmKernel* get(size_t n)
 	{
 		static const ec::MsmKernel kn[2] = {
-			{ sizeof(Pt), sizeof(F) * 3 * MCL_MSM_BATCH_SUB, cvtBase, addPairs<false>, addToBucket, getBucketSize, 0, cvtBaseGLV },
-			{ sizeof(Pt), sizeof(F) * 3 * MCL_MSM_BATCH_SUB, cvtBase, addPairs<true>, addToBucket, getBucketSize, 0, cvtBaseGLV },
+			{ sizeof(Pt), sizeof(F) * 3 * MCL_MSM_BATCH_SUB, cvtBase, addPairs<false>, addToBucket, getBucketSize, 0, cvtBaseGLV, 0 },
+			{ sizeof(Pt), sizeof(F) * 3 * MCL_MSM_BATCH_SUB, cvtBase, addPairs<true>, addToBucket, getBucketSize, 0, cvtBaseGLV, 0 },
 		};
 		return &kn[n * sizeof(Pt) >= MCL_MSM_PREFETCH_MIN_BYTE ? 1 : 0];
 	}
@@ -976,7 +977,7 @@ struct MsmBatch {
 		size_t prepare(size_t, size_t, const ec::MsmKernel *, bool = false) { return 0; }
 		void setBuf(void *) {}
 	};
-	static const ec::MsmKernel* getKernel(size_t) { return 0; }
+	static const ec::MsmKernel* getKernel(size_t, size_t = 0) { return 0; }
 	static bool isNormalizedVec(const G *, size_t) { return false; }
 };
 template<class Fp, class Fr>
@@ -986,11 +987,12 @@ struct MsmBatch<EcT<Fp, Fr> > {
 	/*
 		the kernel for n (split) scalars: the SIMD kernel if set, otherwise the generic kernel of the layout (x, y),
 		0 (MsmGenericKernel, the layout of G) if the curve has the point (0, 0)
+		maxBitSize: the max bit size of the scalars (0: unknown), the SIMD kernel is not used if it is less than MsmKernel::minBitSize
 	*/
-	static const ec::MsmKernel* getKernel(size_t n)
+	static const ec::MsmKernel* getKernel(size_t n, size_t maxBitSize = 0)
 	{
 		typedef EcT<Fp, Fr> G;
-		if (G::msmKernel) return G::msmKernel;
+		if (G::msmKernel && (maxBitSize == 0 || maxBitSize >= G::msmKernel->minBitSize)) return G::msmKernel;
 #ifdef MCL_MSM_NO_XY_KERNEL
 		(void)n;
 		return 0;
@@ -1833,7 +1835,8 @@ size_t mulVecCore(G& z, G *xVec, const Unit *yVec, size_t yUnitSize, size_t next
 	size_t tblN; // 2^b (b = the max window size)
 	G *tbl = 0;
 	// the SIMD kernel of the batch affine addition (0: the generic one), which may have its own cost model of the window size
-	const ec::MsmKernel *kernel = local::MsmBatch<G>::getKernel(n);
+	// (baseArg is already in the layout of the SIMD kernel, so the bit size is not checked)
+	const ec::MsmKernel *kernel = baseArg ? local::MsmBatch<G>::getKernel(n) : local::MsmBatch<G>::getKernel(n, maxBitSize);
 	// the batch affine addition is used for n >= batchMinN if wk.init succeeds (see below)
 	const size_t batchMinN = local::msmBatchMinN(kernel);
 	assert(baseArg == 0 || (kernel && n >= batchMinN));

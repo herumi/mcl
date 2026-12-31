@@ -2314,7 +2314,7 @@ size_t getBatchMinNAffM()
 
 const ec::MsmKernel* getMsmKernelAVX512()
 {
-	static ec::MsmKernel kn = { sizeof(AffM), sizeof(AffMWork), cvtBaseAffM, addPairsAffM, addToBucketAffM, getBucketSizeAffM, 0, cvtBaseGLVAffM };
+	static ec::MsmKernel kn = { sizeof(AffM), sizeof(AffMWork), cvtBaseAffM, addPairsAffM, addToBucketAffM, getBucketSizeAffM, 0, cvtBaseGLVAffM, 0 };
 	kn.batchMinN = getBatchMinNAffM(); // depends on the current curve (g_rt.pN)
 	return &kn;
 }
@@ -2326,7 +2326,12 @@ const ec::MsmKernel* getMsmKernelAVX512()
 */
 const ec::MsmKernel* getMsmKernelG2()
 {
-	static const ec::MsmKernel kn = { sizeof(AffM2), sizeof(AffM2Work), cvtBaseAffM2, addPairsAffM2, addToBucketAffM2, 0, 0, 0 };
+	/*
+		AVX-IFMA (M = 4) with 8 limbs is slower than the generic kernel for the scalars of less than 16 bits
+		(Core Ultra 7 255H, BLS12-381, mulVecInt of 8 bits: 0.87 to 0.98 times for n = 64 to 4096)
+	*/
+	const size_t minBitSize = (M == 4 && N == 8) ? 16 : 0;
+	static const ec::MsmKernel kn = { sizeof(AffM2), sizeof(AffM2Work), cvtBaseAffM2, addPairsAffM2, addToBucketAffM2, 0, 0, 0, minBitSize };
 	return &kn;
 }
 
@@ -2512,10 +2517,13 @@ inline void storeTransFp(Unit *x, const Vec d[unitN])
 	z[i] += x[i] y for i < m and return m, where m = n - (n % M) and z, x are the arrays of n Fp.
 	x[i] and z[i] are used as they are (the Montgomery form of Fp, x R64) and only y is converted to FpM (y R52),
 	so the Montgomery multiplication of FpM returns (x R64)(y R52) / R52 = x y R64, which is the form of Fp.
+	return 0 if n < mulAddVecMinN: the conversion of y costs about 30 ns, so AVX-IFMA (M = 4) is slower than the loop for a small n
+	(Core Ultra 7 255H: the break-even point is n = 12 for 5 limbs and n = 24 for 8 limbs).
 */
+static const size_t mulAddVecMinN = M == 4 ? (N <= 5 ? 12 : 24) : M;
 inline size_t mulAddVecKernel(Unit *z, const Unit *x, const Unit *y, size_t n)
 {
-	if (n < M) return 0;
+	if (n < mulAddVecMinN) return 0;
 	const size_t m = n - (n % M);
 	CYBOZU_ALIGN(64) FpA ya[M];
 	for (size_t i = 0; i < M; i++) {

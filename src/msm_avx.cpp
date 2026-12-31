@@ -1293,7 +1293,7 @@ template<class F>
 void mulAddVecTest(const char *name)
 {
 	CYBOZU_TEST_ASSERT(F::getOp().fp_mulAddVec != 0);
-	const size_t maxN = M * 5 + 3;
+	const size_t maxN = mulAddVecMinN + M * 4 + 3; // below and above the lower bound of the kernel, some blocks and the rest
 	const size_t benchN = 4096;
 	std::vector<F> x(benchN), z(benchN), w(benchN), ok(benchN);
 	cybozu::XorShift rg;

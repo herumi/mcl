@@ -1032,6 +1032,8 @@ struct MsmKernel {
 		dst[i] (resp. dst[n + i]) is not read if neg[i] has msmZeroA (resp. msmZeroB), so the kernel may leave it as it is
 	*/
 	void (*cvtBaseGLV)(void *dst, const void *xVec, size_t n, const uint8_t *neg);
+	// the generic kernel is used instead if the max bit size of the scalars < minBitSize (0: no limit)
+	size_t minBitSize;
 };
 
 struct StaticMember {
