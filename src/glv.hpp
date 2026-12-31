@@ -203,8 +203,17 @@ inline uint32_t getSignedDigit(const Unit *y, size_t yUnitSize, size_t pos, size
 {
 	const size_t full = size_t(1) << b;
 	const Unit mask = Unit(full - 1);
-	const size_t v = size_t(fp::getUnitAt(y, yUnitSize, pos) & mask);
-	const size_t c = pos > 0 ? size_t(fp::getUnitAt(y, yUnitSize, pos - 1) & 1) : 0;
+	// read the bits [pos - 1, pos + b) at once (b + 1 <= UnitBitSize)
+	assert(b < UnitBitSize);
+	size_t v, c;
+	if (pos > 0) {
+		const Unit w = fp::getUnitAt(y, yUnitSize, pos - 1);
+		c = size_t(w & 1);
+		v = size_t((w >> 1) & mask);
+	} else {
+		c = 0;
+		v = size_t(y[0] & mask);
+	}
 	if (isTop || v < full / 2) {
 		const size_t d = v + c; // d <= 2^(b-1) (<= 2^rem if isTop)
 		return d ? uint32_t(d - 1) : msmNone;
